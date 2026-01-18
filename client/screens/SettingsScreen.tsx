@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, StyleSheet, Pressable, Alert, Platform, Linking } from "react-native";
+import { View, StyleSheet, Pressable, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -7,14 +7,17 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useNavigation } from "@react-navigation/native";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
-import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { useImportChatGPT } from "@/hooks/useConversations";
+import { useLocalModels } from "@/hooks/useLocalModels";
+import type { SettingsStackParamList } from "@/navigation/SettingsStackNavigator";
 
 interface SettingsRowProps {
   icon: keyof typeof Feather.glyphMap;
@@ -55,7 +58,10 @@ function SettingsRow({ icon, title, subtitle, onPress, rightElement, destructive
   );
 }
 
+type NavigationProp = NativeStackNavigationProp<SettingsStackParamList, "Settings">;
+
 export default function SettingsScreen() {
+  const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
@@ -63,6 +69,7 @@ export default function SettingsScreen() {
   const [isImporting, setIsImporting] = useState(false);
 
   const importChatGPT = useImportChatGPT();
+  const { downloadedModels, selectedModel, serviceStatus } = useLocalModels();
 
   const handleImportChatGPT = async () => {
     try {
@@ -92,13 +99,6 @@ export default function SettingsScreen() {
     }
   };
 
-  const handleOpenAppleDocs = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (Platform.OS !== "web") {
-      Linking.openURL("https://developer.apple.com/documentation/FoundationModels");
-    }
-  };
-
   return (
     <KeyboardAwareScrollViewCompat
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
@@ -116,7 +116,38 @@ export default function SettingsScreen() {
           AI MODELS
         </ThemedText>
         
-        <View style={[styles.infoBox, { backgroundColor: theme.backgroundSecondary }]}>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            navigation.navigate("LocalModels");
+          }}
+          style={({ pressed }) => [
+            styles.localModelsRow,
+            { backgroundColor: pressed ? theme.backgroundTertiary : theme.backgroundSecondary }
+          ]}
+        >
+          <View style={[styles.localModelIcon, { backgroundColor: theme.localIndicator + "20" }]}>
+            <Feather name="cpu" size={22} color={theme.localIndicator} />
+          </View>
+          <View style={styles.localModelsInfo}>
+            <ThemedText type="body" style={{ fontWeight: "600" }}>Local AI Models</ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              {downloadedModels.length > 0
+                ? `${downloadedModels.length} downloaded${selectedModel ? ` • ${selectedModel.name} active` : ""}`
+                : "Download models for offline AI"}
+            </ThemedText>
+          </View>
+          <View style={styles.localModelsStatus}>
+            {serviceStatus.isLoaded ? (
+              <View style={[styles.loadedBadge, { backgroundColor: theme.localIndicator }]}>
+                <Feather name="check" size={12} color="#FFFFFF" />
+              </View>
+            ) : null}
+            <Feather name="chevron-right" size={20} color={theme.textSecondary} />
+          </View>
+        </Pressable>
+
+        <View style={[styles.infoBox, { backgroundColor: theme.backgroundSecondary, marginTop: Spacing.md }]}>
           <View style={styles.infoHeader}>
             <View style={[styles.statusDot, { backgroundColor: theme.cloudIndicator }]} />
             <ThemedText type="body" style={{ fontWeight: "600" }}>Cloud Models (OpenRouter)</ThemedText>
@@ -124,22 +155,6 @@ export default function SettingsScreen() {
           <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
             Access to 100+ AI models including GPT-4, Claude, Llama, Mistral, and more. Powered by Replit AI Integrations - no API key required.
           </ThemedText>
-        </View>
-
-        <View style={[styles.infoBox, { backgroundColor: theme.backgroundSecondary, marginTop: Spacing.md }]}>
-          <View style={styles.infoHeader}>
-            <View style={[styles.statusDot, { backgroundColor: theme.localIndicator }]} />
-            <ThemedText type="body" style={{ fontWeight: "600" }}>Local Model (iOS 26+)</ThemedText>
-          </View>
-          <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
-            Apple Foundation Models enable fully offline, on-device AI. Requires iOS 26+ and Apple Intelligence-compatible device (iPhone 15 Pro+).
-          </ThemedText>
-          <Pressable onPress={handleOpenAppleDocs} style={styles.learnMoreLink}>
-            <ThemedText type="small" style={{ color: theme.link }}>
-              Learn more about Apple Foundation Models
-            </ThemedText>
-            <Feather name="external-link" size={14} color={theme.link} style={{ marginLeft: Spacing.xs }} />
-          </Pressable>
         </View>
       </Card>
 
@@ -241,5 +256,34 @@ const styles = StyleSheet.create({
   footer: {
     marginTop: Spacing.xl,
     paddingVertical: Spacing.xl,
+  },
+  localModelsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+  },
+  localModelIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: Spacing.md,
+  },
+  localModelsInfo: {
+    flex: 1,
+  },
+  localModelsStatus: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  loadedBadge: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

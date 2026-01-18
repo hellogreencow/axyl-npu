@@ -2,9 +2,36 @@
 
 ## Overview
 
-Jarvis is a personal AI chat assistant built with React Native (Expo) and Express.js. It provides a chat interface where users can have conversations with AI models through OpenRouter integration. The app follows an offline-first philosophy with privacy in mind, allowing users to maintain control over their conversation data.
+Jarvis is a personal AI chat assistant built with React Native (Expo) and Express.js. It supports both cloud AI models (via OpenRouter) and local on-device AI models (via llama.rn). The app follows an offline-first philosophy with privacy in mind, allowing users to maintain control over their conversation data.
 
 The application uses a monorepo structure with client code (Expo/React Native), server code (Express.js), and shared schemas (Drizzle ORM with PostgreSQL).
+
+## Local AI Models (Offline Mode)
+
+The app supports downloading and running local GGUF models for true offline AI capability:
+
+### Available Models
+- **Qwen 2.5 0.5B** (400MB, 2GB RAM) - Ultra-light for basic devices
+- **Qwen 2.5 1.5B** (1.1GB, 4GB RAM) - Good balance of size and capability
+- **Llama 3.2 1B** (800MB, 3GB RAM) - Meta's compact instruction model
+- **Llama 3.2 3B** (2.0GB, 6GB RAM) - High quality reasoning
+- **Gemma 2 2B** (1.6GB, 4GB RAM) - Google's efficient model
+- **Phi-3 Mini 3.8B** (2.4GB, 6GB RAM) - Microsoft's powerful compact model
+
+### Requirements for Local Models
+**Important**: Local AI requires a **development build** with native modules. It does NOT work in Expo Go.
+
+To enable local AI:
+```bash
+npx expo prebuild
+npx expo run:ios  # or npx expo run:android
+```
+
+### Key Files
+- `client/lib/localLLM.ts` - Model definitions and download utilities
+- `client/lib/llamaService.ts` - LLM inference service using llama.rn
+- `client/hooks/useLocalModels.ts` - React hook for local model management
+- `client/screens/LocalModelsScreen.tsx` - Model download/management UI
 
 ## User Preferences
 
