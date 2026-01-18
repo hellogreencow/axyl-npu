@@ -1,11 +1,195 @@
-import type { Express } from "express";
+import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "node:http";
+import OpenAI from "openai";
+import { db } from "./db";
+import { conversations, messages } from "@shared/schema";
+import { eq, desc } from "drizzle-orm";
+
+const openrouter = new OpenAI({
+  baseURL: process.env.AI_INTEGRATIONS_OPENROUTER_BASE_URL,
+  apiKey: process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY,
+});
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  app.get("/api/conversations", async (req: Request, res: Response) => {
+    try {
+      const allConversations = await db.select().from(conversations).orderBy(desc(conversations.updatedAt));
+      res.json(allConversations);
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      res.status(500).json({ error: "Failed to fetch conversations" });
+    }
+  });
+
+  app.get("/api/conversations/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const [conversation] = await db.select().from(conversations).where(eq(conversations.id, id));
+      if (!conversation) {
+        return res.status(404).json({ error: "Conversation not found" });
+      }
+      const allMessages = await db.select().from(messages).where(eq(messages.conversationId, id)).orderBy(messages.createdAt);
+      res.json({ ...conversation, messages: allMessages });
+    } catch (error) {
+      console.error("Error fetching conversation:", error);
+      res.status(500).json({ error: "Failed to fetch conversation" });
+    }
+  });
+
+  app.post("/api/conversations", async (req: Request, res: Response) => {
+    try {
+      const { title, model } = req.body;
+      const [conversation] = await db.insert(conversations).values({ 
+        title: title || "New Chat",
+        model: model || "meta-llama/llama-3.3-70b-instruct"
+      }).returning();
+      res.status(201).json(conversation);
+    } catch (error) {
+      console.error("Error creating conversation:", error);
+      res.status(500).json({ error: "Failed to create conversation" });
+    }
+  });
+
+  app.patch("/api/conversations/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { title, isPinned, model } = req.body;
+      const updateData: Record<string, unknown> = { updatedAt: new Date() };
+      if (title !== undefined) updateData.title = title;
+      if (isPinned !== undefined) updateData.isPinned = isPinned;
+      if (model !== undefined) updateData.model = model;
+      
+      const [updated] = await db.update(conversations).set(updateData).where(eq(conversations.id, id)).returning();
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating conversation:", error);
+      res.status(500).json({ error: "Failed to update conversation" });
+    }
+  });
+
+  app.delete("/api/conversations/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      await db.delete(messages).where(eq(messages.conversationId, id));
+      await db.delete(conversations).where(eq(conversations.id, id));
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting conversation:", error);
+      res.status(500).json({ error: "Failed to delete conversation" });
+    }
+  });
+
+  app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const { content, model = "meta-llama/llama-3.3-70b-instruct" } = req.body;
+
+      await db.insert(messages).values({ conversationId, role: "user", content });
+      await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, conversationId));
+
+      const allMessages = await db.select().from(messages).where(eq(messages.conversationId, conversationId)).orderBy(messages.createdAt);
+      const chatMessages = allMessages.map((m) => ({
+        role: m.role as "user" | "assistant",
+        content: m.content,
+      }));
+
+      let fullResponse = "";
+
+      try {
+        const completion = await openrouter.chat.completions.create({
+          model,
+          messages: chatMessages,
+          max_tokens: 2048,
+        });
+
+        fullResponse = completion.choices[0]?.message?.content || "";
+      } catch (aiError) {
+        console.error("OpenRouter API error:", aiError);
+        fullResponse = "I apologize, but I encountered an error processing your request. Please try again.";
+      }
+
+      const [assistantMessage] = await db.insert(messages).values({ 
+        conversationId, 
+        role: "assistant", 
+        content: fullResponse 
+      }).returning();
+
+      res.json({
+        userMessage: { conversationId, role: "user", content },
+        assistantMessage
+      });
+    } catch (error) {
+      console.error("Error sending message:", error);
+      res.status(500).json({ error: "Failed to send message" });
+    }
+  });
+
+  app.post("/api/import-chatgpt", async (req: Request, res: Response) => {
+    try {
+      const { data } = req.body;
+      
+      if (!Array.isArray(data)) {
+        return res.status(400).json({ error: "Invalid data format" });
+      }
+
+      let importedCount = 0;
+
+      for (const chat of data) {
+        if (!chat.title || !chat.mapping) continue;
+
+        const [conversation] = await db.insert(conversations).values({
+          title: chat.title,
+          model: "imported"
+        }).returning();
+
+        const messageNodes = Object.values(chat.mapping) as Array<{
+          message?: {
+            author?: { role?: string };
+            content?: { parts?: string[] };
+            create_time?: number;
+          };
+        }>;
+        
+        const sortedMessages = messageNodes
+          .filter((node) => node.message?.content?.parts?.[0])
+          .sort((a, b) => (a.message?.create_time || 0) - (b.message?.create_time || 0));
+
+        for (const node of sortedMessages) {
+          const role = node.message?.author?.role === "assistant" ? "assistant" : "user";
+          const content = node.message?.content?.parts?.join("\n") || "";
+          if (content && role !== "system") {
+            await db.insert(messages).values({
+              conversationId: conversation.id,
+              role,
+              content
+            });
+          }
+        }
+
+        importedCount++;
+      }
+
+      res.json({ success: true, importedCount });
+    } catch (error) {
+      console.error("Error importing ChatGPT data:", error);
+      res.status(500).json({ error: "Failed to import data" });
+    }
+  });
+
+  app.get("/api/models", async (req: Request, res: Response) => {
+    const models = [
+      { id: "meta-llama/llama-3.3-70b-instruct", name: "Llama 3.3 70B", provider: "Meta" },
+      { id: "anthropic/claude-3.5-sonnet", name: "Claude 3.5 Sonnet", provider: "Anthropic" },
+      { id: "openai/gpt-4o", name: "GPT-4o", provider: "OpenAI" },
+      { id: "openai/gpt-4o-mini", name: "GPT-4o Mini", provider: "OpenAI" },
+      { id: "google/gemini-2.0-flash-001", name: "Gemini 2.0 Flash", provider: "Google" },
+      { id: "mistralai/mistral-large-2411", name: "Mistral Large", provider: "Mistral" },
+      { id: "deepseek/deepseek-chat", name: "DeepSeek Chat", provider: "DeepSeek" },
+      { id: "qwen/qwen-2.5-72b-instruct", name: "Qwen 2.5 72B", provider: "Alibaba" },
+    ];
+    res.json(models);
+  });
 
   const httpServer = createServer(app);
-
   return httpServer;
 }
