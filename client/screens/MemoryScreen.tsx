@@ -7,7 +7,6 @@ import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
-import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { 
@@ -19,7 +18,7 @@ import {
 } from "@/lib/memoryStore";
 
 export function MemoryScreen() {
-  const theme = useTheme();
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const [memories, setMemories] = useState<Memory[]>([]);
@@ -186,7 +185,7 @@ export function MemoryScreen() {
         ListHeaderComponent={
           <>
             <View style={styles.header}>
-              <ThemedText type="title" style={{ fontSize: 28, fontWeight: "700" }}>
+              <ThemedText type="h2">
                 Memory
               </ThemedText>
               <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
@@ -198,7 +197,7 @@ export function MemoryScreen() {
               <Card elevation={1} style={styles.statsCard}>
                 <View style={styles.statsRow}>
                   <View style={styles.statItem}>
-                    <ThemedText type="title" style={{ fontSize: 24, fontWeight: "700" }}>
+                    <ThemedText type="h3">
                       {stats.total}
                     </ThemedText>
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>
@@ -207,7 +206,7 @@ export function MemoryScreen() {
                   </View>
                   <View style={[styles.statDivider, { backgroundColor: theme.divider }]} />
                   <View style={styles.statItem}>
-                    <ThemedText type="title" style={{ fontSize: 24, fontWeight: "700", color: theme.destructive }}>
+                    <ThemedText type="h3" style={{ color: theme.destructive }}>
                       {stats.byType.preference}
                     </ThemedText>
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>
@@ -216,7 +215,7 @@ export function MemoryScreen() {
                   </View>
                   <View style={[styles.statDivider, { backgroundColor: theme.divider }]} />
                   <View style={styles.statItem}>
-                    <ThemedText type="title" style={{ fontSize: 24, fontWeight: "700", color: theme.primaryAccent }}>
+                    <ThemedText type="h3" style={{ color: theme.primaryAccent }}>
                       {stats.byType.context}
                     </ThemedText>
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>
@@ -229,12 +228,15 @@ export function MemoryScreen() {
 
             {memories.length > 0 ? (
               <View style={styles.clearSection}>
-                <Button
-                  title="Clear All Memories"
+                <Pressable
                   onPress={handleClearAll}
-                  variant="destructive"
-                  icon="trash-2"
-                />
+                  style={[styles.clearButton, { backgroundColor: theme.destructive }]}
+                >
+                  <Feather name="trash-2" size={18} color="#FFFFFF" />
+                  <ThemedText type="body" style={{ color: "#FFFFFF", fontWeight: "600", marginLeft: Spacing.sm }}>
+                    Clear All Memories
+                  </ThemedText>
+                </Pressable>
               </View>
             ) : null}
 
@@ -255,7 +257,7 @@ export function MemoryScreen() {
           ) : (
             <Card elevation={1} style={styles.emptyCard}>
               <Feather name="database" size={48} color={theme.textTertiary} />
-              <ThemedText type="subtitle" style={{ marginTop: Spacing.lg, textAlign: "center" }}>
+              <ThemedText type="h4" style={{ marginTop: Spacing.lg, textAlign: "center" }}>
                 No Memories Yet
               </ThemedText>
               <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center", marginTop: Spacing.sm }}>
@@ -297,6 +299,14 @@ const styles = StyleSheet.create({
   },
   clearSection: {
     marginBottom: Spacing.lg,
+  },
+  clearButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.sm,
   },
   listLabel: {
     fontWeight: "600",

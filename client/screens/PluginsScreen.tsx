@@ -18,7 +18,7 @@ import {
 } from "@/lib/pluginSystem";
 
 export function PluginsScreen() {
-  const theme = useTheme();
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const [plugins, setPlugins] = useState<Plugin[]>([]);
@@ -72,7 +72,7 @@ export function PluginsScreen() {
       ]}
     >
       <View style={styles.header}>
-        <ThemedText type="title" style={{ fontSize: 28, fontWeight: "700" }}>
+        <ThemedText type="h2">
           Plugins & Tools
         </ThemedText>
         <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
@@ -181,7 +181,7 @@ export function PluginsScreen() {
             ) : null}
           </Card>
 
-          <Card elevation={0} style={[styles.infoCard, { backgroundColor: theme.infoBackground }]}>
+          <Card elevation={0} style={StyleSheet.flatten([styles.infoCard, { backgroundColor: theme.infoBackground }])}>
             <Feather name="info" size={16} color={theme.infoText} />
             <ThemedText type="small" style={{ color: theme.infoText, flex: 1, marginLeft: Spacing.sm }}>
               Jarvis can automatically use these tools during conversations to help with calculations, notes, reminders, and more.

@@ -21,7 +21,7 @@ import {
 } from "@/lib/mcpClient";
 
 export function MCPServersScreen() {
-  const theme = useTheme();
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const [servers, setServers] = useState<MCPServer[]>([]);
@@ -132,7 +132,7 @@ export function MCPServersScreen() {
       ]}
     >
       <View style={styles.header}>
-        <ThemedText type="title" style={{ fontSize: 28, fontWeight: "700" }}>
+        <ThemedText type="h2">
           MCP Servers
         </ThemedText>
         <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
@@ -272,7 +272,7 @@ export function MCPServersScreen() {
         ))}
       </Card>
 
-      <Card elevation={0} style={[styles.infoCard, { backgroundColor: theme.infoBackground }]}>
+      <Card elevation={0} style={StyleSheet.flatten([styles.infoCard, { backgroundColor: theme.infoBackground }])}>
         <Feather name="info" size={16} color={theme.infoText} />
         <View style={{ flex: 1, marginLeft: Spacing.sm }}>
           <ThemedText type="small" style={{ color: theme.infoText }}>
@@ -292,7 +292,7 @@ export function MCPServersScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: theme.backgroundPrimary }]}>
-            <ThemedText type="subtitle" style={{ marginBottom: Spacing.lg }}>
+            <ThemedText type="h4" style={{ marginBottom: Spacing.lg }}>
               Add MCP Server
             </ThemedText>
 
@@ -329,19 +329,19 @@ export function MCPServersScreen() {
             />
 
             <View style={styles.modalButtons}>
-              <Button
-                title="Cancel"
+              <Pressable
                 onPress={() => setShowAddModal(false)}
-                variant="secondary"
-                style={{ flex: 1 }}
-              />
+                style={[styles.modalButton, { backgroundColor: theme.backgroundSecondary, flex: 1 }]}
+              >
+                <ThemedText type="body" style={{ fontWeight: "600" }}>Cancel</ThemedText>
+              </Pressable>
               <View style={{ width: Spacing.md }} />
-              <Button
-                title="Add Server"
+              <Pressable
                 onPress={handleAddServer}
-                variant="primary"
-                style={{ flex: 1 }}
-              />
+                style={[styles.modalButton, { backgroundColor: theme.primaryAccent, flex: 1 }]}
+              >
+                <ThemedText type="body" style={{ color: "#FFFFFF", fontWeight: "600" }}>Add Server</ThemedText>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -474,5 +474,12 @@ const styles = StyleSheet.create({
   modalButtons: {
     flexDirection: "row",
     marginTop: Spacing.xl,
+  },
+  modalButton: {
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

@@ -6,16 +6,13 @@ import {
 } from "./appleFoundationModels";
 import { 
   llamaService, 
-  ServiceStatus 
+  LlamaServiceStatus 
 } from "./llamaService";
 import { 
-  searchMemories, 
-  addMemory, 
   extractAndStoreMemories,
   getRelevantContext 
 } from "./memoryStore";
 import { 
-  getAllTools, 
   executeTool, 
   getToolsForAI,
   initializePlugins 
@@ -25,7 +22,7 @@ import {
   callMCPTool, 
   initializeMCP 
 } from "./mcpClient";
-import { getApiUrl, apiRequest } from "./queryClient";
+import { getApiUrl } from "./query-client";
 
 export type AIProvider = "apple" | "local" | "cloud";
 
@@ -216,7 +213,11 @@ async function generateWithLocal(
   
   const prompt = conversationParts.join("\n\n");
   
-  const response = await llamaService.generateResponse(prompt, {
+  const response = await llamaService.generate({
+    messages: [
+      { role: "system", content: systemPrompt },
+      ...messages.map(m => ({ role: m.role as "user" | "assistant" | "system", content: m.content }))
+    ],
     maxTokens: options.maxTokens || 512,
     temperature: options.temperature || 0.7,
   });
@@ -251,7 +252,11 @@ async function generateWithCloud(
       function: {
         name: `mcp_${mcpTool.serverId}_${mcpTool.tool.name}`,
         description: `[${mcpTool.serverName}] ${mcpTool.tool.description}`,
-        parameters: mcpTool.tool.inputSchema,
+        parameters: {
+          type: "object" as const,
+          properties: mcpTool.tool.inputSchema.properties,
+          required: mcpTool.tool.inputSchema.required || [],
+        },
       },
     });
   }
@@ -321,4 +326,4 @@ Key capabilities:
 Be helpful, concise, and friendly. When you learn something important about the user, remember it for future conversations.`;
 }
 
-export { ServiceStatus } from "./llamaService";
+export type { LlamaServiceStatus } from "./llamaService";
