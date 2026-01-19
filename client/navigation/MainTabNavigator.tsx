@@ -6,12 +6,14 @@ import { Platform, StyleSheet } from "react-native";
 
 import ChatsStackNavigator from "@/navigation/ChatsStackNavigator";
 import NewChatStackNavigator from "@/navigation/NewChatStackNavigator";
+import ImageStackNavigator from "@/navigation/ImageStackNavigator";
 import SettingsStackNavigator from "@/navigation/SettingsStackNavigator";
 import { useTheme } from "@/hooks/useTheme";
 
 export type MainTabParamList = {
   ChatsTab: undefined;
   NewChatTab: undefined;
+  ImageTab: undefined;
   SettingsTab: undefined;
 };
 
@@ -63,6 +65,16 @@ export default function MainTabNavigator() {
           title: "New Chat",
           tabBarIcon: ({ color, size }) => (
             <Feather name="plus-circle" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="ImageTab"
+        component={ImageStackNavigator}
+        options={{
+          title: "Create",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="image" size={size} color={color} />
           ),
         }}
       />

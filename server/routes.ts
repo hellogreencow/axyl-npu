@@ -176,7 +176,114 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  let cachedModels: Array<{ id: string; name: string; provider: string; contextLength?: number; pricing?: { prompt: number; completion: number } }> | null = null;
+  // Image generation endpoint using OpenRouter Responses API
+  app.post("/api/generate-image", async (req: Request, res: Response) => {
+    try {
+      const { prompt, model = "google/gemini-2.5-flash-preview-image-generation", aspectRatio = "1:1" } = req.body;
+
+      if (!prompt) {
+        return res.status(400).json({ error: "Prompt is required" });
+      }
+
+      // Use OpenRouter's Responses API for image generation
+      const response = await fetch("https://openrouter.ai/api/v1/responses", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          input: prompt,
+          modalities: ["text", "image"],
+          image_config: {
+            aspect_ratio: aspectRatio,
+          },
+        }),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Image generation error:", errorText);
+        throw new Error(`Image generation failed: ${response.status}`);
+      }
+
+      const data = await response.json() as {
+        output?: Array<{
+          type: string;
+          content?: Array<{ type: string; image_url?: { url: string }; text?: string }>;
+        }>;
+        choices?: Array<{
+          message: {
+            content: string | Array<{ type: string; image_url?: { url: string }; text?: string }>;
+            images?: Array<{ image_url: { url: string } }>;
+          };
+        }>;
+      };
+
+      let imageUrl = "";
+      let textResponse = "";
+
+      // Handle Responses API format
+      if (data.output) {
+        for (const item of data.output) {
+          if (item.content) {
+            for (const part of item.content) {
+              if (part.type === "image_url" && part.image_url?.url) {
+                imageUrl = part.image_url.url;
+              } else if (part.type === "text" && part.text) {
+                textResponse = part.text;
+              }
+            }
+          }
+        }
+      }
+      
+      // Handle chat completions format (fallback)
+      if (!imageUrl && data.choices) {
+        const message = data.choices[0]?.message;
+        if (message?.images?.[0]?.image_url?.url) {
+          imageUrl = message.images[0].image_url.url;
+        }
+        const content = message?.content;
+        if (Array.isArray(content)) {
+          for (const part of content) {
+            if (part.type === "image_url" && part.image_url?.url) {
+              imageUrl = part.image_url.url;
+            } else if (part.type === "text" && part.text) {
+              textResponse = part.text;
+            }
+          }
+        } else if (typeof content === "string") {
+          if (content.startsWith("data:image")) {
+            imageUrl = content;
+          } else {
+            textResponse = content;
+          }
+        }
+      }
+
+      res.json({ imageUrl, textResponse });
+    } catch (error) {
+      console.error("Error generating image:", error);
+      res.status(500).json({ error: "Failed to generate image" });
+    }
+  });
+
+  // Image models endpoint
+  app.get("/api/image-models", async (req: Request, res: Response) => {
+    const imageModels = [
+      { id: "google/gemini-2.5-flash-preview-image-generation", name: "Gemini 2.5 Flash Image", provider: "Google", description: "Fast, high-quality image generation" },
+      { id: "black-forest-labs/flux-1.1-pro", name: "FLUX 1.1 Pro", provider: "Black Forest Labs", description: "High-quality artistic images" },
+      { id: "black-forest-labs/flux-schnell", name: "FLUX Schnell", provider: "Black Forest Labs", description: "Fast image generation" },
+      { id: "openai/gpt-image-1", name: "GPT Image 1", provider: "OpenAI", description: "OpenAI's latest image model" },
+      { id: "bytedance/seedream-4.5", name: "Seedream 4.5", provider: "ByteDance", description: "Enhanced editing and portraits" },
+      { id: "stability/stable-diffusion-3", name: "Stable Diffusion 3", provider: "Stability AI", description: "Open-source image generation" },
+    ];
+    res.json(imageModels);
+  });
+
+  let cachedModels: Array<{ id: string; name: string; provider: string; contextLength?: number; pricing?: { prompt: number; completion: number }; supportsImages?: boolean }> | null = null;
   let modelsCacheTime = 0;
   const MODELS_CACHE_DURATION = 1000 * 60 * 60; // 1 hour
 
