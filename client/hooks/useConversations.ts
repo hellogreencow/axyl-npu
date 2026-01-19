@@ -63,12 +63,33 @@ export function useDeleteConversation() {
   });
 }
 
+interface SendMessageParams {
+  conversationId: number;
+  content: string;
+  model?: string;
+  imageModel?: string;
+  webSearchEnabled?: boolean;
+}
+
+interface SendMessageResponse {
+  userMessage: { conversationId: number; role: string; content: string };
+  assistantMessage: { id: number; conversationId: number; role: string; content: string };
+  actionType: "text" | "image" | "image_offer" | "web_search";
+  imageUrl?: string;
+  sources?: Array<{ title: string; url: string }>;
+}
+
 export function useSendMessage() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async ({ conversationId, content, model }: { conversationId: number; content: string; model?: string }) => {
-      const res = await apiRequest("POST", `/api/conversations/${conversationId}/messages`, { content, model });
+    mutationFn: async ({ conversationId, content, model, imageModel, webSearchEnabled }: SendMessageParams): Promise<SendMessageResponse> => {
+      const res = await apiRequest("POST", `/api/conversations/${conversationId}/messages`, { 
+        content, 
+        model, 
+        imageModel,
+        webSearchEnabled,
+      });
       return res.json();
     },
     onSuccess: (_, variables) => {

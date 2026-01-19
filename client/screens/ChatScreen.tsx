@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, FlatList, StyleSheet, Alert } from "react-native";
+import { View, FlatList, StyleSheet, Alert, Pressable, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -7,19 +7,28 @@ import { useRoute, useNavigation, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { HeaderButton } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { MessageBubble } from "@/components/MessageBubble";
 import { ChatInput } from "@/components/ChatInput";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
+import { ThemedText } from "@/components/ThemedText";
 import { useConversation, useSendMessage, useDeleteConversation } from "@/hooks/useConversations";
 import type { Message } from "@/types/chat";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type ChatRouteProp = RouteProp<RootStackParamList, "Chat">;
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+const IMAGE_MODELS = [
+  { id: "google/gemini-2.5-flash-preview-image-generation", name: "Gemini Flash", icon: "zap" as const },
+  { id: "black-forest-labs/flux-1.1-pro", name: "FLUX Pro", icon: "star" as const },
+  { id: "black-forest-labs/flux-schnell", name: "FLUX Fast", icon: "fast-forward" as const },
+  { id: "openai/gpt-image-1", name: "GPT Image", icon: "image" as const },
+];
 
 export default function ChatScreen() {
   const insets = useSafeAreaInsets();
@@ -29,6 +38,8 @@ export default function ChatScreen() {
   const navigation = useNavigation<NavigationProp>();
   const flatListRef = useRef<FlatList>(null);
   const [pendingMessage, setPendingMessage] = useState<string | null>(null);
+  const [showImagePicker, setShowImagePicker] = useState(false);
+  const [pendingImagePrompt, setPendingImagePrompt] = useState<string | null>(null);
 
   const { conversationId } = route.params;
   const { data: conversation, isLoading, refetch } = useConversation(conversationId);
@@ -70,19 +81,52 @@ export default function ChatScreen() {
     );
   };
 
-  const handleSend = async (content: string) => {
-    setPendingMessage(content);
+  const handleSend = async (content: string, attachedFile?: { name: string; uri: string }) => {
+    const messageContent = attachedFile 
+      ? `[Attached: ${attachedFile.name}]\n\n${content}`
+      : content;
+
+    setPendingMessage(messageContent);
     try {
-      await sendMessage.mutateAsync({
+      const response = await sendMessage.mutateAsync({
         conversationId,
-        content,
+        content: messageContent,
         model: conversation?.model || undefined,
       });
+
+      if (response.actionType === "image_offer") {
+        setPendingImagePrompt(content);
+        setShowImagePicker(true);
+      }
+
       await refetch();
     } catch (error) {
       Alert.alert("Error", "Failed to send message. Please try again.");
     } finally {
       setPendingMessage(null);
+    }
+  };
+
+  const handleSelectImageModel = async (modelId: string) => {
+    if (!pendingImagePrompt) return;
+    
+    setShowImagePicker(false);
+    setPendingMessage(pendingImagePrompt);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    try {
+      await sendMessage.mutateAsync({
+        conversationId,
+        content: pendingImagePrompt,
+        model: conversation?.model || undefined,
+        imageModel: modelId,
+      });
+      await refetch();
+    } catch (error) {
+      Alert.alert("Error", "Failed to generate image. Please try again.");
+    } finally {
+      setPendingMessage(null);
+      setPendingImagePrompt(null);
     }
   };
 
@@ -102,8 +146,6 @@ export default function ChatScreen() {
       </View>
     );
   }
-
-  const isLocalModel = conversation?.model?.includes("local");
 
   return (
     <KeyboardAvoidingView
@@ -125,22 +167,46 @@ export default function ChatScreen() {
         inverted={allMessages.length > 0}
         ListEmptyComponent={
           <EmptyState
-            icon={isLocalModel ? "cpu" : "cloud"}
+            icon="zap"
             title="Start the Conversation"
-            description={isLocalModel 
-              ? "Using local on-device AI for complete privacy" 
-              : "Connected to cloud AI models via OpenRouter"
-            }
+            description="Ask anything - I can help with text, search the web, or create images"
           />
         }
       />
-      <View style={{ paddingBottom: insets.bottom }}>
-        <ChatInput
-          onSend={handleSend}
-          isLoading={sendMessage.isPending}
-          placeholder="Ask me anything..."
-        />
-      </View>
+
+      {showImagePicker ? (
+        <View style={[styles.imagePickerContainer, { backgroundColor: theme.backgroundDefault, borderTopColor: theme.border }]}>
+          <ThemedText type="body" style={styles.imagePickerTitle}>
+            Choose an image model:
+          </ThemedText>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.imagePickerScroll}>
+            {IMAGE_MODELS.map((model) => (
+              <Pressable
+                key={model.id}
+                onPress={() => handleSelectImageModel(model.id)}
+                style={[styles.imageModelOption, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+              >
+                <Feather name={model.icon} size={20} color={theme.primaryAccent} />
+                <ThemedText type="small" style={styles.imageModelName}>{model.name}</ThemedText>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <Pressable 
+            onPress={() => { setShowImagePicker(false); setPendingImagePrompt(null); }}
+            style={styles.cancelButton}
+          >
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>Cancel</ThemedText>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={{ paddingBottom: insets.bottom }}>
+          <ChatInput
+            onSend={handleSend}
+            isLoading={sendMessage.isPending}
+            placeholder="Ask Jarvis"
+          />
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -157,5 +223,34 @@ const styles = StyleSheet.create({
   },
   emptyContent: {
     flex: 1,
+  },
+  imagePickerContainer: {
+    paddingVertical: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    borderTopWidth: 1,
+  },
+  imagePickerTitle: {
+    marginBottom: Spacing.md,
+    fontWeight: "500",
+  },
+  imagePickerScroll: {
+    marginBottom: Spacing.md,
+  },
+  imageModelOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginRight: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  imageModelName: {
+    fontWeight: "500",
+  },
+  cancelButton: {
+    alignSelf: "center",
+    padding: Spacing.sm,
   },
 });

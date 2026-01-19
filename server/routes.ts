@@ -83,7 +83,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
     try {
       const conversationId = parseInt(req.params.id);
-      const { content, model = "meta-llama/llama-3.3-70b-instruct" } = req.body;
+      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled } = req.body;
 
       await db.insert(messages).values({ conversationId, role: "user", content });
       await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, conversationId));
@@ -95,29 +95,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }));
 
       let fullResponse = "";
+      let imageUrl = "";
+      let actionType: "text" | "image" | "image_offer" | "web_search" = "text";
+      let sources: Array<{ title: string; url: string }> = [];
+
+      const lowerContent = content.toLowerCase();
+      const isImageRequest = /\b(generate|create|make|draw|design|imagine|picture of|image of|photo of|illustration of)\b.*\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b/i.test(content) ||
+        /\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b.*\b(of|showing|with|featuring)\b/i.test(content);
+      
+      const needsWebSearch = webSearchEnabled || /\b(search|look up|find|latest|current|today|news|what is|who is|how to|when did|where is)\b/i.test(lowerContent);
 
       try {
-        const completion = await openrouter.chat.completions.create({
-          model,
-          messages: chatMessages,
-          max_tokens: 2048,
-        });
+        if (imageModel && isImageRequest) {
+          actionType = "image";
+          const imageResponse = await fetch("https://openrouter.ai/api/v1/responses", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: imageModel,
+              input: content,
+              modalities: ["text", "image"],
+            }),
+          });
 
-        fullResponse = completion.choices[0]?.message?.content || "";
+          if (imageResponse.ok) {
+            const data = await imageResponse.json() as {
+              output?: Array<{ content?: Array<{ type: string; image_url?: { url: string }; text?: string }> }>;
+            };
+            if (data.output) {
+              for (const item of data.output) {
+                if (item.content) {
+                  for (const part of item.content) {
+                    if (part.type === "image_url" && part.image_url?.url) {
+                      imageUrl = part.image_url.url;
+                    } else if (part.type === "text" && part.text) {
+                      fullResponse = part.text;
+                    }
+                  }
+                }
+              }
+            }
+            if (!fullResponse) fullResponse = "Here's the image I created for you.";
+          } else {
+            fullResponse = "I couldn't generate the image. Please try again.";
+          }
+        } else if (isImageRequest && !imageModel) {
+          actionType = "image_offer";
+          fullResponse = "I can create an image for you! Please select an image model to use:";
+        } else if (needsWebSearch) {
+          actionType = "web_search";
+          const searchData = await searchAndScrape(content, 5, 3);
+          const context = buildSearchContext(searchData);
+          sources = searchData.results.map(r => ({ title: r.title, url: r.url }));
+
+          const systemPrompt = `You are Jarvis, a helpful AI assistant. You have access to web search results. Use this information to provide accurate answers. Cite sources when helpful.
+
+Web research:
+${context}`;
+
+          const completion = await openrouter.chat.completions.create({
+            model,
+            messages: [
+              { role: "system", content: systemPrompt },
+              ...chatMessages,
+            ],
+            max_tokens: 2048,
+          });
+
+          fullResponse = completion.choices[0]?.message?.content || "";
+        } else {
+          const systemPrompt = "You are Jarvis, a helpful AI assistant. Be concise and helpful.";
+          const completion = await openrouter.chat.completions.create({
+            model,
+            messages: [
+              { role: "system", content: systemPrompt },
+              ...chatMessages,
+            ],
+            max_tokens: 2048,
+          });
+
+          fullResponse = completion.choices[0]?.message?.content || "";
+        }
       } catch (aiError) {
-        console.error("OpenRouter API error:", aiError);
+        console.error("AI API error:", aiError);
         fullResponse = "I apologize, but I encountered an error processing your request. Please try again.";
       }
+
+      const responseContent = imageUrl 
+        ? `${fullResponse}\n\n![Generated Image](${imageUrl})`
+        : fullResponse;
 
       const [assistantMessage] = await db.insert(messages).values({ 
         conversationId, 
         role: "assistant", 
-        content: fullResponse 
+        content: responseContent 
       }).returning();
 
       res.json({
         userMessage: { conversationId, role: "user", content },
-        assistantMessage
+        assistantMessage,
+        actionType,
+        imageUrl,
+        sources,
       });
     } catch (error) {
       console.error("Error sending message:", error);
