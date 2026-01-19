@@ -234,6 +234,7 @@ export default function SettingsScreen() {
             {ACCENT_OPTIONS.map((option) => (
               <Pressable
                 key={option.value}
+                testID={`accent-${option.value}`}
                 style={[
                   styles.colorButton,
                   { backgroundColor: option.color },
