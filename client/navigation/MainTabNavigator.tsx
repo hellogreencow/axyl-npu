@@ -7,6 +7,7 @@ import { Platform, StyleSheet } from "react-native";
 import ChatsStackNavigator from "@/navigation/ChatsStackNavigator";
 import NewChatStackNavigator from "@/navigation/NewChatStackNavigator";
 import ImageStackNavigator from "@/navigation/ImageStackNavigator";
+import WebSearchStackNavigator from "@/navigation/WebSearchStackNavigator";
 import SettingsStackNavigator from "@/navigation/SettingsStackNavigator";
 import { useTheme } from "@/hooks/useTheme";
 
@@ -14,6 +15,7 @@ export type MainTabParamList = {
   ChatsTab: undefined;
   NewChatTab: undefined;
   ImageTab: undefined;
+  SearchTab: undefined;
   SettingsTab: undefined;
 };
 
@@ -75,6 +77,16 @@ export default function MainTabNavigator() {
           title: "Create",
           tabBarIcon: ({ color, size }) => (
             <Feather name="image" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="SearchTab"
+        component={WebSearchStackNavigator}
+        options={{
+          title: "Search",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="globe" size={size} color={color} />
           ),
         }}
       />

@@ -4,6 +4,7 @@ import OpenAI from "openai";
 import { db } from "./db";
 import { conversations, messages } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
+import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./webSearch";
 
 const openrouter = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENROUTER_BASE_URL,
@@ -341,6 +342,104 @@ export async function registerRoutes(app: Express): Promise<Server> {
         { id: "qwen/qwen-2.5-72b-instruct", name: "Qwen 2.5 72B", provider: "Alibaba" },
       ];
       res.json(fallbackModels);
+    }
+  });
+
+  // Web search endpoint - search only
+  app.post("/api/web-search", async (req: Request, res: Response) => {
+    try {
+      const { query, maxResults = 5 } = req.body;
+
+      if (!query) {
+        return res.status(400).json({ error: "Query is required" });
+      }
+
+      const results = await webSearch(query, maxResults);
+      res.json({ query, results });
+    } catch (error) {
+      console.error("Web search error:", error);
+      res.status(500).json({ error: "Failed to perform web search" });
+    }
+  });
+
+  // Web scrape endpoint - scrape a single page
+  app.post("/api/web-scrape", async (req: Request, res: Response) => {
+    try {
+      const { url } = req.body;
+
+      if (!url) {
+        return res.status(400).json({ error: "URL is required" });
+      }
+
+      const content = await scrapePage(url);
+      if (!content) {
+        return res.status(404).json({ error: "Failed to scrape page" });
+      }
+
+      res.json(content);
+    } catch (error) {
+      console.error("Web scrape error:", error);
+      res.status(500).json({ error: "Failed to scrape page" });
+    }
+  });
+
+  // Agentic web research endpoint - search and scrape multiple pages
+  app.post("/api/web-research", async (req: Request, res: Response) => {
+    try {
+      const { query, maxResults = 5, maxScrape = 3 } = req.body;
+
+      if (!query) {
+        return res.status(400).json({ error: "Query is required" });
+      }
+
+      const searchData = await searchAndScrape(query, maxResults, maxScrape);
+      const context = buildSearchContext(searchData);
+
+      res.json({ ...searchData, context });
+    } catch (error) {
+      console.error("Web research error:", error);
+      res.status(500).json({ error: "Failed to perform web research" });
+    }
+  });
+
+  // AI-powered web research - search, scrape, and summarize with AI
+  app.post("/api/ai-web-research", async (req: Request, res: Response) => {
+    try {
+      const { query, model = "meta-llama/llama-3.3-70b-instruct" } = req.body;
+
+      if (!query) {
+        return res.status(400).json({ error: "Query is required" });
+      }
+
+      const searchData = await searchAndScrape(query, 5, 3);
+      const context = buildSearchContext(searchData);
+
+      const systemPrompt = `You are a helpful research assistant. You have access to web search results and extracted content from web pages. Use this information to provide accurate, well-sourced answers. Always cite your sources when possible.
+
+Here is the web research data:
+
+${context}`;
+
+      const completion = await openrouter.chat.completions.create({
+        model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: query },
+        ],
+        max_tokens: 2048,
+      });
+
+      const aiResponse = completion.choices[0]?.message?.content || "I couldn't generate a response.";
+
+      res.json({
+        query,
+        answer: aiResponse,
+        sources: searchData.results,
+        scrapedCount: searchData.scrapedContent?.length || 0,
+      });
+    } catch (error) {
+      console.error("AI web research error:", error);
+      res.status(500).json({ error: "Failed to perform AI web research" });
     }
   });
 
