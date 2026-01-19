@@ -66,7 +66,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Navigation Structure
 - Root Stack Navigator (Main, Chat detail)
-- Main Tab Navigator (Chats, New Chat, Create, Settings)
+- Main Tab Navigator (Chats, New Chat, Create, Search, Settings)
 - Each tab has its own stack navigator
 
 ## Image Generation
@@ -90,6 +90,27 @@ The app supports AI image generation through OpenRouter's Responses API:
 - `client/screens/ImageGenerationScreen.tsx` - Image generation UI
 - `client/navigation/ImageStackNavigator.tsx` - Navigation stack for image tab
 - `server/routes.ts` - `/api/generate-image` and `/api/image-models` endpoints
+
+## Web Search
+
+The app includes agentic web search capabilities using free DuckDuckGo search:
+
+### Features
+- **AI-Powered Research**: Searches the web, scrapes content, and synthesizes answers
+- **Source Citations**: Shows which websites were analyzed
+- **Suggestion Chips**: Quick search topics for common queries
+- **Content Extraction**: Uses Cheerio to clean and extract main content from pages
+
+### API Endpoints
+- `POST /api/web-search` - Basic DuckDuckGo search
+- `POST /api/web-scrape` - Scrape and extract content from a URL
+- `POST /api/web-research` - Search and scrape top results
+- `POST /api/ai-web-research` - Full AI-powered research with synthesis
+
+### Key Files
+- `server/webSearch.ts` - Web search and scraping service
+- `client/screens/WebSearchScreen.tsx` - Web search UI
+- `client/navigation/WebSearchStackNavigator.tsx` - Navigation stack for search tab
 
 ## Model Selection
 
@@ -122,6 +143,8 @@ The app features a searchable model selector with all 300+ OpenRouter models:
 - `@tanstack/react-query` - Server state management
 - `react-native-reanimated` - Animations
 - `react-native-keyboard-controller` - Keyboard handling
+- `duck-duck-scrape` - DuckDuckGo search (no API key needed)
+- `cheerio` - HTML parsing and content extraction
 
 ### Development Tools
 - `drizzle-kit` - Database migrations
