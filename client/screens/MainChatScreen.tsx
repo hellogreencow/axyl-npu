@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useMemo } from "react";
 import {
   View,
   StyleSheet,
@@ -11,6 +11,7 @@ import {
   PanResponder,
   Platform,
 } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -18,6 +19,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as DocumentPicker from "expo-document-picker";
+import { runOnJS } from "react-native-reanimated";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 import { ThemedText } from "@/components/ThemedText";
@@ -77,6 +79,24 @@ export default function MainChatScreen() {
       friction: 11,
     }).start(() => setDrawerOpen(false));
   }, [drawerAnim]);
+
+  const edgeSwipeGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetX(20)
+        .failOffsetY([-20, 20])
+        .onStart((event) => {
+          if (event.x < 30 && !drawerOpen) {
+            runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
+          }
+        })
+        .onEnd((event) => {
+          if (event.x < 50 && event.translationX > 50 && !drawerOpen) {
+            runOnJS(openDrawer)();
+          }
+        }),
+    [drawerOpen, openDrawer]
+  );
 
   const handleNewChat = useCallback(() => {
     setCurrentConversationId(null);
@@ -207,20 +227,21 @@ export default function MainChatScreen() {
   );
 
   return (
-    <ThemedView style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}>
-        <Pressable onPress={openDrawer} hitSlop={12}>
-          <Feather name="menu" size={24} color={theme.text} />
-        </Pressable>
-        <ThemedText type="h3" style={styles.headerTitle}>
-          {currentConversation?.title || "New Chat"}
-        </ThemedText>
-        <Pressable onPress={handleNewChat} hitSlop={12}>
-          <Feather name="plus" size={24} color={theme.text} />
-        </Pressable>
-      </View>
+    <GestureDetector gesture={edgeSwipeGesture}>
+      <ThemedView style={styles.container}>
+        <View style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}>
+          <Pressable onPress={openDrawer} hitSlop={12}>
+            <Feather name="menu" size={24} color={theme.text} />
+          </Pressable>
+          <ThemedText type="h3" style={styles.headerTitle}>
+            {currentConversation?.title || "New Chat"}
+          </ThemedText>
+          <Pressable onPress={handleNewChat} hitSlop={12}>
+            <Feather name="plus" size={24} color={theme.text} />
+          </Pressable>
+        </View>
 
-      <KeyboardAvoidingView 
+        <KeyboardAvoidingView 
         style={styles.keyboardView} 
         behavior="padding"
         keyboardVerticalOffset={0}
@@ -344,7 +365,8 @@ export default function MainChatScreen() {
           </Pressable>
         </View>
       </Animated.View>
-    </ThemedView>
+      </ThemedView>
+    </GestureDetector>
   );
 }
 

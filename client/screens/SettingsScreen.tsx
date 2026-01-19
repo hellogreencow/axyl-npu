@@ -16,6 +16,7 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { useImportChatGPT } from "@/hooks/useConversations";
 import { useLocalModels } from "@/hooks/useLocalModels";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
+import type { ThemeMode, ThemePreset, AccentColor } from "@/contexts/ThemeContext";
 
 interface SettingsRowProps {
   icon: keyof typeof Feather.glyphMap;
@@ -39,7 +40,7 @@ function SettingsRow({ icon, title, subtitle, onPress, rightElement, destructive
       disabled={!onPress}
     >
       <View style={[styles.iconContainer, { backgroundColor: destructive ? theme.destructive + "20" : theme.backgroundSecondary }]}>
-        <Feather name={icon} size={18} color={destructive ? theme.destructive : theme.link} />
+        <Feather name={icon} size={18} color={destructive ? theme.destructive : theme.primaryAccent} />
       </View>
       <View style={styles.rowContent}>
         <ThemedText type="body" style={[styles.rowTitle, destructive ? { color: theme.destructive } : null]}>
@@ -58,11 +59,37 @@ function SettingsRow({ icon, title, subtitle, onPress, rightElement, destructive
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
+const MODE_OPTIONS: { value: ThemeMode; label: string; icon: keyof typeof Feather.glyphMap }[] = [
+  { value: "system", label: "System", icon: "smartphone" },
+  { value: "light", label: "Light", icon: "sun" },
+  { value: "dark", label: "Dark", icon: "moon" },
+];
+
+const PRESET_OPTIONS: { value: ThemePreset; label: string }[] = [
+  { value: "default", label: "Default" },
+  { value: "midnight", label: "Midnight" },
+  { value: "oled", label: "OLED" },
+  { value: "cream", label: "Cream" },
+  { value: "ocean", label: "Ocean" },
+  { value: "forest", label: "Forest" },
+];
+
+const ACCENT_OPTIONS: { value: AccentColor; color: string }[] = [
+  { value: "green", color: "#10A37F" },
+  { value: "blue", color: "#3B82F6" },
+  { value: "purple", color: "#8B5CF6" },
+  { value: "orange", color: "#F97316" },
+  { value: "pink", color: "#EC4899" },
+  { value: "red", color: "#EF4444" },
+  { value: "teal", color: "#14B8A6" },
+  { value: "yellow", color: "#EAB308" },
+];
+
 export default function SettingsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
-  const { theme, isDark } = useTheme();
+  const { theme, settings, setMode, setPreset, setAccentColor } = useTheme();
   const [isImporting, setIsImporting] = useState(false);
 
   const importChatGPT = useImportChatGPT();
@@ -106,14 +133,123 @@ export default function SettingsScreen() {
     return "No models downloaded";
   };
 
+  const handleModeChange = (mode: ThemeMode) => {
+    setMode(mode);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const handlePresetChange = (preset: ThemePreset) => {
+    setPreset(preset);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const handleAccentChange = (accent: AccentColor) => {
+    setAccentColor(accent);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
       contentContainerStyle={[
         styles.content,
-        { paddingTop: headerHeight + Spacing.lg, paddingBottom: insets.bottom + Spacing.xl },
+        { paddingTop: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl },
       ]}
     >
+      <Card style={styles.section}>
+        <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+          APPEARANCE
+        </ThemedText>
+        
+        <View style={styles.optionGroup}>
+          <ThemedText type="body" style={styles.optionLabel}>Mode</ThemedText>
+          <View style={styles.modeButtons}>
+            {MODE_OPTIONS.map((option) => (
+              <Pressable
+                key={option.value}
+                style={[
+                  styles.modeButton,
+                  { 
+                    backgroundColor: settings.mode === option.value 
+                      ? theme.primaryAccent 
+                      : theme.backgroundSecondary,
+                  },
+                ]}
+                onPress={() => handleModeChange(option.value)}
+              >
+                <Feather 
+                  name={option.icon} 
+                  size={16} 
+                  color={settings.mode === option.value ? "#fff" : theme.textSecondary} 
+                />
+                <ThemedText 
+                  type="small" 
+                  style={{ 
+                    color: settings.mode === option.value ? "#fff" : theme.text,
+                    marginLeft: Spacing.xs,
+                  }}
+                >
+                  {option.label}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.optionGroup}>
+          <ThemedText type="body" style={styles.optionLabel}>Theme</ThemedText>
+          <View style={styles.presetButtons}>
+            {PRESET_OPTIONS.map((option) => (
+              <Pressable
+                key={option.value}
+                style={[
+                  styles.presetButton,
+                  { 
+                    backgroundColor: settings.preset === option.value 
+                      ? theme.primaryAccent 
+                      : theme.backgroundSecondary,
+                    borderColor: settings.preset === option.value 
+                      ? theme.primaryAccent 
+                      : theme.border,
+                  },
+                ]}
+                onPress={() => handlePresetChange(option.value)}
+              >
+                <ThemedText 
+                  type="small" 
+                  style={{ 
+                    color: settings.preset === option.value ? "#fff" : theme.text,
+                  }}
+                >
+                  {option.label}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.optionGroup}>
+          <ThemedText type="body" style={styles.optionLabel}>Accent Color</ThemedText>
+          <View style={styles.colorButtons}>
+            {ACCENT_OPTIONS.map((option) => (
+              <Pressable
+                key={option.value}
+                style={[
+                  styles.colorButton,
+                  { backgroundColor: option.color },
+                  settings.accentColor === option.value && styles.colorButtonSelected,
+                ]}
+                onPress={() => handleAccentChange(option.value)}
+              >
+                {settings.accentColor === option.value ? (
+                  <Feather name="check" size={16} color="#fff" />
+                ) : null}
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </Card>
+
       <Card style={styles.section}>
         <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
           AI MODELS
@@ -199,5 +335,51 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontWeight: "500",
+  },
+  optionGroup: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+  },
+  optionLabel: {
+    fontWeight: "500",
+    marginBottom: Spacing.sm,
+  },
+  modeButtons: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  modeButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+  },
+  presetButtons: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+  },
+  presetButton: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  colorButtons: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+  },
+  colorButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  colorButtonSelected: {
+    borderWidth: 3,
+    borderColor: "rgba(255,255,255,0.5)",
   },
 });

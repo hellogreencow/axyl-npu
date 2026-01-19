@@ -4,6 +4,7 @@ import MainChatScreen from "@/screens/MainChatScreen";
 import LocalModelsScreen from "@/screens/LocalModelsScreen";
 import { MCPServersScreen } from "@/screens/MCPServersScreen";
 import SettingsScreen from "@/screens/SettingsScreen";
+import { useTheme } from "@/hooks/useTheme";
 
 export type RootStackParamList = {
   Main: undefined;
@@ -15,10 +16,23 @@ export type RootStackParamList = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootStackNavigator() {
+  const { theme, isDark } = useTheme();
+
   return (
     <Stack.Navigator
       screenOptions={{
         headerShown: false,
+        headerStyle: {
+          backgroundColor: theme.backgroundRoot,
+        },
+        headerTintColor: theme.text,
+        headerTitleStyle: {
+          color: theme.text,
+        },
+        headerShadowVisible: false,
+        contentStyle: {
+          backgroundColor: theme.backgroundRoot,
+        },
       }}
     >
       <Stack.Screen name="Main" component={MainChatScreen} />
