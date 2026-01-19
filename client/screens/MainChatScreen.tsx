@@ -9,7 +9,9 @@ import {
   Dimensions,
   Alert,
   PanResponder,
+  Platform,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -31,8 +33,7 @@ import {
 } from "@/hooks/useConversations";
 import type { Message, Conversation } from "@/types/chat";
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const DRAWER_WIDTH = SCREEN_WIDTH * 0.8;
+const getDrawerWidth = () => Dimensions.get("window").width * 0.8;
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -46,7 +47,7 @@ export default function MainChatScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
 
-  const drawerAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
+  const drawerAnim = useRef(new Animated.Value(-getDrawerWidth())).current;
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const { data: conversations = [], refetch: refetchConversations } = useConversations();
@@ -70,7 +71,7 @@ export default function MainChatScreen() {
 
   const closeDrawer = useCallback(() => {
     Animated.spring(drawerAnim, {
-      toValue: -DRAWER_WIDTH,
+      toValue: -getDrawerWidth(),
       useNativeDriver: true,
       tension: 65,
       friction: 11,
@@ -219,64 +220,81 @@ export default function MainChatScreen() {
         </Pressable>
       </View>
 
-      {messages.length > 0 ? (
-        <FlatList
-          ref={flatListRef}
-          data={messages}
-          renderItem={renderMessage}
-          keyExtractor={(item) => item.id.toString()}
-          contentContainerStyle={[styles.messagesList, { paddingBottom: 100 }]}
-          inverted={false}
-          onContentSizeChange={() => flatListRef.current?.scrollToEnd()}
-        />
-      ) : (
-        <View style={styles.emptyState}>
-          <ThemedText type="h2" style={styles.greeting}>
-            Hi there
-          </ThemedText>
-          <ThemedText type="body" style={{ color: theme.textSecondary }}>
-            Where should we start?
-          </ThemedText>
-        </View>
-      )}
-
-      <View style={[styles.inputArea, { paddingBottom: insets.bottom + Spacing.sm }]}>
-        {attachedFile && (
-          <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary }]}>
-            <Feather name="file" size={14} color={theme.textSecondary} />
-            <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
-              {attachedFile.name}
+      <KeyboardAvoidingView 
+        style={styles.keyboardView} 
+        behavior="padding"
+        keyboardVerticalOffset={0}
+      >
+        {messages.length > 0 ? (
+          <FlatList
+            ref={flatListRef}
+            data={messages}
+            renderItem={renderMessage}
+            keyExtractor={(item) => item.id.toString()}
+            contentContainerStyle={styles.messagesList}
+            inverted={false}
+            onContentSizeChange={() => flatListRef.current?.scrollToEnd()}
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            ListFooterComponent={
+              isLoading ? (
+                <View style={[styles.messageBubble, styles.assistantBubble, { backgroundColor: theme.backgroundSecondary }]}>
+                  <ThemedText style={[styles.messageText, { color: theme.textSecondary }]}>
+                    Thinking...
+                  </ThemedText>
+                </View>
+              ) : null
+            }
+          />
+        ) : (
+          <View style={styles.emptyState}>
+            <ThemedText type="h2" style={styles.greeting}>
+              Hi there
             </ThemedText>
-            <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
-              <Feather name="x" size={14} color={theme.textSecondary} />
-            </Pressable>
+            <ThemedText type="body" style={{ color: theme.textSecondary }}>
+              Where should we start?
+            </ThemedText>
           </View>
         )}
-        <View style={[styles.inputRow, { backgroundColor: theme.backgroundSecondary }]}>
-          <Pressable onPress={handlePickFile} style={styles.attachButton}>
-            <Feather name="plus" size={20} color={theme.textSecondary} />
-          </Pressable>
-          <TextInput
-            style={[styles.input, { color: theme.text }]}
-            value={message}
-            onChangeText={setMessage}
-            placeholder="Message"
-            placeholderTextColor={theme.textSecondary}
-            multiline
-            maxLength={10000}
-          />
-          <Pressable
-            onPress={handleSend}
-            style={[
-              styles.sendButton,
-              { backgroundColor: message.trim() ? theme.primaryAccent : theme.backgroundTertiary },
-            ]}
-            disabled={!message.trim() || isLoading}
-          >
-            <Feather name="arrow-up" size={18} color={message.trim() ? "#fff" : theme.textSecondary} />
-          </Pressable>
+
+        <View style={[styles.inputArea, { paddingBottom: insets.bottom + Spacing.sm }]}>
+          {attachedFile ? (
+            <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name="file" size={14} color={theme.textSecondary} />
+              <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
+                {attachedFile.name}
+              </ThemedText>
+              <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
+                <Feather name="x" size={14} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+          ) : null}
+          <View style={[styles.inputRow, { backgroundColor: theme.backgroundSecondary }]}>
+            <Pressable onPress={handlePickFile} style={styles.attachButton}>
+              <Feather name="plus" size={20} color={theme.textSecondary} />
+            </Pressable>
+            <TextInput
+              style={[styles.input, { color: theme.text }]}
+              value={message}
+              onChangeText={setMessage}
+              placeholder="Message"
+              placeholderTextColor={theme.textSecondary}
+              multiline
+              maxLength={10000}
+            />
+            <Pressable
+              onPress={handleSend}
+              style={[
+                styles.sendButton,
+                { backgroundColor: message.trim() ? theme.primaryAccent : theme.backgroundTertiary },
+              ]}
+              disabled={!message.trim() || isLoading}
+            >
+              <Feather name="arrow-up" size={18} color={message.trim() ? "#fff" : theme.textSecondary} />
+            </Pressable>
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
 
       {drawerOpen && (
         <Pressable style={styles.overlay} onPress={closeDrawer} />
@@ -380,6 +398,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  keyboardView: {
+    flex: 1,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -473,7 +494,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     bottom: 0,
-    width: DRAWER_WIDTH,
+    width: "80%",
     shadowColor: "#000",
     shadowOffset: { width: 2, height: 0 },
     shadowOpacity: 0.25,
