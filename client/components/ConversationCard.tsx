@@ -4,7 +4,7 @@ import { Feather } from "@expo/vector-icons";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 
@@ -37,28 +37,20 @@ function getRelativeTime(dateString: string): string {
   return date.toLocaleDateString();
 }
 
-function getModelBadge(model: string | null): string {
-  if (!model) return "Cloud";
-  if (model === "imported") return "Imported";
-  if (model.includes("local")) return "Local";
-  const parts = model.split("/");
-  return parts[parts.length - 1]?.split("-")[0] || "Cloud";
-}
-
 export function ConversationCard({ conversation, onPress, onDelete }: ConversationCardProps) {
-  const { theme, isDark } = useTheme();
-  const scale = useSharedValue(1);
+  const { theme } = useTheme();
+  const opacity = useSharedValue(1);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+    opacity: opacity.value,
   }));
 
   const handlePressIn = () => {
-    scale.value = withSpring(0.98, { damping: 15, stiffness: 150 });
+    opacity.value = withTiming(0.7, { duration: 100 });
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 15, stiffness: 150 });
+    opacity.value = withTiming(1, { duration: 100 });
   };
 
   const handlePress = () => {
@@ -71,9 +63,6 @@ export function ConversationCard({ conversation, onPress, onDelete }: Conversati
     onDelete();
   };
 
-  const isLocal = conversation.model?.includes("local");
-  const indicatorColor = isLocal ? theme.localIndicator : theme.cloudIndicator;
-
   return (
     <AnimatedPressable
       onPress={handlePress}
@@ -81,45 +70,29 @@ export function ConversationCard({ conversation, onPress, onDelete }: Conversati
       onPressOut={handlePressOut}
       style={[
         styles.card,
-        {
-          backgroundColor: theme.backgroundDefault,
-          borderLeftColor: conversation.isPinned ? theme.link : "transparent",
-        },
+        { backgroundColor: theme.backgroundDefault },
         animatedStyle,
       ]}
       testID={`conversation-card-${conversation.id}`}
     >
+      <View style={styles.iconContainer}>
+        <Feather name="message-square" size={18} color={theme.textSecondary} />
+      </View>
       <View style={styles.content}>
-        <View style={styles.header}>
-          <View style={styles.titleRow}>
-            {conversation.isPinned ? (
-              <Feather name="bookmark" size={14} color={theme.link} style={styles.pinIcon} />
-            ) : null}
-            <ThemedText type="body" style={styles.title} numberOfLines={1}>
-              {conversation.title}
-            </ThemedText>
-          </View>
-          <View style={[styles.modelBadge, { backgroundColor: isDark ? theme.backgroundSecondary : theme.backgroundTertiary }]}>
-            <View style={[styles.indicator, { backgroundColor: indicatorColor }]} />
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              {getModelBadge(conversation.model)}
-            </ThemedText>
-          </View>
-        </View>
-        <ThemedText 
-          type="small" 
-          style={[styles.timestamp, { color: theme.textSecondary }]}
-        >
+        <ThemedText type="body" style={styles.title} numberOfLines={1}>
+          {conversation.title}
+        </ThemedText>
+        <ThemedText type="small" style={{ color: theme.textTertiary }}>
           {getRelativeTime(conversation.updatedAt)}
         </ThemedText>
       </View>
       <Pressable 
         onPress={handleDelete} 
-        style={styles.deleteButton}
+        style={[styles.deleteButton, { backgroundColor: theme.backgroundSecondary }]}
         hitSlop={8}
         testID={`delete-conversation-${conversation.id}`}
       >
-        <Feather name="trash-2" size={18} color={theme.destructive} />
+        <Feather name="trash-2" size={16} color={theme.textSecondary} />
       </Pressable>
     </AnimatedPressable>
   );
@@ -129,51 +102,27 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
-    padding: Spacing.lg,
+    padding: Spacing.md,
     borderRadius: BorderRadius.sm,
     marginBottom: Spacing.sm,
-    borderLeftWidth: 3,
+  },
+  iconContainer: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: Spacing.sm,
   },
   content: {
     flex: 1,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: Spacing.xs,
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-    marginRight: Spacing.sm,
-  },
-  pinIcon: {
-    marginRight: Spacing.xs,
-  },
-  title: {
-    fontWeight: "600",
-    flex: 1,
-  },
-  modelBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.full,
     gap: Spacing.xs,
   },
-  indicator: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  timestamp: {
-    marginTop: Spacing.xs,
+  title: {
+    fontWeight: "500",
   },
   deleteButton: {
     padding: Spacing.sm,
+    borderRadius: BorderRadius.xs,
     marginLeft: Spacing.sm,
   },
 });

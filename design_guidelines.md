@@ -2,67 +2,86 @@
 
 ## Brand Identity
 
-**Purpose**: A personal AI assistant that works offline-first, giving users complete control over their conversations and data.
+**Purpose**: A high-quality AI chat assistant inspired by ChatGPT's polished design. Supports both cloud models (OpenRouter) and local on-device AI for privacy.
 
-**Aesthetic Direction**: **Extreme Minimalism** - Clean, precise, no decoration. Sharp edges, generous white space, typography-driven hierarchy. Every element earns its place.
+**Aesthetic Direction**: **ChatGPT-inspired** - Clean, professional, polished. Neutral colors, subtle rounded corners, generous spacing. Focus on content and readability.
 
 ## Color Palette
 
-**Primary Colors**:
-- Navy Blue: `#1B2838` (primary text, dark backgrounds)
-- Navy Dark: `#0F1923` (dark mode root)
-- White: `#FFFFFF` (light backgrounds, dark mode text)
-- Off White: `#F8F9FA` (surface colors)
+### Light Theme
+- Background Root: `#FFFFFF`
+- Background Default: `#F7F7F8`
+- Background Secondary: `#ECECEC`
+- Text Primary: `#0D0D0D`
+- Text Secondary: `#666666`
+- Text Tertiary: `#999999`
+- Primary Accent: `#10A37F` (ChatGPT green)
+- Border: `#E5E5E5`
 
-**Accent Colors**:
-- Brown: `#8B7355` (links, accents, cloud indicator)
-- Brown Light: `#A6927A` (dark mode accents)
-
-**Functional Colors**:
-- Local Model Indicator: `#4A7C59` (muted green)
-- Destructive: `#C53030` (light) / `#EF4444` (dark)
+### Dark Theme
+- Background Root: `#212121`
+- Background Default: `#2F2F2F`
+- Background Secondary: `#3D3D3D`
+- Text Primary: `#ECECEC`
+- Text Secondary: `#8E8E8E`
+- Border: `#3D3D3D`
 
 ## Typography
 
-- Light weight for headings (300)
-- Regular weight for body (400)
-- No bold unless absolutely necessary
-- Generous line height for readability
+- System font (SF Pro on iOS, Roboto on Android)
+- Headings: 600 weight (semibold)
+- Body: 400 weight (regular), 16px, 24px line height
+- Small: 14px, 20px line height
 
-## Visual Design Rules
+## Border Radius
 
-1. **No rounded corners** - All elements have sharp 0px radius
-2. **No shadows** - Use borders or background color changes for depth
-3. **No decorative elements** - No icons unless functional
-4. **Minimal color usage** - Navy, white, brown only
-5. **High contrast** - Clear distinction between elements
-6. **Generous spacing** - Let content breathe
+- XS: 6px (small elements)
+- SM: 8px (cards, inputs)
+- MD: 12px (larger cards)
+- LG: 16px (modals, avatars)
+- XL: 20px (input containers)
+- Full: 9999px (buttons, pills)
 
-## Component Guidelines
+## Key Components
 
-### Buttons
-- Sharp rectangular shape
-- Solid fill or border only (no gradients)
-- Text centered, no icons unless essential
+### Messages (ChatGPT-style)
+- Full-width layout, not floating bubbles
+- Avatar icon on left (32x32px, rounded)
+- User: Green avatar with user icon
+- AI: Gray avatar with cpu icon
+- Role label above message ("You" or "Jarvis")
+- Copy button for AI responses
 
-### Cards
-- Sharp corners
-- Single pixel border or subtle background shift
-- No elevation/shadow effects
+### Chat Input
+- Rounded container (20px radius)
+- 1px border
+- Circular send button with arrow-up icon
+- Green when active, gray when disabled
 
-### Inputs
-- Simple border, no background decoration
-- Clear focus state with border color change
-- Minimal placeholder text
+### Conversation Cards
+- Simple card with message icon
+- Title and relative timestamp
+- Subtle hover/press state
+- Delete button on right
 
-### Lists
-- Clean dividers (1px line)
-- Left-aligned text
-- No bullet points or decorations
+### New Chat Screen
+- Centered logo with "How can I help you today?"
+- 2x2 grid of suggestion cards
+- Model selector
+- Large input area
 
-## Screen Layout
+## Spacing
 
-- Maximize white space
-- Left-align content
-- Consistent padding (16px standard)
-- Clear visual hierarchy through typography scale only
+- XS: 4px
+- SM: 8px
+- MD: 12px
+- LG: 16px
+- XL: 20px
+- 2XL: 24px
+- 3XL: 32px
+
+## Animations
+
+- Use react-native-reanimated for smooth animations
+- Press feedback: 0.92 scale with spring animation
+- Transitions: 100-200ms duration

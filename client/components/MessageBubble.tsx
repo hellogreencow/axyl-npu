@@ -22,12 +22,6 @@ export function MessageBubble({ message }: MessageBubbleProps) {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
-  const bubbleStyle = isUser
-    ? { backgroundColor: theme.userBubble }
-    : { backgroundColor: theme.assistantBubble, borderWidth: isDark ? 0 : 1, borderColor: theme.border };
-
-  const textColor = isUser ? "#FFFFFF" : theme.text;
-
   const renderContent = () => {
     const codeBlockRegex = /```(\w+)?\n?([\s\S]*?)```/g;
     const parts: React.ReactNode[] = [];
@@ -36,16 +30,28 @@ export function MessageBubble({ message }: MessageBubbleProps) {
 
     while ((match = codeBlockRegex.exec(message.content)) !== null) {
       if (match.index > lastIndex) {
+        const textBefore = message.content.slice(lastIndex, match.index);
         parts.push(
-          <ThemedText key={`text-${lastIndex}`} style={[styles.messageText, { color: textColor }]}>
-            {message.content.slice(lastIndex, match.index)}
+          <ThemedText key={`text-${lastIndex}`} style={styles.messageText}>
+            {textBefore}
           </ThemedText>
         );
       }
 
+      const language = match[1] || "";
       const code = match[2];
       parts.push(
-        <View key={`code-${match.index}`} style={[styles.codeBlock, { backgroundColor: isDark ? "#0D1117" : "#F6F8FA" }]}>
+        <View key={`code-${match.index}`} style={[styles.codeBlock, { backgroundColor: isDark ? "#1E1E1E" : "#F6F8FA" }]}>
+          {language ? (
+            <View style={[styles.codeHeader, { borderBottomColor: isDark ? "#333" : "#E1E4E8" }]}>
+              <ThemedText style={[styles.codeLanguage, { color: theme.textSecondary }]}>
+                {language}
+              </ThemedText>
+              <Pressable onPress={() => Clipboard.setStringAsync(code.trim())} hitSlop={8}>
+                <Feather name="copy" size={14} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+          ) : null}
           <ThemedText style={[styles.codeText, { color: isDark ? "#E6EDF3" : "#24292F", fontFamily: Fonts.mono }]}>
             {code.trim()}
           </ThemedText>
@@ -57,73 +63,118 @@ export function MessageBubble({ message }: MessageBubbleProps) {
 
     if (lastIndex < message.content.length) {
       parts.push(
-        <ThemedText key={`text-${lastIndex}`} style={[styles.messageText, { color: textColor }]}>
+        <ThemedText key={`text-${lastIndex}`} style={styles.messageText}>
           {message.content.slice(lastIndex)}
         </ThemedText>
       );
     }
 
     return parts.length > 0 ? parts : (
-      <ThemedText style={[styles.messageText, { color: textColor }]}>
+      <ThemedText style={styles.messageText}>
         {message.content}
       </ThemedText>
     );
   };
 
   return (
-    <View style={[styles.container, isUser ? styles.userContainer : styles.assistantContainer]}>
-      <View style={[styles.bubble, bubbleStyle, isUser ? styles.userBubble : styles.assistantBubble]}>
-        {renderContent()}
+    <View style={[styles.container, { backgroundColor: isUser ? "transparent" : theme.assistantBubble }]}>
+      <View style={styles.innerContainer}>
+        <View style={[styles.avatar, { backgroundColor: isUser ? theme.primaryAccent : theme.backgroundSecondary }]}>
+          <Feather 
+            name={isUser ? "user" : "cpu"} 
+            size={16} 
+            color={isUser ? "#FFFFFF" : theme.text} 
+          />
+        </View>
+        <View style={styles.content}>
+          <ThemedText type="small" style={[styles.roleName, { color: theme.textSecondary }]}>
+            {isUser ? "You" : "Jarvis"}
+          </ThemedText>
+          <View style={styles.messageContent}>
+            {renderContent()}
+          </View>
+          {!isUser ? (
+            <View style={styles.actions}>
+              <Pressable 
+                onPress={handleCopy} 
+                style={[styles.actionButton, { backgroundColor: theme.backgroundSecondary }]}
+                hitSlop={8} 
+                testID={`copy-message-${message.id}`}
+              >
+                <Feather name="copy" size={14} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
       </View>
-      {!isUser ? (
-        <Pressable onPress={handleCopy} style={styles.copyButton} hitSlop={8} testID={`copy-message-${message.id}`}>
-          <Feather name="copy" size={14} color={theme.textSecondary} />
-        </Pressable>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: "row",
-    marginBottom: Spacing.md,
+    paddingVertical: Spacing.lg,
     paddingHorizontal: Spacing.lg,
   },
-  userContainer: {
-    justifyContent: "flex-end",
+  innerContainer: {
+    flexDirection: "row",
+    maxWidth: 800,
+    alignSelf: "center",
+    width: "100%",
   },
-  assistantContainer: {
-    justifyContent: "flex-start",
-  },
-  bubble: {
-    maxWidth: "80%",
-    padding: Spacing.md,
+  avatar: {
+    width: 32,
+    height: 32,
     borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: Spacing.md,
+    flexShrink: 0,
   },
-  userBubble: {
-    borderBottomRightRadius: Spacing.xs,
+  content: {
+    flex: 1,
+    minWidth: 0,
   },
-  assistantBubble: {
-    borderBottomLeftRadius: Spacing.xs,
+  roleName: {
+    fontWeight: "600",
+    marginBottom: Spacing.xs,
+  },
+  messageContent: {
+    gap: Spacing.sm,
   },
   messageText: {
     fontSize: 16,
-    lineHeight: 24,
+    lineHeight: 26,
   },
   codeBlock: {
-    padding: Spacing.md,
-    borderRadius: BorderRadius.xs,
+    borderRadius: BorderRadius.sm,
     marginVertical: Spacing.sm,
     overflow: "hidden",
   },
+  codeHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+  },
+  codeLanguage: {
+    fontSize: 12,
+    fontWeight: "500",
+  },
   codeText: {
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 22,
+    padding: Spacing.md,
   },
-  copyButton: {
-    padding: Spacing.xs,
-    marginLeft: Spacing.xs,
-    alignSelf: "flex-end",
+  actions: {
+    flexDirection: "row",
+    marginTop: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  actionButton: {
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.xs,
   },
 });

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, StyleSheet, TextInput, Alert } from "react-native";
+import { View, StyleSheet, TextInput, Alert, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -11,7 +11,6 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import { Pressable } from "react-native";
 import { Feather } from "@expo/vector-icons";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -26,12 +25,11 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-const QUICK_PROMPTS = [
-  "Explain a concept to me",
-  "Help me write code",
-  "Brainstorm ideas",
-  "Summarize text",
-  "Translate something",
+const SUGGESTIONS = [
+  { icon: "edit-3" as const, text: "Help me write something" },
+  { icon: "code" as const, text: "Write some code" },
+  { icon: "zap" as const, text: "Brainstorm ideas" },
+  { icon: "book-open" as const, text: "Explain a concept" },
 ];
 
 export default function NewChatScreen() {
@@ -81,9 +79,9 @@ export default function NewChatScreen() {
     }
   };
 
-  const handleQuickPrompt = (prompt: string) => {
+  const handleSuggestion = (text: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setMessage(prompt + " ");
+    setMessage(text);
   };
 
   const canSend = message.trim().length > 0 && !isCreating;
@@ -94,85 +92,70 @@ export default function NewChatScreen() {
       contentContainerStyle={[
         styles.content,
         {
-          paddingTop: headerHeight + Spacing.xl,
+          paddingTop: headerHeight + Spacing["3xl"],
           paddingBottom: tabBarHeight + Spacing["3xl"],
         },
       ]}
       scrollIndicatorInsets={{ bottom: insets.bottom }}
     >
-      <View style={styles.header}>
-        <ThemedText type="h2">New Chat</ThemedText>
-        <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
-          Start a conversation with AI
+      <View style={styles.hero}>
+        <View style={[styles.logoContainer, { backgroundColor: theme.primaryAccent }]}>
+          <Feather name="cpu" size={28} color="#FFFFFF" />
+        </View>
+        <ThemedText type="h2" style={styles.heroTitle}>
+          How can I help you today?
         </ThemedText>
       </View>
 
-      <View style={styles.section}>
-        <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-          SELECT MODEL
-        </ThemedText>
+      <View style={styles.suggestionsGrid}>
+        {SUGGESTIONS.map((suggestion) => (
+          <Pressable
+            key={suggestion.text}
+            onPress={() => handleSuggestion(suggestion.text)}
+            style={[styles.suggestionCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
+          >
+            <Feather name={suggestion.icon} size={18} color={theme.textSecondary} style={styles.suggestionIcon} />
+            <ThemedText type="body" style={styles.suggestionText} numberOfLines={2}>
+              {suggestion.text}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={styles.modelSection}>
         <ModelSelector selectedModel={selectedModel} onSelectModel={setSelectedModel} />
       </View>
 
-      <View style={styles.section}>
-        <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-          QUICK PROMPTS
-        </ThemedText>
-        <View style={styles.promptsContainer}>
-          {QUICK_PROMPTS.map((prompt) => (
-            <Pressable
-              key={prompt}
-              onPress={() => handleQuickPrompt(prompt)}
-              style={[styles.promptChip, { backgroundColor: theme.backgroundDefault }]}
-            >
-              <ThemedText type="small">{prompt}</ThemedText>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-          YOUR MESSAGE
-        </ThemedText>
-        <View style={[styles.inputContainer, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
-          <TextInput
-            style={[styles.input, { color: theme.text }]}
-            value={message}
-            onChangeText={setMessage}
-            placeholder="Ask me anything..."
-            placeholderTextColor={theme.textSecondary}
-            multiline
-            textAlignVertical="top"
-            testID="new-chat-input"
-          />
-        </View>
-      </View>
-
-      <AnimatedPressable
-        onPress={handleStartChat}
-        onPressIn={() => {
-          if (canSend) scale.value = withSpring(0.95, { damping: 15, stiffness: 150 });
-        }}
-        onPressOut={() => {
-          scale.value = withSpring(1, { damping: 15, stiffness: 150 });
-        }}
-        disabled={!canSend}
-        style={[
-          styles.sendButton,
-          { backgroundColor: canSend ? theme.link : theme.backgroundSecondary },
-          animatedStyle,
-        ]}
-        testID="start-chat-button"
-      >
-        <Feather name="send" size={20} color={canSend ? "#FFFFFF" : theme.textSecondary} />
-        <ThemedText
-          type="body"
-          style={{ color: canSend ? "#FFFFFF" : theme.textSecondary, fontWeight: "600", marginLeft: Spacing.sm }}
+      <View style={[styles.inputSection, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
+        <TextInput
+          style={[styles.input, { color: theme.text }]}
+          value={message}
+          onChangeText={setMessage}
+          placeholder="Message Jarvis..."
+          placeholderTextColor={theme.textTertiary}
+          multiline
+          textAlignVertical="top"
+          testID="new-chat-input"
+        />
+        <AnimatedPressable
+          onPress={handleStartChat}
+          onPressIn={() => {
+            if (canSend) scale.value = withSpring(0.92, { damping: 15, stiffness: 200 });
+          }}
+          onPressOut={() => {
+            scale.value = withSpring(1, { damping: 15, stiffness: 200 });
+          }}
+          disabled={!canSend}
+          style={[
+            styles.sendButton,
+            { backgroundColor: canSend ? theme.primaryAccent : theme.backgroundSecondary },
+            animatedStyle,
+          ]}
+          testID="start-chat-button"
         >
-          {isCreating ? "Starting..." : "Start Chat"}
-        </ThemedText>
-      </AnimatedPressable>
+          <Feather name="arrow-up" size={20} color={canSend ? "#FFFFFF" : theme.textTertiary} />
+        </AnimatedPressable>
+      </View>
     </KeyboardAwareScrollViewCompat>
   );
 }
@@ -184,45 +167,67 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.lg,
   },
-  header: {
-    marginBottom: Spacing["2xl"],
+  hero: {
+    alignItems: "center",
+    marginBottom: Spacing["3xl"],
   },
-  section: {
-    marginBottom: Spacing.xl,
+  logoContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: BorderRadius.lg,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.lg,
   },
-  sectionLabel: {
-    fontWeight: "600",
-    marginBottom: Spacing.sm,
-    letterSpacing: 0.5,
+  heroTitle: {
+    textAlign: "center",
   },
-  promptsContainer: {
+  suggestionsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: Spacing.sm,
+    marginBottom: Spacing["2xl"],
   },
-  promptChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.full,
-  },
-  inputContainer: {
+  suggestionCard: {
+    width: "48%",
+    padding: Spacing.md,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
-    minHeight: 120,
+    minHeight: 80,
+  },
+  suggestionIcon: {
+    marginBottom: Spacing.sm,
+  },
+  suggestionText: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  modelSection: {
+    marginBottom: Spacing.lg,
+  },
+  inputSection: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
+    paddingLeft: Spacing.lg,
+    paddingRight: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    minHeight: 100,
   },
   input: {
     flex: 1,
-    padding: Spacing.lg,
     fontSize: 16,
     lineHeight: 24,
-    minHeight: 120,
+    maxHeight: 120,
+    paddingVertical: Spacing.sm,
   },
   sendButton: {
-    flexDirection: "row",
+    width: 36,
+    height: 36,
+    borderRadius: BorderRadius.full,
     alignItems: "center",
     justifyContent: "center",
-    height: 56,
-    borderRadius: BorderRadius.full,
-    marginTop: Spacing.lg,
+    marginLeft: Spacing.sm,
   },
 });

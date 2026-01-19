@@ -19,7 +19,7 @@ interface ChatInputProps {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export function ChatInput({ onSend, isLoading = false, placeholder = "Message..." }: ChatInputProps) {
+export function ChatInput({ onSend, isLoading = false, placeholder = "Message Jarvis..." }: ChatInputProps) {
   const { theme } = useTheme();
   const [message, setMessage] = useState("");
   const scale = useSharedValue(1);
@@ -39,46 +39,52 @@ export function ChatInput({ onSend, isLoading = false, placeholder = "Message...
 
   const handlePressIn = () => {
     if (canSend) {
-      scale.value = withSpring(0.9, { damping: 15, stiffness: 150 });
+      scale.value = withSpring(0.92, { damping: 15, stiffness: 200 });
     }
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 15, stiffness: 150 });
+    scale.value = withSpring(1, { damping: 15, stiffness: 200 });
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.backgroundRoot, borderTopColor: theme.border }]}>
-      <View style={[styles.inputContainer, { backgroundColor: theme.inputBackground }]}>
-        <TextInput
-          style={[styles.input, { color: theme.text }]}
-          value={message}
-          onChangeText={setMessage}
-          placeholder={placeholder}
-          placeholderTextColor={theme.textSecondary}
-          multiline
-          maxLength={4000}
-          editable={!isLoading}
-          testID="chat-input"
-        />
-        <AnimatedPressable
-          onPress={handleSend}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
-          disabled={!canSend}
-          style={[
-            styles.sendButton,
-            { backgroundColor: canSend ? theme.link : theme.backgroundSecondary },
-            animatedStyle,
-          ]}
-          testID="send-button"
-        >
-          {isLoading ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <Feather name="send" size={18} color={canSend ? "#FFFFFF" : theme.textSecondary} />
-          )}
-        </AnimatedPressable>
+    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+      <View style={styles.inputWrapper}>
+        <View style={[styles.inputContainer, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
+          <TextInput
+            style={[styles.input, { color: theme.text }]}
+            value={message}
+            onChangeText={setMessage}
+            placeholder={placeholder}
+            placeholderTextColor={theme.textTertiary}
+            multiline
+            maxLength={4000}
+            editable={!isLoading}
+            testID="chat-input"
+          />
+          <AnimatedPressable
+            onPress={handleSend}
+            onPressIn={handlePressIn}
+            onPressOut={handlePressOut}
+            disabled={!canSend}
+            style={[
+              styles.sendButton,
+              { backgroundColor: canSend ? theme.primaryAccent : theme.backgroundSecondary },
+              animatedStyle,
+            ]}
+            testID="send-button"
+          >
+            {isLoading ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Feather 
+                name="arrow-up" 
+                size={20} 
+                color={canSend ? "#FFFFFF" : theme.textTertiary} 
+              />
+            )}
+          </AnimatedPressable>
+        </View>
       </View>
     </View>
   );
@@ -87,29 +93,35 @@ export function ChatInput({ onSend, isLoading = false, placeholder = "Message...
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderTopWidth: 1,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.sm,
+  },
+  inputWrapper: {
+    maxWidth: 800,
+    alignSelf: "center",
+    width: "100%",
   },
   inputContainer: {
     flexDirection: "row",
     alignItems: "flex-end",
-    borderRadius: BorderRadius.lg,
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
     paddingLeft: Spacing.lg,
-    paddingRight: Spacing.xs,
-    paddingVertical: Spacing.xs,
-    minHeight: 48,
+    paddingRight: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    minHeight: 52,
   },
   input: {
     flex: 1,
     fontSize: 16,
-    lineHeight: 22,
-    maxHeight: 120,
+    lineHeight: 24,
+    maxHeight: 160,
     paddingVertical: Spacing.sm,
   },
   sendButton: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: BorderRadius.full,
     alignItems: "center",
     justifyContent: "center",
     marginLeft: Spacing.sm,

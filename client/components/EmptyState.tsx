@@ -4,7 +4,7 @@ import { Feather } from "@expo/vector-icons";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 
 interface EmptyStateProps {
   icon: keyof typeof Feather.glyphMap;
@@ -17,8 +17,8 @@ export function EmptyState({ icon, title, description }: EmptyStateProps) {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.iconContainer, { backgroundColor: theme.backgroundDefault }]}>
-        <Feather name={icon} size={48} color={theme.textSecondary} />
+      <View style={[styles.iconContainer, { backgroundColor: theme.backgroundSecondary }]}>
+        <Feather name={icon} size={32} color={theme.textSecondary} />
       </View>
       <ThemedText type="h4" style={styles.title}>
         {title}
@@ -37,12 +37,12 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: Spacing["3xl"],
+    paddingHorizontal: Spacing["3xl"],
   },
   iconContainer: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+    width: 72,
+    height: 72,
+    borderRadius: BorderRadius.lg,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing.xl,
@@ -53,6 +53,7 @@ const styles = StyleSheet.create({
   },
   description: {
     textAlign: "center",
-    maxWidth: 280,
+    maxWidth: 300,
+    lineHeight: 22,
   },
 });
