@@ -160,6 +160,40 @@ export default function SettingsScreen() {
 
       <Card elevation={1} style={styles.section}>
         <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+          INTELLIGENCE
+        </ThemedText>
+        
+        <SettingsRow
+          icon="database"
+          title="Memory"
+          subtitle="View and manage what Jarvis remembers"
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            navigation.navigate("Memory");
+          }}
+        />
+        <SettingsRow
+          icon="package"
+          title="Plugins & Tools"
+          subtitle="Extend Jarvis with additional capabilities"
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            navigation.navigate("Plugins");
+          }}
+        />
+        <SettingsRow
+          icon="server"
+          title="MCP Servers"
+          subtitle="Connect to Model Context Protocol servers"
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            navigation.navigate("MCPServers");
+          }}
+        />
+      </Card>
+
+      <Card elevation={1} style={styles.section}>
+        <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
           DATA MANAGEMENT
         </ThemedText>
         
