@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, StyleSheet, TextInput, Pressable, ScrollView, ActivityIndicator, Image, Alert } from "react-native";
+import { View, StyleSheet, TextInput, Pressable, ScrollView, ActivityIndicator, Image, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -11,7 +11,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import * as FileSystem from "expo-file-system";
-import * as MediaLibrary from "expo-media-library";
+import * as Clipboard from "expo-clipboard";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
@@ -97,6 +97,14 @@ export default function ImageGenerationScreen() {
     if (!generatedImage) return;
 
     try {
+      if (Platform.OS === "web") {
+        await Clipboard.setStringAsync(generatedImage);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        Alert.alert("Copied", "Image URL copied to clipboard. Right-click the image to save it.");
+        return;
+      }
+
+      const MediaLibrary = await import("expo-media-library");
       const { status } = await MediaLibrary.requestPermissionsAsync();
       if (status !== "granted") {
         Alert.alert("Permission needed", "Please allow access to save images.");
