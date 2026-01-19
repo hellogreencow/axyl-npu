@@ -66,8 +66,30 @@ Preferred communication style: Simple, everyday language.
 
 ### Navigation Structure
 - Root Stack Navigator (Main, Chat detail)
-- Main Tab Navigator (Chats, New Chat, Settings)
+- Main Tab Navigator (Chats, New Chat, Create, Settings)
 - Each tab has its own stack navigator
+
+## Image Generation
+
+The app supports AI image generation through OpenRouter's Responses API:
+
+### Available Image Models
+- **Gemini 2.5 Flash Image** - Google's fast, high-quality image generation
+- **FLUX 1.1 Pro** - Black Forest Labs' high-quality artistic images
+- **FLUX Schnell** - Fast image generation from Black Forest Labs
+- **GPT Image 1** - OpenAI's latest image model
+- **Seedream 4.5** - ByteDance's enhanced editing and portrait model
+- **Stable Diffusion 3** - Open-source image generation from Stability AI
+
+### Features
+- **Aspect Ratios**: Square (1:1), Wide (16:9), Tall (9:16), Standard (4:3)
+- **Save Images**: Save to photo library on mobile, copy URL on web
+- **API**: Uses OpenRouter's `/api/v1/responses` endpoint with `modalities: ["text", "image"]`
+
+### Key Files
+- `client/screens/ImageGenerationScreen.tsx` - Image generation UI
+- `client/navigation/ImageStackNavigator.tsx` - Navigation stack for image tab
+- `server/routes.ts` - `/api/generate-image` and `/api/image-models` endpoints
 
 ## Model Selection
 
