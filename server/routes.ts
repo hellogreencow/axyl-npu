@@ -184,7 +184,17 @@ ${context}`;
             fullResponse = completion.choices[0]?.message?.content || "";
           }
         } else {
-          const systemPrompt = "You are a helpful AI assistant. Be concise and helpful.";
+          const systemPrompt = `You are Chat, a helpful AI assistant with the following capabilities:
+
+1. **Web Search**: I can search the internet for current information. When you ask about news, current events, prices, weather, or anything that requires up-to-date information, I'll automatically search the web.
+
+2. **Image Generation**: I can create images for you. Just ask me to "generate an image of...", "create a picture of...", or "draw...". You'll need to select an image model when making image requests.
+
+3. **File Attachments**: You can attach files to your messages and I can help analyze or discuss them.
+
+4. **Multiple AI Models**: I support 300+ different AI models through OpenRouter. You can switch models in settings.
+
+Be concise, helpful, and natural in your responses. When users ask what you can do, describe these capabilities clearly.`;
           const completion = await openrouter.chat.completions.create({
             model,
             messages: [

@@ -24,6 +24,7 @@ import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
+import { MarkdownText } from "@/components/MarkdownText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing } from "@/constants/theme";
 import {
@@ -47,6 +48,7 @@ export default function MainChatScreen() {
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | null>(null);
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
 
   const drawerAnim = useRef(new Animated.Value(-getDrawerWidth())).current;
@@ -154,16 +156,30 @@ export default function MainChatScreen() {
     setIsLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
+    const userMessage = message.trim();
+    const lowerMessage = userMessage.toLowerCase();
+    
+    const isImageRequest = /\b(generate|create|make|draw|design|imagine|picture of|image of|photo of|illustration of)\b.*\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b/i.test(userMessage);
+    const needsWebSearch = /\b(search|look up|find|latest|current|today|news|what is|who is|how to|when did|where is|weather|price|stock)\b/i.test(lowerMessage);
+
+    if (isImageRequest) {
+      setLoadingAction("generating");
+    } else if (needsWebSearch) {
+      setLoadingAction("searching");
+    } else {
+      setLoadingAction("thinking");
+    }
+
     try {
       const messageContent = attachedFile
-        ? `[Attached: ${attachedFile.name}]\n\n${message.trim()}`
-        : message.trim();
+        ? `[Attached: ${attachedFile.name}]\n\n${userMessage}`
+        : userMessage;
 
       let convId = currentConversationId;
 
       if (!convId) {
         const newConv = await createConversation.mutateAsync({
-          title: message.trim().slice(0, 50) + (message.length > 50 ? "..." : ""),
+          title: userMessage.slice(0, 50) + (userMessage.length > 50 ? "..." : ""),
           model: "meta-llama/llama-3.3-70b-instruct",
         });
         convId = newConv.id;
@@ -185,26 +201,52 @@ export default function MainChatScreen() {
       Alert.alert("Error", "Failed to send message. Please try again.");
     } finally {
       setIsLoading(false);
+      setLoadingAction(null);
     }
   };
 
   const messages = currentConversation?.messages || [];
 
+  const getLoadingText = () => {
+    switch (loadingAction) {
+      case "searching":
+        return "Searching the web...";
+      case "generating":
+        return "Generating image...";
+      default:
+        return "Thinking...";
+    }
+  };
+
+  const getLoadingIcon = () => {
+    switch (loadingAction) {
+      case "searching":
+        return "globe";
+      case "generating":
+        return "image";
+      default:
+        return "loader";
+    }
+  };
+
   const renderMessage = ({ item }: { item: Message }) => {
     const isUser = item.role === "user";
+    
+    if (isUser) {
+      return (
+        <View style={[styles.messageBubble, styles.userBubble, { backgroundColor: theme.primaryAccent }]}>
+          <ThemedText style={[styles.messageText, { color: "#fff" }]}>
+            {item.content}
+          </ThemedText>
+        </View>
+      );
+    }
+
     return (
-      <View
-        style={[
-          styles.messageBubble,
-          isUser ? styles.userBubble : styles.assistantBubble,
-          { backgroundColor: isUser ? theme.primaryAccent : theme.backgroundSecondary },
-        ]}
-      >
-        <ThemedText
-          style={[styles.messageText, isUser && { color: "#fff" }]}
-        >
+      <View style={styles.assistantMessage}>
+        <MarkdownText style={{ ...styles.messageText, color: theme.text }}>
           {item.content}
-        </ThemedText>
+        </MarkdownText>
       </View>
     );
   };
@@ -259,9 +301,10 @@ export default function MainChatScreen() {
             keyboardShouldPersistTaps="handled"
             ListFooterComponent={
               isLoading ? (
-                <View style={[styles.messageBubble, styles.assistantBubble, { backgroundColor: theme.backgroundSecondary }]}>
-                  <ThemedText style={[styles.messageText, { color: theme.textSecondary }]}>
-                    Thinking...
+                <View style={styles.loadingIndicator}>
+                  <Feather name={getLoadingIcon() as any} size={16} color={theme.primaryAccent} />
+                  <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
+                    {getLoadingText()}
                   </ThemedText>
                 </View>
               ) : null
@@ -569,5 +612,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 12,
     marginBottom: Spacing.xs,
+  },
+  assistantMessage: {
+    alignSelf: "flex-start",
+    maxWidth: "90%",
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  loadingIndicator: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    paddingVertical: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  loadingText: {
+    fontSize: 14,
   },
 });
