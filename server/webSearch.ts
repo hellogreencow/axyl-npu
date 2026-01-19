@@ -21,21 +21,36 @@ export interface WebSearchResponse {
   summary?: string;
 }
 
-export async function webSearch(query: string, maxResults = 5): Promise<SearchResult[]> {
-  try {
-    const searchResults = await duckSearch(query, {
-      safeSearch: SafeSearchType.MODERATE,
-    });
+function delay(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
 
-    return searchResults.results.slice(0, maxResults).map((result) => ({
-      title: result.title || "",
-      url: result.url || "",
-      snippet: result.description || "",
-    }));
-  } catch (error) {
-    console.error("DuckDuckGo search error:", error);
-    return [];
+export async function webSearch(query: string, maxResults = 5, retries = 2): Promise<SearchResult[]> {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      if (attempt > 0) {
+        await delay(2000 * attempt);
+      }
+
+      const searchResults = await duckSearch(query, {
+        safeSearch: SafeSearchType.MODERATE,
+      });
+
+      return searchResults.results.slice(0, maxResults).map((result) => ({
+        title: result.title || "",
+        url: result.url || "",
+        snippet: result.description || "",
+      }));
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.error(`DuckDuckGo search error (attempt ${attempt + 1}):`, errorMessage);
+      
+      if (attempt === retries) {
+        return [];
+      }
+    }
   }
+  return [];
 }
 
 export async function scrapePage(url: string): Promise<ScrapedPage | null> {

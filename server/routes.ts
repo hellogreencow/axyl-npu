@@ -24,7 +24,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/conversations/:id", async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       const [conversation] = await db.select().from(conversations).where(eq(conversations.id, id));
       if (!conversation) {
         return res.status(404).json({ error: "Conversation not found" });
@@ -53,7 +53,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/conversations/:id", async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       const { title, isPinned, model } = req.body;
       const updateData: Record<string, unknown> = { updatedAt: new Date() };
       if (title !== undefined) updateData.title = title;
@@ -70,7 +70,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/conversations/:id", async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(req.params.id as string);
       await db.delete(messages).where(eq(messages.conversationId, id));
       await db.delete(conversations).where(eq(conversations.id, id));
       res.status(204).send();
@@ -82,7 +82,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
     try {
-      const conversationId = parseInt(req.params.id);
+      const conversationId = parseInt(req.params.id as string);
       const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled } = req.body;
 
       await db.insert(messages).values({ conversationId, role: "user", content });
@@ -148,24 +148,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } else if (needsWebSearch) {
           actionType = "web_search";
           const searchData = await searchAndScrape(content, 5, 3);
-          const context = buildSearchContext(searchData);
-          sources = searchData.results.map(r => ({ title: r.title, url: r.url }));
+          
+          if (searchData.results.length > 0) {
+            const context = buildSearchContext(searchData);
+            sources = searchData.results.map(r => ({ title: r.title, url: r.url }));
 
-          const systemPrompt = `You are Jarvis, a helpful AI assistant. You have access to web search results. Use this information to provide accurate answers. Cite sources when helpful.
+            const systemPrompt = `You are Jarvis, a helpful AI assistant. You have access to web search results. Use this information to provide accurate answers. Cite sources when helpful.
 
 Web research:
 ${context}`;
 
-          const completion = await openrouter.chat.completions.create({
-            model,
-            messages: [
-              { role: "system", content: systemPrompt },
-              ...chatMessages,
-            ],
-            max_tokens: 2048,
-          });
+            const completion = await openrouter.chat.completions.create({
+              model,
+              messages: [
+                { role: "system", content: systemPrompt },
+                ...chatMessages,
+              ],
+              max_tokens: 2048,
+            });
 
-          fullResponse = completion.choices[0]?.message?.content || "";
+            fullResponse = completion.choices[0]?.message?.content || "";
+          } else {
+            actionType = "text";
+            const systemPrompt = `You are Jarvis, a helpful AI assistant. Note: Web search is temporarily unavailable due to rate limits. Answer based on your training knowledge, but mention that you cannot access live data.`;
+
+            const completion = await openrouter.chat.completions.create({
+              model,
+              messages: [
+                { role: "system", content: systemPrompt },
+                ...chatMessages,
+              ],
+              max_tokens: 2048,
+            });
+
+            fullResponse = completion.choices[0]?.message?.content || "";
+          }
         } else {
           const systemPrompt = "You are Jarvis, a helpful AI assistant. Be concise and helpful.";
           const completion = await openrouter.chat.completions.create({
@@ -238,9 +255,11 @@ ${context}`;
           .sort((a, b) => (a.message?.create_time || 0) - (b.message?.create_time || 0));
 
         for (const node of sortedMessages) {
-          const role = node.message?.author?.role === "assistant" ? "assistant" : "user";
+          const authorRole = node.message?.author?.role;
+          if (authorRole === "system") continue;
+          const role = authorRole === "assistant" ? "assistant" : "user";
           const content = node.message?.content?.parts?.join("\n") || "";
-          if (content && role !== "system") {
+          if (content) {
             await db.insert(messages).values({
               conversationId: conversation.id,
               role,
