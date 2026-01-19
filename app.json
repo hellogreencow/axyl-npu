@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Jarvis",
-    "slug": "jarvis",
+    "name": "Chat",
+    "slug": "chat",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "jarvis",
+    "scheme": "chat",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
@@ -14,7 +14,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0A0E14",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/icon.png"
       },
       "edgeToEdgeEnabled": true,
@@ -32,7 +32,7 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#0A0E14",
+          "backgroundColor": "#FFFFFF",
           "dark": {
             "backgroundColor": "#0A0E14"
           }

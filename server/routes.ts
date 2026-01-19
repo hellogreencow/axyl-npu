@@ -153,7 +153,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const context = buildSearchContext(searchData);
             sources = searchData.results.map(r => ({ title: r.title, url: r.url }));
 
-            const systemPrompt = `You are Jarvis, a helpful AI assistant. You have access to web search results. Use this information to provide accurate answers. Cite sources when helpful.
+            const systemPrompt = `You are a helpful AI assistant. You have access to web search results. Use this information to provide accurate answers. Cite sources when helpful.
 
 Web research:
 ${context}`;
@@ -170,7 +170,7 @@ ${context}`;
             fullResponse = completion.choices[0]?.message?.content || "";
           } else {
             actionType = "text";
-            const systemPrompt = `You are Jarvis, a helpful AI assistant. Note: Web search is temporarily unavailable due to rate limits. Answer based on your training knowledge, but mention that you cannot access live data.`;
+            const systemPrompt = `You are a helpful AI assistant. Note: Web search is temporarily unavailable due to rate limits. Answer based on your training knowledge, but mention that you cannot access live data.`;
 
             const completion = await openrouter.chat.completions.create({
               model,
@@ -184,7 +184,7 @@ ${context}`;
             fullResponse = completion.choices[0]?.message?.content || "";
           }
         } else {
-          const systemPrompt = "You are Jarvis, a helpful AI assistant. Be concise and helpful.";
+          const systemPrompt = "You are a helpful AI assistant. Be concise and helpful.";
           const completion = await openrouter.chat.completions.create({
             model,
             messages: [
