@@ -176,18 +176,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  let cachedModels: Array<{ id: string; name: string; provider: string; contextLength?: number; pricing?: { prompt: number; completion: number } }> | null = null;
+  let modelsCacheTime = 0;
+  const MODELS_CACHE_DURATION = 1000 * 60 * 60; // 1 hour
+
   app.get("/api/models", async (req: Request, res: Response) => {
-    const models = [
-      { id: "meta-llama/llama-3.3-70b-instruct", name: "Llama 3.3 70B", provider: "Meta" },
-      { id: "anthropic/claude-3.5-sonnet", name: "Claude 3.5 Sonnet", provider: "Anthropic" },
-      { id: "openai/gpt-4o", name: "GPT-4o", provider: "OpenAI" },
-      { id: "openai/gpt-4o-mini", name: "GPT-4o Mini", provider: "OpenAI" },
-      { id: "google/gemini-2.0-flash-001", name: "Gemini 2.0 Flash", provider: "Google" },
-      { id: "mistralai/mistral-large-2411", name: "Mistral Large", provider: "Mistral" },
-      { id: "deepseek/deepseek-chat", name: "DeepSeek Chat", provider: "DeepSeek" },
-      { id: "qwen/qwen-2.5-72b-instruct", name: "Qwen 2.5 72B", provider: "Alibaba" },
-    ];
-    res.json(models);
+    try {
+      const now = Date.now();
+      
+      if (cachedModels && (now - modelsCacheTime) < MODELS_CACHE_DURATION) {
+        return res.json(cachedModels);
+      }
+
+      const response = await fetch("https://openrouter.ai/api/v1/models", {
+        headers: {
+          "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`OpenRouter API error: ${response.status}`);
+      }
+
+      const data = await response.json() as { data: Array<{ id: string; name: string; context_length?: number; pricing?: { prompt: string; completion: string } }> };
+      
+      cachedModels = data.data.map((model) => {
+        const parts = model.id.split("/");
+        const provider = parts[0] || "Unknown";
+        const providerFormatted = provider.charAt(0).toUpperCase() + provider.slice(1).replace(/-/g, " ");
+        
+        return {
+          id: model.id,
+          name: model.name || model.id.split("/").pop() || model.id,
+          provider: providerFormatted,
+          contextLength: model.context_length,
+          pricing: model.pricing ? {
+            prompt: parseFloat(model.pricing.prompt) * 1000000,
+            completion: parseFloat(model.pricing.completion) * 1000000,
+          } : undefined,
+        };
+      });
+      
+      cachedModels.sort((a, b) => a.name.localeCompare(b.name));
+      modelsCacheTime = now;
+      
+      res.json(cachedModels);
+    } catch (error) {
+      console.error("Error fetching models from OpenRouter:", error);
+      const fallbackModels = [
+        { id: "meta-llama/llama-3.3-70b-instruct", name: "Llama 3.3 70B", provider: "Meta" },
+        { id: "anthropic/claude-3.5-sonnet", name: "Claude 3.5 Sonnet", provider: "Anthropic" },
+        { id: "openai/gpt-4o", name: "GPT-4o", provider: "OpenAI" },
+        { id: "openai/gpt-4o-mini", name: "GPT-4o Mini", provider: "OpenAI" },
+        { id: "google/gemini-2.0-flash-001", name: "Gemini 2.0 Flash", provider: "Google" },
+        { id: "mistralai/mistral-large-2411", name: "Mistral Large", provider: "Mistral" },
+        { id: "deepseek/deepseek-chat", name: "DeepSeek Chat", provider: "DeepSeek" },
+        { id: "qwen/qwen-2.5-72b-instruct", name: "Qwen 2.5 72B", provider: "Alibaba" },
+      ];
+      res.json(fallbackModels);
+    }
   });
 
   const httpServer = createServer(app);

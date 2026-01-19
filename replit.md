@@ -69,10 +69,24 @@ Preferred communication style: Simple, everyday language.
 - Main Tab Navigator (Chats, New Chat, Settings)
 - Each tab has its own stack navigator
 
+## Model Selection
+
+The app features a searchable model selector with all 300+ OpenRouter models:
+
+### Features
+- **Full Model Library**: Fetches all available models from OpenRouter API
+- **Search with Autocomplete**: Type to search by model name, provider, or ID with instant suggestions
+- **Model Info**: Shows context length and pricing per 1M tokens
+- **Caching**: Server caches model list for 1 hour to keep things fast
+
+### Key Files
+- `client/components/ModelSelector.tsx` - Searchable model picker with suggestions
+- `server/routes.ts` - `/api/models` endpoint fetches from OpenRouter
+
 ## External Dependencies
 
 ### AI Services
-- **OpenRouter**: AI model access via Replit AI Integrations
+- **OpenRouter**: AI model access via Replit AI Integrations (300+ models)
 - Environment variables: `AI_INTEGRATIONS_OPENROUTER_BASE_URL`, `AI_INTEGRATIONS_OPENROUTER_API_KEY`
 
 ### Database

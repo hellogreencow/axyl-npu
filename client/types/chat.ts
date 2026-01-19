@@ -23,4 +23,9 @@ export interface Model {
   id: string;
   name: string;
   provider: string;
+  contextLength?: number;
+  pricing?: {
+    prompt: number;
+    completion: number;
+  };
 }
