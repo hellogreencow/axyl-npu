@@ -1,10 +1,17 @@
-# Jarvis - Offline AI Chat Assistant
+# Chat - AI Chat Assistant
 
 ## Overview
 
-Jarvis is a personal AI chat assistant built with React Native (Expo) and Express.js. It supports both cloud AI models (via OpenRouter) and local on-device AI models (via llama.rn). The app follows an offline-first philosophy with privacy in mind, allowing users to maintain control over their conversation data.
+Chat is a minimalist AI chat assistant built with React Native (Expo) and Express.js. It features a single-screen interface with a slide-in drawer for chat history and settings. The app supports both cloud AI models (via OpenRouter) and local on-device AI models (via llama.rn). It follows an offline-first philosophy with privacy in mind.
 
 The application uses a monorepo structure with client code (Expo/React Native), server code (Express.js), and shared schemas (Drizzle ORM with PostgreSQL).
+
+## UI Architecture
+
+- **Single Screen Design**: All chat happens on one MainChatScreen - no tabs
+- **Slide-in Drawer**: Chat history and settings accessible via hamburger menu (slides in from left, 80% screen width)
+- **Swipe-to-Delete**: Swipe left on any chat in the drawer to reveal delete button
+- **Settings in Drawer**: Settings row in drawer footer navigates to Settings screen
 
 ## Local AI Models (Offline Mode)
 
