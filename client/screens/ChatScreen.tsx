@@ -41,10 +41,11 @@ export default function ChatScreen() {
   const [showImagePicker, setShowImagePicker] = useState(false);
   const [pendingImagePrompt, setPendingImagePrompt] = useState<string | null>(null);
 
-  const { conversationId } = route.params;
+  const { conversationId, initialMessage } = route.params as { conversationId: number; initialMessage?: string };
   const { data: conversation, isLoading, refetch } = useConversation(conversationId);
   const sendMessage = useSendMessage();
   const deleteConversation = useDeleteConversation();
+  const [hasProcessedInitial, setHasProcessedInitial] = useState(false);
 
   useEffect(() => {
     if (conversation) {
@@ -62,6 +63,13 @@ export default function ChatScreen() {
       });
     }
   }, [conversation, navigation, theme]);
+
+  useEffect(() => {
+    if (initialMessage && conversation && !hasProcessedInitial) {
+      setHasProcessedInitial(true);
+      handleSend(initialMessage);
+    }
+  }, [initialMessage, conversation, hasProcessedInitial]);
 
   const handleDelete = () => {
     Alert.alert(

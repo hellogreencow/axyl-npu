@@ -77,27 +77,25 @@ export default function NewChatScreen() {
 
     try {
       const defaultModel = "meta-llama/llama-3.3-70b-instruct";
+      const messageContent = attachedFile 
+        ? `[Attached: ${attachedFile.name}]\n\n${message.trim()}`
+        : message.trim();
+
       const conversation = await createConversation.mutateAsync({
         title: message.trim().slice(0, 50) + (message.length > 50 ? "..." : ""),
         model: defaultModel,
       });
 
-      const messageContent = attachedFile 
-        ? `[Attached: ${attachedFile.name}]\n\n${message.trim()}`
-        : message.trim();
-
-      await sendMessage.mutateAsync({
-        conversationId: conversation.id,
-        content: messageContent,
-        model: defaultModel,
-      });
-
-      navigation.navigate("Chat", { conversationId: conversation.id });
       setMessage("");
       setAttachedFile(null);
+      setIsCreating(false);
+
+      navigation.navigate("Chat", { 
+        conversationId: conversation.id, 
+        initialMessage: messageContent,
+      } as any);
     } catch (error) {
       Alert.alert("Error", "Failed to start conversation. Please try again.");
-    } finally {
       setIsCreating(false);
     }
   };

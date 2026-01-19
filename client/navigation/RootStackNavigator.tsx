@@ -6,7 +6,7 @@ import { useScreenOptions } from "@/hooks/useScreenOptions";
 
 export type RootStackParamList = {
   Main: undefined;
-  Chat: { conversationId: number };
+  Chat: { conversationId: number; initialMessage?: string };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
