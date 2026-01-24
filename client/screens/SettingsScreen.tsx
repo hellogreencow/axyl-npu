@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { View, StyleSheet, Pressable, Alert, ScrollView, Modal, ActivityIndicator, FlatList } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useHeaderHeight } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as DocumentPicker from "expo-document-picker";
@@ -10,7 +9,6 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation } from "@react-navigation/native";
 
 import { ThemedText } from "@/components/ThemedText";
-import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { useImportChatGPT } from "@/hooks/useConversations";
@@ -18,77 +16,37 @@ import { useLocalModels } from "@/hooks/useLocalModels";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 import type { ThemeMode, ThemePreset, AccentColor } from "@/contexts/ThemeContext";
 
-interface SettingsRowProps {
-  icon: keyof typeof Feather.glyphMap;
-  title: string;
-  subtitle?: string;
-  onPress?: () => void;
-  rightElement?: React.ReactNode;
-  destructive?: boolean;
-}
-
-function SettingsRow({ icon, title, subtitle, onPress, rightElement, destructive }: SettingsRowProps) {
-  const { theme } = useTheme();
-  
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.settingsRow,
-        { backgroundColor: pressed ? theme.backgroundSecondary : "transparent" },
-      ]}
-      disabled={!onPress}
-    >
-      <View style={[styles.iconContainer, { backgroundColor: destructive ? theme.destructive + "20" : theme.backgroundSecondary }]}>
-        <Feather name={icon} size={18} color={destructive ? theme.destructive : theme.primaryAccent} />
-      </View>
-      <View style={styles.rowContent}>
-        <ThemedText type="body" style={[styles.rowTitle, destructive ? { color: theme.destructive } : null]}>
-          {title}
-        </ThemedText>
-        {subtitle ? (
-          <ThemedText type="small" style={{ color: theme.textSecondary }}>
-            {subtitle}
-          </ThemedText>
-        ) : null}
-      </View>
-      {rightElement || (onPress ? <Feather name="chevron-right" size={20} color={theme.textSecondary} /> : null)}
-    </Pressable>
-  );
-}
-
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-const MODE_OPTIONS: { value: ThemeMode; label: string; icon: keyof typeof Feather.glyphMap }[] = [
-  { value: "system", label: "System", icon: "smartphone" },
-  { value: "light", label: "Light", icon: "sun" },
-  { value: "dark", label: "Dark", icon: "moon" },
+const MODE_OPTIONS: { value: ThemeMode; label: string }[] = [
+  { value: "system", label: "system" },
+  { value: "light", label: "light" },
+  { value: "dark", label: "dark" },
 ];
 
 const PRESET_OPTIONS: { value: ThemePreset; label: string }[] = [
-  { value: "default", label: "Default" },
-  { value: "midnight", label: "Midnight" },
-  { value: "oled", label: "OLED" },
-  { value: "cream", label: "Cream" },
-  { value: "ocean", label: "Ocean" },
-  { value: "forest", label: "Forest" },
+  { value: "default", label: "default" },
+  { value: "midnight", label: "midnight" },
+  { value: "oled", label: "terminal" },
+  { value: "cream", label: "cream" },
+  { value: "ocean", label: "ocean" },
+  { value: "forest", label: "forest" },
 ];
 
-const ACCENT_OPTIONS: { value: AccentColor; color: string }[] = [
-  { value: "green", color: "#10A37F" },
-  { value: "blue", color: "#3B82F6" },
-  { value: "purple", color: "#8B5CF6" },
-  { value: "orange", color: "#F97316" },
-  { value: "pink", color: "#EC4899" },
-  { value: "red", color: "#EF4444" },
-  { value: "teal", color: "#14B8A6" },
-  { value: "yellow", color: "#EAB308" },
+const ACCENT_OPTIONS: { value: AccentColor; label: string; color: string }[] = [
+  { value: "green", label: "green", color: "#10A37F" },
+  { value: "blue", label: "blue", color: "#3B82F6" },
+  { value: "purple", label: "purple", color: "#8B5CF6" },
+  { value: "orange", label: "orange", color: "#F97316" },
+  { value: "pink", label: "pink", color: "#EC4899" },
+  { value: "red", label: "red", color: "#EF4444" },
+  { value: "teal", label: "teal", color: "#14B8A6" },
+  { value: "yellow", label: "yellow", color: "#EAB308" },
 ];
 
 export default function SettingsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
   const { theme, settings, setMode, setPreset, setAccentColor } = useTheme();
   const [isImporting, setIsImporting] = useState(false);
   const [importStatus, setImportStatus] = useState("");
@@ -137,12 +95,12 @@ export default function SettingsScreen() {
 
   const getLocalModelStatus = () => {
     if (serviceStatus.isLoaded && selectedModel) {
-      return `${selectedModel.name} loaded`;
+      return selectedModel.name;
     }
     if (downloadedModels.length > 0) {
-      return `${downloadedModels.length} model${downloadedModels.length > 1 ? "s" : ""} downloaded`;
+      return `${downloadedModels.length} downloaded`;
     }
-    return "No models downloaded";
+    return "none";
   };
 
   const handleModeChange = (mode: ThemeMode) => {
@@ -168,151 +126,122 @@ export default function SettingsScreen() {
         { paddingTop: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl },
       ]}
     >
-      <Card style={styles.section}>
-        <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-          APPEARANCE
-        </ThemedText>
-        
-        <View style={styles.optionGroup}>
-          <ThemedText type="body" style={styles.optionLabel}>Mode</ThemedText>
-          <View style={styles.modeButtons}>
-            {MODE_OPTIONS.map((option) => (
-              <Pressable
-                key={option.value}
-                style={[
-                  styles.modeButton,
-                  { 
-                    backgroundColor: settings.mode === option.value 
-                      ? theme.primaryAccent 
-                      : theme.backgroundSecondary,
-                  },
-                ]}
-                onPress={() => handleModeChange(option.value)}
-              >
-                <Feather 
-                  name={option.icon} 
-                  size={16} 
-                  color={settings.mode === option.value ? "#fff" : theme.textSecondary} 
-                />
-                <ThemedText 
-                  type="small" 
-                  style={{ 
-                    color: settings.mode === option.value ? "#fff" : theme.text,
-                    marginLeft: Spacing.xs,
-                  }}
-                >
-                  {option.label}
-                </ThemedText>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.optionGroup}>
-          <ThemedText type="body" style={styles.optionLabel}>Theme</ThemedText>
-          <View style={styles.presetButtons}>
-            {PRESET_OPTIONS.map((option) => (
-              <Pressable
-                key={option.value}
-                style={[
-                  styles.presetButton,
-                  { 
-                    backgroundColor: settings.preset === option.value 
-                      ? theme.primaryAccent 
-                      : theme.backgroundSecondary,
-                    borderColor: settings.preset === option.value 
-                      ? theme.primaryAccent 
-                      : theme.border,
-                  },
-                ]}
-                onPress={() => handlePresetChange(option.value)}
-              >
-                <ThemedText 
-                  type="small" 
-                  style={{ 
-                    color: settings.preset === option.value ? "#fff" : theme.text,
-                  }}
-                >
-                  {option.label}
-                </ThemedText>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.optionGroup}>
-          <ThemedText type="body" style={styles.optionLabel}>Accent Color</ThemedText>
-          <View style={styles.colorButtons}>
-            {ACCENT_OPTIONS.map((option) => (
-              <Pressable
-                key={option.value}
-                testID={`accent-${option.value}`}
-                style={[
-                  styles.colorButton,
-                  { backgroundColor: option.color },
-                  settings.accentColor === option.value && styles.colorButtonSelected,
-                ]}
-                onPress={() => handleAccentChange(option.value)}
-              >
-                {settings.accentColor === option.value ? (
-                  <Feather name="check" size={16} color="#fff" />
-                ) : null}
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      </Card>
-
-      <Card style={styles.section}>
-        <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-          AI MODELS
-        </ThemedText>
-        <SettingsRow
-          icon="cpu"
-          title="Local Models"
-          subtitle={getLocalModelStatus()}
-          onPress={() => navigation.navigate("LocalModels")}
-        />
-        <SettingsRow
-          icon="server"
-          title="MCP Servers"
-          subtitle="Connect to external tools"
-          onPress={() => navigation.navigate("MCPServers")}
-        />
-      </Card>
-
-      <Card style={styles.section}>
-        <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-          DATA
-        </ThemedText>
-        <SettingsRow
-          icon="bookmark"
-          title="Memory"
-          subtitle="Things I remember about you"
-          onPress={() => navigation.navigate("Memory")}
-        />
-        <SettingsRow
-          icon="download"
-          title="Import ChatGPT"
-          subtitle={isImporting ? importStatus : "Import conversations.json"}
-          onPress={isImporting ? undefined : handleImportChatGPT}
-        />
-      </Card>
-
-      <Card style={styles.section}>
-        <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-          ABOUT
-        </ThemedText>
-        <SettingsRow
-          icon="info"
-          title="Version"
-          rightElement={
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              1.0.0
+      <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+        mode
+      </ThemedText>
+      <View style={styles.optionRow}>
+        {MODE_OPTIONS.map((option, i) => (
+          <Pressable
+            key={option.value}
+            onPress={() => handleModeChange(option.value)}
+          >
+            <ThemedText 
+              style={[
+                styles.optionText,
+                { color: settings.mode === option.value ? theme.text : theme.textTertiary }
+              ]}
+            >
+              {option.label}{i < MODE_OPTIONS.length - 1 ? " / " : ""}
             </ThemedText>
-          }
-        />
-      </Card>
+          </Pressable>
+        ))}
+      </View>
+
+      <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+        theme
+      </ThemedText>
+      <View style={styles.optionRow}>
+        {PRESET_OPTIONS.map((option, i) => (
+          <Pressable
+            key={option.value}
+            onPress={() => handlePresetChange(option.value)}
+          >
+            <ThemedText 
+              style={[
+                styles.optionText,
+                { color: settings.preset === option.value ? theme.text : theme.textTertiary }
+              ]}
+            >
+              {option.label}{i < PRESET_OPTIONS.length - 1 ? " / " : ""}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
+
+      <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+        accent
+      </ThemedText>
+      <View style={styles.colorRow}>
+        {ACCENT_OPTIONS.map((option) => (
+          <Pressable
+            key={option.value}
+            testID={`accent-${option.value}`}
+            onPress={() => handleAccentChange(option.value)}
+            style={styles.colorOption}
+          >
+            <View 
+              style={[
+                styles.colorDot, 
+                { backgroundColor: option.color },
+                settings.accentColor === option.value && styles.colorDotSelected,
+              ]} 
+            />
+            <ThemedText 
+              style={[
+                styles.colorLabel,
+                { color: settings.accentColor === option.value ? theme.text : theme.textTertiary }
+              ]}
+            >
+              {option.label}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+      <Pressable 
+        style={styles.textRow}
+        onPress={() => navigation.navigate("LocalModels")}
+      >
+        <ThemedText style={{ color: theme.text }}>local models</ThemedText>
+        <ThemedText style={{ color: theme.textTertiary }}>{getLocalModelStatus()}</ThemedText>
+      </Pressable>
+
+      <Pressable 
+        style={styles.textRow}
+        onPress={() => navigation.navigate("MCPServers")}
+      >
+        <ThemedText style={{ color: theme.text }}>mcp servers</ThemedText>
+        <ThemedText style={{ color: theme.textTertiary }}>connect tools</ThemedText>
+      </Pressable>
+
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+      <Pressable 
+        style={styles.textRow}
+        onPress={() => navigation.navigate("Memory")}
+      >
+        <ThemedText style={{ color: theme.text }}>memory</ThemedText>
+        <ThemedText style={{ color: theme.textTertiary }}>what i know</ThemedText>
+      </Pressable>
+
+      <Pressable 
+        style={styles.textRow}
+        onPress={isImporting ? undefined : handleImportChatGPT}
+      >
+        <ThemedText style={{ color: theme.text }}>import chatgpt</ThemedText>
+        <ThemedText style={{ color: theme.textTertiary }}>
+          {isImporting ? importStatus : "conversations.json"}
+        </ThemedText>
+      </Pressable>
+
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+      <View style={styles.textRow}>
+        <ThemedText style={{ color: theme.textTertiary }}>version</ThemedText>
+        <ThemedText style={{ color: theme.textTertiary }}>1.0.0</ThemedText>
+      </View>
 
       <Modal
         visible={isImporting}
@@ -321,11 +250,8 @@ export default function SettingsScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.loadingModal, { backgroundColor: theme.backgroundSecondary }]}>
-            <ActivityIndicator size="large" color={theme.primaryAccent} />
-            <ThemedText style={styles.loadingText}>{importStatus}</ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.xs }}>
-              this may take a moment...
-            </ThemedText>
+            <ActivityIndicator size="small" color={theme.text} />
+            <ThemedText style={[styles.loadingText, { color: theme.text }]}>{importStatus}</ThemedText>
           </View>
         </View>
       </Modal>
@@ -333,47 +259,41 @@ export default function SettingsScreen() {
       <Modal
         visible={showResultsModal}
         transparent
-        animationType="slide"
+        animationType="fade"
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.resultsModal, { backgroundColor: theme.backgroundSecondary }]}>
-            <View style={styles.resultsHeader}>
-              <Feather name="check-circle" size={24} color={theme.primaryAccent} />
-              <ThemedText type="h3" style={styles.resultsTitle}>import complete</ThemedText>
-            </View>
-            
-            <ThemedText style={{ color: theme.textSecondary, marginBottom: Spacing.md }}>
+            <ThemedText style={{ marginBottom: Spacing.md }}>
               imported {importResults.conversations} conversations
             </ThemedText>
 
             {importResults.memories.length > 0 ? (
               <>
-                <ThemedText type="small" style={[styles.memoriesLabel, { color: theme.textSecondary }]}>
-                  {importResults.memories.length} things i learned about you:
+                <ThemedText style={[styles.memoriesLabel, { color: theme.textTertiary }]}>
+                  {importResults.memories.length} things learned:
                 </ThemedText>
                 <FlatList
                   data={importResults.memories}
                   keyExtractor={(item, index) => `${index}`}
                   style={styles.memoriesList}
                   renderItem={({ item }) => (
-                    <View style={[styles.memoryItem, { borderColor: theme.border }]}>
-                      <Feather name="check" size={14} color={theme.primaryAccent} />
-                      <ThemedText style={styles.memoryText}>{item}</ThemedText>
-                    </View>
+                    <ThemedText style={[styles.memoryText, { color: theme.textSecondary }]}>
+                      - {item}
+                    </ThemedText>
                   )}
                 />
               </>
             ) : (
-              <ThemedText style={{ color: theme.textSecondary }}>
-                no new insights extracted
+              <ThemedText style={{ color: theme.textTertiary }}>
+                no new insights
               </ThemedText>
             )}
 
             <Pressable
-              style={[styles.doneButton, { backgroundColor: theme.primaryAccent }]}
+              style={styles.doneButton}
               onPress={() => setShowResultsModal(false)}
             >
-              <ThemedText style={{ color: "#fff", fontWeight: "600" }}>done</ThemedText>
+              <ThemedText style={{ color: theme.text }}>done</ThemedText>
             </Pressable>
           </View>
         </View>
@@ -389,82 +309,48 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.lg,
   },
-  section: {
-    marginBottom: Spacing.lg,
-    padding: 0,
-    overflow: "hidden",
+  sectionLabel: {
+    fontSize: 12,
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.xs,
   },
-  sectionTitle: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.sm,
-    fontWeight: "600",
-  },
-  settingsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-  },
-  iconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: BorderRadius.sm,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: Spacing.md,
-  },
-  rowContent: {
-    flex: 1,
-  },
-  rowTitle: {
-    fontWeight: "500",
-  },
-  optionGroup: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-  },
-  optionLabel: {
-    fontWeight: "500",
-    marginBottom: Spacing.sm,
-  },
-  modeButtons: {
-    flexDirection: "row",
-    gap: Spacing.sm,
-  },
-  modeButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: BorderRadius.md,
-  },
-  presetButtons: {
+  optionRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: Spacing.sm,
   },
-  presetButton: {
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
+  optionText: {
+    fontSize: 16,
   },
-  colorButtons: {
+  colorRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: Spacing.sm,
+    gap: Spacing.md,
   },
-  colorButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: "center",
+  colorOption: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: Spacing.xs,
   },
-  colorButtonSelected: {
-    borderWidth: 3,
-    borderColor: "rgba(255,255,255,0.5)",
+  colorDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  colorDotSelected: {
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.6)",
+  },
+  colorLabel: {
+    fontSize: 14,
+  },
+  divider: {
+    height: 1,
+    marginVertical: Spacing.lg,
+  },
+  textRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: Spacing.sm,
   },
   modalOverlay: {
     flex: 1,
@@ -473,53 +359,36 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   loadingModal: {
-    padding: Spacing.xl,
-    borderRadius: BorderRadius.lg,
+    flexDirection: "row",
     alignItems: "center",
-    minWidth: 200,
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.md,
   },
   loadingText: {
-    marginTop: Spacing.md,
-    fontSize: 16,
+    fontSize: 14,
   },
   resultsModal: {
     margin: Spacing.lg,
     padding: Spacing.lg,
-    borderRadius: BorderRadius.lg,
-    maxHeight: "80%",
-    width: "90%",
-  },
-  resultsHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
-  },
-  resultsTitle: {
-    fontWeight: "600",
+    borderRadius: BorderRadius.md,
+    maxHeight: "70%",
+    width: "85%",
   },
   memoriesLabel: {
-    fontWeight: "500",
+    fontSize: 12,
     marginBottom: Spacing.sm,
   },
   memoriesList: {
-    maxHeight: 300,
-  },
-  memoryItem: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
+    maxHeight: 200,
   },
   memoryText: {
-    flex: 1,
     fontSize: 14,
+    marginBottom: Spacing.xs,
   },
   doneButton: {
     marginTop: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.sm,
     alignItems: "center",
   },
 });
