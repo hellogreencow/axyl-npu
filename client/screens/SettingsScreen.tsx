@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { View, StyleSheet, Pressable, Alert, ScrollView, Modal, ActivityIndicator, FlatList } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Slider from "@react-native-community/slider";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as DocumentPicker from "expo-document-picker";
@@ -14,7 +15,7 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { useImportChatGPT } from "@/hooks/useConversations";
 import { useLocalModels } from "@/hooks/useLocalModels";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
-import type { ThemeMode, ThemePreset, AccentColor } from "@/contexts/ThemeContext";
+import type { ThemeMode, ThemePreset } from "@/contexts/ThemeContext";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -33,25 +34,30 @@ const PRESET_OPTIONS: { value: ThemePreset; label: string }[] = [
   { value: "forest", label: "forest" },
 ];
 
-const ACCENT_OPTIONS: { value: AccentColor; label: string; color: string }[] = [
-  { value: "green", label: "green", color: "#10A37F" },
-  { value: "blue", label: "blue", color: "#3B82F6" },
-  { value: "purple", label: "purple", color: "#8B5CF6" },
-  { value: "orange", label: "orange", color: "#F97316" },
-  { value: "pink", label: "pink", color: "#EC4899" },
-  { value: "red", label: "red", color: "#EF4444" },
-  { value: "teal", label: "teal", color: "#14B8A6" },
-  { value: "yellow", label: "yellow", color: "#EAB308" },
-];
+function hslToHex(h: number, s: number, l: number): string {
+  s /= 100;
+  l /= 100;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * color).toString(16).padStart(2, "0");
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
 
 export default function SettingsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
-  const { theme, settings, setMode, setPreset, setAccentColor } = useTheme();
+  const { theme, settings, setMode, setPreset, setCustomAccent, setCustomText } = useTheme();
   const [isImporting, setIsImporting] = useState(false);
   const [importStatus, setImportStatus] = useState("");
   const [showResultsModal, setShowResultsModal] = useState(false);
   const [importResults, setImportResults] = useState<{ conversations: number; memories: string[] }>({ conversations: 0, memories: [] });
+  
+  const [accentHue, setAccentHue] = useState(160);
+  const [textHue, setTextHue] = useState(0);
+  const [textLightness, setTextLightness] = useState(90);
 
   const importChatGPT = useImportChatGPT();
   const { downloadedModels, selectedModel, serviceStatus } = useLocalModels();
@@ -113,10 +119,25 @@ export default function SettingsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
-  const handleAccentChange = (accent: AccentColor) => {
-    setAccentColor(accent);
+  const handleAccentHueChange = useCallback((value: number) => {
+    setAccentHue(value);
+    const color = hslToHex(value, 70, 50);
+    setCustomAccent(color);
+  }, [setCustomAccent]);
+
+  const handleTextChange = useCallback((hue: number, lightness: number) => {
+    const color = hslToHex(hue, 10, lightness);
+    setCustomText(color);
+  }, [setCustomText]);
+
+  const handleResetColors = useCallback(() => {
+    setCustomAccent(undefined);
+    setCustomText(undefined);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  };
+  }, [setCustomAccent, setCustomText]);
+
+  const currentAccentColor = hslToHex(accentHue, 70, 50);
+  const currentTextColor = hslToHex(textHue, 10, textLightness);
 
   return (
     <ScrollView
@@ -169,34 +190,45 @@ export default function SettingsScreen() {
       </View>
 
       <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
-        accent
+        accent color
       </ThemedText>
-      <View style={styles.colorRow}>
-        {ACCENT_OPTIONS.map((option) => (
-          <Pressable
-            key={option.value}
-            testID={`accent-${option.value}`}
-            onPress={() => handleAccentChange(option.value)}
-            style={styles.colorOption}
-          >
-            <View 
-              style={[
-                styles.colorDot, 
-                { backgroundColor: option.color },
-                settings.accentColor === option.value && styles.colorDotSelected,
-              ]} 
-            />
-            <ThemedText 
-              style={[
-                styles.colorLabel,
-                { color: settings.accentColor === option.value ? theme.text : theme.textTertiary }
-              ]}
-            >
-              {option.label}
-            </ThemedText>
-          </Pressable>
-        ))}
+      <View style={styles.sliderRow}>
+        <View style={[styles.colorPreview, { backgroundColor: currentAccentColor }]} />
+        <Slider
+          style={styles.slider}
+          minimumValue={0}
+          maximumValue={360}
+          value={accentHue}
+          onValueChange={handleAccentHueChange}
+          minimumTrackTintColor={currentAccentColor}
+          maximumTrackTintColor={theme.backgroundSecondary}
+          thumbTintColor={currentAccentColor}
+        />
       </View>
+
+      <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+        text color
+      </ThemedText>
+      <View style={styles.sliderRow}>
+        <View style={[styles.colorPreview, { backgroundColor: currentTextColor }]} />
+        <Slider
+          style={styles.slider}
+          minimumValue={20}
+          maximumValue={100}
+          value={textLightness}
+          onValueChange={(v) => {
+            setTextLightness(v);
+            handleTextChange(textHue, v);
+          }}
+          minimumTrackTintColor={theme.textSecondary}
+          maximumTrackTintColor={theme.backgroundSecondary}
+          thumbTintColor={currentTextColor}
+        />
+      </View>
+
+      <Pressable onPress={handleResetColors} style={styles.resetRow}>
+        <ThemedText style={{ color: theme.textTertiary }}>reset colors</ThemedText>
+      </Pressable>
 
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
@@ -321,27 +353,22 @@ const styles = StyleSheet.create({
   optionText: {
     fontSize: 16,
   },
-  colorRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.md,
-  },
-  colorOption: {
+  sliderRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.xs,
+    gap: Spacing.md,
   },
-  colorDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+  slider: {
+    flex: 1,
+    height: 40,
   },
-  colorDotSelected: {
-    borderWidth: 2,
-    borderColor: "rgba(255,255,255,0.6)",
+  colorPreview: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
   },
-  colorLabel: {
-    fontSize: 14,
+  resetRow: {
+    marginTop: Spacing.sm,
   },
   divider: {
     height: 1,

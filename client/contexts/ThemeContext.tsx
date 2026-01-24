@@ -376,6 +376,8 @@ interface ThemeSettings {
   mode: ThemeMode;
   preset: ThemePreset;
   accentColor: AccentColor;
+  customAccent?: string;
+  customText?: string;
 }
 
 interface ThemeContextValue {
@@ -385,6 +387,8 @@ interface ThemeContextValue {
   setMode: (mode: ThemeMode) => void;
   setPreset: (preset: ThemePreset) => void;
   setAccentColor: (color: AccentColor) => void;
+  setCustomAccent: (color: string | undefined) => void;
+  setCustomText: (color: string | undefined) => void;
   accentColors: typeof ACCENT_COLORS;
   presets: ThemePreset[];
 }
@@ -428,7 +432,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     (settings.mode === "system" && systemColorScheme === "dark");
 
   const baseTheme = THEME_PRESETS[settings.preset][isDark ? "dark" : "light"];
-  const accent = ACCENT_COLORS[settings.accentColor];
+  const accent = settings.customAccent || ACCENT_COLORS[settings.accentColor];
 
   const theme: ThemeColors = {
     ...baseTheme,
@@ -436,12 +440,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     link: accent,
     localIndicator: accent,
     cloudIndicator: accent,
+    ...(settings.customText ? {
+      text: settings.customText,
+      textPrimary: settings.customText,
+    } : {}),
   };
 
   const setMode = (mode: ThemeMode) => setSettings((s) => ({ ...s, mode }));
   const setPreset = (preset: ThemePreset) => setSettings((s) => ({ ...s, preset }));
   const setAccentColor = (accentColor: AccentColor) =>
-    setSettings((s) => ({ ...s, accentColor }));
+    setSettings((s) => ({ ...s, accentColor, customAccent: undefined }));
+  const setCustomAccent = (customAccent: string | undefined) =>
+    setSettings((s) => ({ ...s, customAccent }));
+  const setCustomText = (customText: string | undefined) =>
+    setSettings((s) => ({ ...s, customText }));
 
   return (
     <ThemeContext.Provider
@@ -452,6 +464,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setMode,
         setPreset,
         setAccentColor,
+        setCustomAccent,
+        setCustomText,
         accentColors: ACCENT_COLORS,
         presets: Object.keys(THEME_PRESETS) as ThemePreset[],
       }}

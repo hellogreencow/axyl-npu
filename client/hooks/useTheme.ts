@@ -1,7 +1,7 @@
 import { useThemeContext } from "@/contexts/ThemeContext";
 
 export function useTheme() {
-  const { theme, isDark, settings, setMode, setPreset, setAccentColor, accentColors, presets } = useThemeContext();
+  const { theme, isDark, settings, setMode, setPreset, setAccentColor, setCustomAccent, setCustomText, accentColors, presets } = useThemeContext();
 
   return {
     theme,
@@ -10,6 +10,8 @@ export function useTheme() {
     setMode,
     setPreset,
     setAccentColor,
+    setCustomAccent,
+    setCustomText,
     accentColors,
     presets,
   };
