@@ -368,7 +368,7 @@ export default function MainChatScreen() {
             </View>
           ) : null}
           <View style={styles.inputRow}>
-            <Pressable onPress={handlePickFile} style={styles.attachButton}>
+            <Pressable onPress={handlePickFile} style={styles.attachButton} testID="button-attach">
               <Feather name="plus" size={20} color={theme.textSecondary} />
             </Pressable>
             <TextInput
@@ -379,11 +379,14 @@ export default function MainChatScreen() {
               placeholderTextColor={theme.textSecondary}
               multiline
               maxLength={10000}
+              testID="input-message"
+              onSubmitEditing={() => handleSend()}
             />
             <Pressable
               onPress={() => handleSend()}
               style={styles.sendButton}
               disabled={!message.trim() || isLoading}
+              testID="button-send"
             >
               <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
             </Pressable>

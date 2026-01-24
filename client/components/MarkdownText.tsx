@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { Text, View, StyleSheet, Linking, TextStyle, Dimensions, Pressable } from "react-native";
+import { Text, View, StyleSheet, Linking, TextStyle, Dimensions, Pressable, ScrollView } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
+import * as Clipboard from "expo-clipboard";
+import * as Haptics from "expo-haptics";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
@@ -30,45 +32,105 @@ function extractThinkingAndAnswer(text: string): { thinking: string | null; answ
 }
 
 export function MarkdownText({ children, style }: MarkdownTextProps) {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const [showThinking, setShowThinking] = useState(false);
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   
   const { thinking, answer } = extractThinkingAndAnswer(children);
+
+  const handleCopyCode = async (code: string, index: number) => {
+    await Clipboard.setStringAsync(code);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setCopiedIndex(index);
+    setTimeout(() => setCopiedIndex(null), 2000);
+  };
 
   const parseContent = (text: string): React.ReactNode[] => {
     const elements: React.ReactNode[] = [];
     let key = 0;
 
+    const codeBlockRegex = /```(\w+)?\n?([\s\S]*?)```/g;
     const imageRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
-    const parts = text.split(imageRegex);
     
-    let i = 0;
-    while (i < parts.length) {
-      if (i % 3 === 0) {
-        const textPart = parts[i];
-        if (textPart && textPart.trim()) {
-          elements.push(
-            <Text key={key++} style={style}>
-              {parseInlineMarkdown(textPart, style, theme)}
-            </Text>
-          );
-        }
-      } else if (i % 3 === 1) {
-      } else if (i % 3 === 2) {
-        const imageUrl = parts[i];
-        if (imageUrl) {
-          elements.push(
-            <View key={key++} style={styles.imageContainer}>
-              <Image
-                source={{ uri: imageUrl }}
-                style={[styles.image, { backgroundColor: theme.backgroundSecondary }]}
-                contentFit="contain"
-              />
+    let lastIndex = 0;
+    let codeMatch;
+    const codeBlocks: { start: number; end: number; lang: string; code: string }[] = [];
+    
+    while ((codeMatch = codeBlockRegex.exec(text)) !== null) {
+      codeBlocks.push({
+        start: codeMatch.index,
+        end: codeMatch.index + codeMatch[0].length,
+        lang: codeMatch[1] || "",
+        code: codeMatch[2].trim(),
+      });
+    }
+    
+    let blockIndex = 0;
+    let currentPos = 0;
+    
+    while (currentPos < text.length) {
+      const nextBlock = codeBlocks[blockIndex];
+      
+      if (nextBlock && currentPos === nextBlock.start) {
+        elements.push(
+          <View key={key++} style={[styles.codeBlock, { backgroundColor: isDark ? "#1a1a1a" : "#f6f8fa" }]}>
+            <View style={[styles.codeHeader, { borderBottomColor: isDark ? "#333" : "#e1e4e8" }]}>
+              <Text style={[styles.codeLang, { color: theme.textSecondary }]}>
+                {nextBlock.lang || "code"}
+              </Text>
+              <Pressable onPress={() => handleCopyCode(nextBlock.code, key)} hitSlop={8}>
+                <Feather 
+                  name={copiedIndex === key ? "check" : "copy"} 
+                  size={14} 
+                  color={copiedIndex === key ? theme.primaryAccent : theme.textSecondary} 
+                />
+              </Pressable>
             </View>
-          );
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.codeScroll}>
+              <Text style={[styles.codeText, { color: isDark ? "#e6e6e6" : "#24292e" }]}>
+                {nextBlock.code}
+              </Text>
+            </ScrollView>
+          </View>
+        );
+        currentPos = nextBlock.end;
+        blockIndex++;
+      } else {
+        const endPos = nextBlock ? nextBlock.start : text.length;
+        const segment = text.slice(currentPos, endPos);
+        
+        if (segment.trim()) {
+          const imageParts = segment.split(imageRegex);
+          let i = 0;
+          while (i < imageParts.length) {
+            if (i % 3 === 0) {
+              const textPart = imageParts[i];
+              if (textPart && textPart.trim()) {
+                elements.push(
+                  <Text key={key++} style={style}>
+                    {parseInlineMarkdown(textPart, style, theme)}
+                  </Text>
+                );
+              }
+            } else if (i % 3 === 2) {
+              const imageUrl = imageParts[i];
+              if (imageUrl) {
+                elements.push(
+                  <View key={key++} style={styles.imageContainer}>
+                    <Image
+                      source={{ uri: imageUrl }}
+                      style={[styles.image, { backgroundColor: theme.backgroundSecondary }]}
+                      contentFit="contain"
+                    />
+                  </View>
+                );
+              }
+            }
+            i++;
+          }
         }
+        currentPos = endPos;
       }
-      i++;
     }
 
     return elements.length > 0 ? elements : [<Text key={0} style={style}>{text}</Text>];
@@ -186,6 +248,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     paddingVertical: 2,
     borderRadius: 4,
+  },
+  codeBlock: {
+    borderRadius: BorderRadius.sm,
+    marginVertical: Spacing.sm,
+    overflow: "hidden",
+  },
+  codeHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderBottomWidth: 1,
+  },
+  codeLang: {
+    fontSize: 12,
+    fontFamily: "monospace",
+    textTransform: "lowercase",
+  },
+  codeScroll: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  codeText: {
+    fontFamily: "monospace",
+    fontSize: 13,
+    lineHeight: 20,
   },
   imageContainer: {
     marginVertical: Spacing.md,
