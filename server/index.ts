@@ -55,6 +55,7 @@ function setupCors(app: express.Application) {
 function setupBodyParsing(app: express.Application) {
   app.use(
     express.json({
+      limit: "500mb",
       verify: (req, _res, buf) => {
         req.rawBody = buf;
       },
