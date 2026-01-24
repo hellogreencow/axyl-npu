@@ -34,6 +34,7 @@ export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
 
 export const conversations = pgTable("conversations", {
   id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   model: text("model").default("meta-llama/llama-3.3-70b-instruct"),
   isPinned: boolean("is_pinned").default(false),
@@ -51,9 +52,21 @@ export const messages = pgTable("messages", {
 
 export const memories = pgTable("memories", {
   id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }),
   content: text("content").notNull(),
   category: text("category").default("general"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const mcpServers = pgTable("mcp_servers", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  description: text("description"),
+  enabled: boolean("enabled").default(true),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({
@@ -72,12 +85,20 @@ export const insertMemorySchema = createInsertSchema(memories).omit({
   createdAt: true,
 });
 
+export const insertMcpServerSchema = createInsertSchema(mcpServers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export type Conversation = typeof conversations.$inferSelect;
 export type InsertConversation = z.infer<typeof insertConversationSchema>;
 export type Message = typeof messages.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type Memory = typeof memories.$inferSelect;
 export type InsertMemory = z.infer<typeof insertMemorySchema>;
+export type McpServer = typeof mcpServers.$inferSelect;
+export type InsertMcpServer = z.infer<typeof insertMcpServerSchema>;
 
 // Credits & Subscription System
 export const subscriptionTiers = pgTable("subscription_tiers", {
