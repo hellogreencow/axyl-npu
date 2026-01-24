@@ -11,6 +11,7 @@ import {
   PanResponder,
   Platform,
 } from "react-native";
+import { BlurView } from "expo-blur";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -275,20 +276,24 @@ export default function MainChatScreen() {
   return (
     <GestureDetector gesture={edgeSwipeGesture}>
       <ThemedView style={styles.container}>
-        <View style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}>
+        <BlurView
+          intensity={80}
+          tint={theme.backgroundRoot === "#000000" ? "dark" : "light"}
+          style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}
+        >
           <Pressable onPress={openDrawer} hitSlop={12}>
             <Feather name="menu" size={24} color={theme.text} />
           </Pressable>
           <View style={styles.headerCenter}>
-            <ThemedText type="h3" style={styles.headerTitle} numberOfLines={1}>
-              {currentConversation?.title || "New Chat"}
+            <ThemedText style={styles.headerTitle} numberOfLines={1}>
+              {(currentConversation?.title || "new chat").toLowerCase()}
             </ThemedText>
             <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
           </View>
           <Pressable onPress={handleNewChat} hitSlop={12}>
             <Feather name="plus" size={24} color={theme.text} />
           </Pressable>
-        </View>
+        </BlurView>
 
         <KeyboardAvoidingView 
         style={styles.keyboardView} 
@@ -301,7 +306,10 @@ export default function MainChatScreen() {
             data={messages}
             renderItem={renderMessage}
             keyExtractor={(item) => item.id.toString()}
-            contentContainerStyle={styles.messagesList}
+            contentContainerStyle={[
+              styles.messagesList,
+              { paddingTop: insets.top + 80, paddingBottom: insets.bottom + 80 }
+            ]}
             inverted={false}
             onContentSizeChange={() => flatListRef.current?.scrollToEnd()}
             keyboardDismissMode="interactive"
@@ -311,7 +319,7 @@ export default function MainChatScreen() {
                 <View style={styles.loadingIndicator}>
                   <Feather name={getLoadingIcon() as any} size={16} color={theme.primaryAccent} />
                   <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
-                    {getLoadingText()}
+                    {getLoadingText().toLowerCase()}
                   </ThemedText>
                 </View>
               ) : null
@@ -320,15 +328,19 @@ export default function MainChatScreen() {
         ) : (
           <View style={styles.emptyState}>
             <ThemedText type="h2" style={styles.greeting}>
-              Hi there
+              hi there
             </ThemedText>
             <ThemedText type="body" style={{ color: theme.textSecondary }}>
-              Where should we start?
+              where should we start?
             </ThemedText>
           </View>
         )}
 
-        <View style={[styles.inputArea, { paddingBottom: insets.bottom + Spacing.sm }]}>
+        <BlurView
+          intensity={80}
+          tint={theme.backgroundRoot === "#000000" ? "dark" : "light"}
+          style={[styles.inputArea, { paddingBottom: insets.bottom + Spacing.sm }]}
+        >
           {attachedFile ? (
             <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary }]}>
               <Feather name="file" size={14} color={theme.textSecondary} />
@@ -340,7 +352,7 @@ export default function MainChatScreen() {
               </Pressable>
             </View>
           ) : null}
-          <View style={[styles.inputRow, { borderBottomColor: theme.border }]}>
+          <View style={styles.inputRow}>
             <Pressable onPress={handlePickFile} style={styles.attachButton}>
               <Feather name="plus" size={20} color={theme.textSecondary} />
             </Pressable>
@@ -348,7 +360,7 @@ export default function MainChatScreen() {
               style={[styles.input, { color: theme.text }]}
               value={message}
               onChangeText={setMessage}
-              placeholder="Message"
+              placeholder="message"
               placeholderTextColor={theme.textSecondary}
               multiline
               maxLength={10000}
@@ -361,7 +373,7 @@ export default function MainChatScreen() {
               <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
             </Pressable>
           </View>
-        </View>
+        </BlurView>
       </KeyboardAvoidingView>
 
       {drawerOpen && (
@@ -471,11 +483,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.md,
+    zIndex: 10,
   },
   headerCenter: {
     flex: 1,
@@ -485,6 +502,8 @@ const styles = StyleSheet.create({
   headerTitle: {
     textAlign: "center",
     marginBottom: 2,
+    fontSize: 17,
+    fontWeight: "500",
   },
   messagesList: {
     paddingHorizontal: Spacing.lg,
@@ -509,8 +528,13 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   inputArea: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,
+    zIndex: 10,
   },
   attachmentBadge: {
     flexDirection: "row",
@@ -528,7 +552,6 @@ const styles = StyleSheet.create({
   inputRow: {
     flexDirection: "row",
     alignItems: "flex-end",
-    borderBottomWidth: StyleSheet.hairlineWidth,
     paddingVertical: Spacing.xs,
   },
   attachButton: {

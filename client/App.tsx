@@ -1,17 +1,87 @@
-import React from "react";
-import { StyleSheet } from "react-native";
+import React, { useState, useEffect } from "react";
+import { StyleSheet, View, Pressable, Platform } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import * as LocalAuthentication from "expo-local-authentication";
+import { Feather } from "@expo/vector-icons";
+import { BlurView } from "expo-blur";
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 
 import { ThemeProvider } from "@/contexts/ThemeContext";
+import { useTheme } from "@/hooks/useTheme";
 import RootStackNavigator from "@/navigation/RootStackNavigator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ThemedText } from "@/components/ThemedText";
+import { Spacing } from "@/constants/theme";
+
+function AuthGate({ children }: { children: React.ReactNode }) {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isChecking, setIsChecking] = useState(true);
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+
+  const authenticate = async () => {
+    try {
+      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+      
+      if (!hasHardware || !isEnrolled) {
+        setIsAuthenticated(true);
+        return;
+      }
+
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: "unlock chat",
+        fallbackLabel: "use passcode",
+        disableDeviceFallback: false,
+      });
+
+      if (result.success) {
+        setIsAuthenticated(true);
+      }
+    } catch (error) {
+      console.error("Auth error:", error);
+      setIsAuthenticated(true);
+    } finally {
+      setIsChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    authenticate();
+  }, []);
+
+  if (isChecking) {
+    return (
+      <View style={[styles.lockScreen, { backgroundColor: theme.backgroundRoot }]} />
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <View style={[styles.lockScreen, { backgroundColor: theme.backgroundRoot, paddingTop: insets.top }]}>
+        <View style={styles.lockContent}>
+          <Feather name="lock" size={48} color={theme.textSecondary} />
+          <ThemedText style={[styles.lockText, { color: theme.textSecondary }]}>
+            locked
+          </ThemedText>
+          <Pressable onPress={authenticate} style={styles.unlockButton}>
+            <ThemedText style={{ color: theme.primaryAccent }}>
+              unlock
+            </ThemedText>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  return <>{children}</>;
+}
 
 export default function App() {
   return (
@@ -21,9 +91,11 @@ export default function App() {
           <SafeAreaProvider>
             <GestureHandlerRootView style={styles.root}>
               <KeyboardProvider>
-                <NavigationContainer>
-                  <RootStackNavigator />
-                </NavigationContainer>
+                <AuthGate>
+                  <NavigationContainer>
+                    <RootStackNavigator />
+                  </NavigationContainer>
+                </AuthGate>
                 <StatusBar style="auto" />
               </KeyboardProvider>
             </GestureHandlerRootView>
@@ -37,5 +109,22 @@ export default function App() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  lockScreen: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  lockContent: {
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  lockText: {
+    fontSize: 18,
+    marginTop: Spacing.sm,
+  },
+  unlockButton: {
+    marginTop: Spacing.xl,
+    padding: Spacing.md,
   },
 });
