@@ -26,6 +26,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { MarkdownText } from "@/components/MarkdownText";
 import { ModelPicker } from "@/components/ModelPicker";
+import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing } from "@/constants/theme";
 import {
@@ -209,28 +210,6 @@ export default function MainChatScreen() {
 
   const messages = currentConversation?.messages || [];
 
-  const getLoadingText = () => {
-    switch (loadingAction) {
-      case "searching":
-        return "Searching the web...";
-      case "generating":
-        return "Generating image...";
-      default:
-        return "Thinking...";
-    }
-  };
-
-  const getLoadingIcon = () => {
-    switch (loadingAction) {
-      case "searching":
-        return "globe";
-      case "generating":
-        return "image";
-      default:
-        return "loader";
-    }
-  };
-
   const renderMessage = ({ item }: { item: Message }) => {
     const isUser = item.role === "user";
     
@@ -318,24 +297,25 @@ export default function MainChatScreen() {
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             ListFooterComponent={
-              isLoading ? (
-                <View style={styles.loadingIndicator}>
-                  <Feather name={getLoadingIcon() as any} size={16} color={theme.primaryAccent} />
-                  <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
-                    {getLoadingText().toLowerCase()}
-                  </ThemedText>
-                </View>
+              isLoading && loadingAction ? (
+                <ThinkingIndicator action={loadingAction} />
               ) : null
             }
           />
         ) : (
           <View style={styles.emptyState}>
-            <ThemedText type="h2" style={styles.greeting}>
-              hi there
-            </ThemedText>
-            <ThemedText type="body" style={{ color: theme.textSecondary }}>
-              where should we start?
-            </ThemedText>
+            {isLoading && loadingAction ? (
+              <ThinkingIndicator action={loadingAction} />
+            ) : (
+              <>
+                <ThemedText type="h2" style={styles.greeting}>
+                  hi there
+                </ThemedText>
+                <ThemedText type="body" style={{ color: theme.textSecondary }}>
+                  where should we start?
+                </ThemedText>
+              </>
+            )}
           </View>
         )}
 
@@ -632,15 +612,5 @@ const styles = StyleSheet.create({
     maxWidth: "90%",
     paddingVertical: Spacing.sm,
     marginBottom: Spacing.md,
-  },
-  loadingIndicator: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    paddingVertical: Spacing.sm,
-    gap: Spacing.sm,
-  },
-  loadingText: {
-    fontSize: 14,
   },
 });
