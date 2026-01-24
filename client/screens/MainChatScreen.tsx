@@ -340,8 +340,6 @@ export default function MainChatScreen() {
             { 
               paddingTop: insets.top + Spacing.sm, 
               backgroundColor: theme.backgroundRoot,
-              borderBottomWidth: isMinimal ? 0 : 1,
-              borderBottomColor: theme.border,
             }
           ]}
         >
@@ -422,8 +420,6 @@ export default function MainChatScreen() {
             { 
               paddingBottom: insets.bottom + Spacing["5xl"], 
               backgroundColor: theme.backgroundRoot,
-              borderTopWidth: isMinimal ? 0 : 1,
-              borderTopColor: theme.border,
             }
           ]}
         >
