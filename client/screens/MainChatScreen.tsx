@@ -10,10 +10,9 @@ import {
   Share,
   ActionSheetIOS,
   Image,
+  KeyboardAvoidingView,
 } from "react-native";
 import { BlurView } from "expo-blur";
-import { KeyboardAvoidingView, useKeyboardHandler } from "react-native-keyboard-controller";
-import Reanimated, { useSharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -66,24 +65,6 @@ export default function MainChatScreen() {
 
   const flatListRef = useRef<FlatList>(null);
   
-  const keyboardHeight = useSharedValue(0);
-  useKeyboardHandler({
-    onMove: (e) => {
-      'worklet';
-      keyboardHeight.value = e.height;
-    },
-    onEnd: (e) => {
-      'worklet';
-      keyboardHeight.value = e.height;
-    },
-  });
-  
-  const inputAnimatedStyle = useAnimatedStyle(() => {
-    return {
-      paddingBottom: keyboardHeight.value > 0 ? Spacing.md : insets.bottom + Spacing.lg,
-    };
-  });
-
   const handleNewChat = useCallback(() => {
     setCurrentConversationId(null);
     setMessage("");
@@ -318,8 +299,8 @@ export default function MainChatScreen() {
 
         <KeyboardAvoidingView 
         style={styles.keyboardView} 
-        behavior="padding"
-        keyboardVerticalOffset={0}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
       >
         {messages.length > 0 ? (
           <FlatList
@@ -366,11 +347,10 @@ export default function MainChatScreen() {
           </View>
         )}
 
-        <Reanimated.View
+        <View
           style={[
             styles.inputArea, 
             { backgroundColor: theme.backgroundRoot, paddingBottom: insets.bottom + Spacing.sm },
-            inputAnimatedStyle,
           ]}
         >
           {attachedFile ? (
@@ -405,7 +385,7 @@ export default function MainChatScreen() {
               <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
             </Pressable>
           </View>
-        </Reanimated.View>
+        </View>
       </KeyboardAvoidingView>
 
       <BlurView
