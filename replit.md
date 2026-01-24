@@ -1,8 +1,8 @@
-# Echo - AI Chat Assistant
+# Axyl - AI Chat Assistant
 
 ## Overview
 
-Echo is a minimalist AI chat assistant built with React Native (Expo) and Express.js. It features a single-screen interface with a slide-in drawer for chat history and settings. The app supports both cloud AI models (via OpenRouter) and local on-device AI models (via llama.rn). It follows an offline-first philosophy with privacy in mind.
+Axyl is a minimalist AI chat assistant built with React Native (Expo) and Express.js. It features a single-screen interface with a slide-in drawer for chat history and settings. The app supports both cloud AI models (via OpenRouter) and local on-device AI models (via llama.rn). It follows an offline-first philosophy with privacy in mind.
 
 The application uses a monorepo structure with client code (Expo/React Native), server code (Express.js), and shared schemas (Drizzle ORM with PostgreSQL).
 

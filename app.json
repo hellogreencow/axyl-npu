@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Echo",
-    "slug": "echo",
+    "name": "Axyl",
+    "slug": "axyl",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "echo",
+    "scheme": "axyl",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
