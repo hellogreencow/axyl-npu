@@ -43,7 +43,8 @@ const getDrawerWidth = () => Dimensions.get("window").width * 0.8;
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function MainChatScreen() {
-  const { theme } = useTheme();
+  const { theme, settings } = useTheme();
+  const isMinimal = settings.preset === "oled";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
 
@@ -270,7 +271,9 @@ export default function MainChatScreen() {
             styles.header, 
             { 
               paddingTop: insets.top + Spacing.sm, 
-              backgroundColor: theme.backgroundRoot
+              backgroundColor: theme.backgroundRoot,
+              borderBottomWidth: isMinimal ? 0 : 1,
+              borderBottomColor: theme.border,
             }
           ]}
         >
@@ -343,7 +346,9 @@ export default function MainChatScreen() {
             styles.inputArea, 
             { 
               paddingBottom: insets.bottom + Spacing.xxl, 
-              backgroundColor: theme.backgroundRoot
+              backgroundColor: theme.backgroundRoot,
+              borderTopWidth: isMinimal ? 0 : 1,
+              borderTopColor: theme.border,
             }
           ]}
         >
