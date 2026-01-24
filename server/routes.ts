@@ -321,13 +321,14 @@ Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking t
 
   app.post("/api/import-chatgpt", async (req: Request, res: Response) => {
     try {
-      const { data } = req.body;
+      const { data, extractMemories = true } = req.body;
       
       if (!Array.isArray(data)) {
         return res.status(400).json({ error: "Invalid data format" });
       }
 
       let importedCount = 0;
+      const allUserMessages: string[] = [];
 
       for (const chat of data) {
         if (!chat.title || !chat.mapping) continue;
@@ -360,13 +361,64 @@ Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking t
               role,
               content
             });
+            if (role === "user" && content.length > 10) {
+              allUserMessages.push(content);
+            }
           }
         }
 
         importedCount++;
       }
 
-      res.json({ success: true, importedCount });
+      let extractedMemories = 0;
+      if (extractMemories && allUserMessages.length > 0) {
+        try {
+          const sampleMessages = allUserMessages
+            .sort(() => Math.random() - 0.5)
+            .slice(0, 100)
+            .join("\n---\n");
+
+          const analysisPrompt = `Analyze these user messages from past conversations and extract key facts about this person. Focus on:
+- Personal details (name, location, job, family)
+- Preferences (likes, dislikes, hobbies, interests)
+- Goals and aspirations
+- Communication style preferences
+- Important life events mentioned
+- Technical skills or expertise areas
+
+Return ONLY a JSON array of strings, each being a concise fact about this person. Maximum 20 facts. Example:
+["works as a software engineer", "lives in San Francisco", "has a dog named Max", "prefers concise answers"]
+
+User messages:
+${sampleMessages}`;
+
+          const completion = await openrouter.chat.completions.create({
+            model: "meta-llama/llama-3.3-70b-instruct",
+            messages: [{ role: "user", content: analysisPrompt }],
+            max_tokens: 1000,
+          });
+
+          const responseText = completion.choices[0]?.message?.content || "";
+          const jsonMatch = responseText.match(/\[[\s\S]*\]/);
+          
+          if (jsonMatch) {
+            const facts = JSON.parse(jsonMatch[0]) as string[];
+            for (const fact of facts) {
+              if (typeof fact === "string" && fact.length > 3) {
+                await db.insert(memories).values({
+                  content: fact,
+                  category: "imported_insight",
+                });
+                extractedMemories++;
+              }
+            }
+          }
+        } catch (analysisError) {
+          console.error("Memory extraction failed:", analysisError);
+        }
+      }
+
+      res.json({ success: true, importedCount, extractedMemories });
     } catch (error) {
       console.error("Error importing ChatGPT data:", error);
       res.status(500).json({ error: "Failed to import data" });
