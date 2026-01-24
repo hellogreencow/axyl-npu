@@ -12,108 +12,140 @@ interface ThinkingIndicatorProps {
   onSkip?: () => void;
 }
 
-function generateSteps(action: ThinkingAction, message: string): string[] {
+function generateContextualSteps(action: ThinkingAction, message: string): string[] {
+  const words = message.split(/\s+/).slice(0, 4).join(" ");
+  const topic = words.length > 20 ? words.slice(0, 20) : words;
   const lower = message.toLowerCase();
   
   if (action === "searching") {
     return [
-      "> searching...",
-      "> scanning results",
-      "> reading pages",
-      "> extracting data",
-      "> compiling",
+      `searching "${topic}"`,
+      "scanning results",
+      "reading sources",
+      "extracting facts",
+      "forming answer",
     ];
   }
   
   if (action === "generating") {
     return [
-      "> initializing",
-      "> composing",
-      "> rendering",
-      "> refining",
-      "> finalizing",
+      `imagining "${topic}"`,
+      "composing scene",
+      "adding details",
+      "rendering",
+    ];
+  }
+
+  if (/\b(how|explain|what is)\b/.test(lower)) {
+    return [
+      `understanding "${topic}"`,
+      "breaking it down",
+      "finding examples",
+      "explaining simply",
     ];
   }
 
   if (/\b(code|function|bug|error|fix)\b/.test(lower)) {
     return [
-      "> parsing",
-      "> analyzing",
-      "> solving",
-      "> writing",
-      "> checking",
+      "reading the code",
+      "finding the issue",
+      "writing solution",
+      "checking edge cases",
+    ];
+  }
+
+  if (/\b(help|advice|should)\b/.test(lower)) {
+    return [
+      "considering options",
+      "weighing tradeoffs",
+      "forming recommendation",
     ];
   }
 
   return [
-    "> reading",
-    "> thinking",
-    "> reasoning",
-    "> composing",
-    "> writing",
+    `thinking about "${topic}"`,
+    "connecting ideas",
+    "forming response",
   ];
 }
 
 export function ThinkingIndicator({ action, message = "", onSkip }: ThinkingIndicatorProps) {
   const { theme } = useTheme();
-  const [visibleSteps, setVisibleSteps] = useState<string[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const [stepIndex, setStepIndex] = useState(0);
+  const slideAnim = useRef(new Animated.Value(0)).current;
+  const opacityAnim = useRef(new Animated.Value(1)).current;
 
-  const steps = useMemo(() => generateSteps(action, message), [action, message]);
+  const steps = useMemo(() => generateContextualSteps(action, message), [action, message]);
 
   useEffect(() => {
-    setVisibleSteps([]);
-    setCurrentIndex(0);
+    setStepIndex(0);
+    slideAnim.setValue(0);
+    opacityAnim.setValue(1);
   }, [message, action]);
 
   useEffect(() => {
-    if (currentIndex >= steps.length) return;
+    const interval = setInterval(() => {
+      Animated.parallel([
+        Animated.timing(slideAnim, {
+          toValue: -20,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacityAnim, {
+          toValue: 0,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start(() => {
+        setStepIndex(prev => (prev + 1) % steps.length);
+        slideAnim.setValue(20);
+        opacityAnim.setValue(0);
+        
+        Animated.parallel([
+          Animated.timing(slideAnim, {
+            toValue: 0,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+          Animated.timing(opacityAnim, {
+            toValue: 1,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      });
+    }, 1800);
 
-    const timer = setTimeout(() => {
-      setVisibleSteps(prev => [...prev, steps[currentIndex]]);
-      setCurrentIndex(prev => prev + 1);
-      
-      Animated.sequence([
-        Animated.timing(fadeAnim, { toValue: 1, duration: 100, useNativeDriver: true }),
-      ]).start();
-    }, currentIndex === 0 ? 200 : 1200);
-
-    return () => clearTimeout(timer);
-  }, [currentIndex, steps, fadeAnim]);
-
-  useEffect(() => {
-    if (currentIndex >= steps.length && steps.length > 0) {
-      const loopTimer = setTimeout(() => {
-        setVisibleSteps([]);
-        setCurrentIndex(0);
-      }, 2000);
-      return () => clearTimeout(loopTimer);
-    }
-  }, [currentIndex, steps.length]);
+    return () => clearInterval(interval);
+  }, [steps.length, slideAnim, opacityAnim]);
 
   return (
     <View style={styles.container}>
-      {visibleSteps.map((step, i) => (
-        <ThemedText 
-          key={i} 
-          style={[
-            styles.step, 
-            { color: i === visibleSteps.length - 1 ? theme.textSecondary : theme.border }
-          ]}
+      <View style={styles.textWrapper}>
+        <Animated.View
+          style={{
+            transform: [
+              { translateY: slideAnim },
+              { perspective: 1000 },
+              { rotateX: slideAnim.interpolate({
+                inputRange: [-20, 0, 20],
+                outputRange: ['-15deg', '0deg', '15deg'],
+              })},
+            ],
+            opacity: opacityAnim,
+          }}
         >
-          {step}
-        </ThemedText>
-      ))}
-      {visibleSteps.length > 0 && visibleSteps.length < steps.length ? (
-        <ThemedText style={[styles.cursor, { color: theme.textSecondary }]}>_</ThemedText>
-      ) : null}
+          <ThemedText style={[styles.text, { color: theme.textSecondary }]}>
+            {steps[stepIndex]}
+          </ThemedText>
+        </Animated.View>
+      </View>
       {onSkip ? (
         <ThemedText 
           style={[styles.skip, { color: theme.border }]}
           onPress={onSkip}
         >
-          [skip]
+          skip
         </ThemedText>
       ) : null}
     </View>
@@ -122,21 +154,21 @@ export function ThinkingIndicator({ action, message = "", onSkip }: ThinkingIndi
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  step: {
-    fontSize: 12,
-    fontFamily: "monospace",
-    marginBottom: 2,
+  textWrapper: {
+    height: 24,
+    overflow: "hidden",
+    justifyContent: "center",
   },
-  cursor: {
-    fontSize: 12,
-    fontFamily: "monospace",
+  text: {
+    fontSize: 14,
   },
   skip: {
-    fontSize: 11,
-    fontFamily: "monospace",
-    marginTop: Spacing.sm,
+    fontSize: 12,
   },
 });
