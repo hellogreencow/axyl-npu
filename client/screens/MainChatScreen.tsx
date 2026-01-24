@@ -12,6 +12,7 @@ import {
   Platform,
   Share,
   ActionSheetIOS,
+  Image,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { KeyboardAvoidingView, useKeyboardHandler } from "react-native-keyboard-controller";
@@ -49,7 +50,7 @@ const getDrawerWidth = () => Dimensions.get("window").width * 0.8;
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function MainChatScreen() {
-  const { theme, settings } = useTheme();
+  const { theme, settings, isDark } = useTheme();
   const isMinimal = settings.preset === "oled";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
@@ -350,9 +351,18 @@ export default function MainChatScreen() {
     </SwipeableRow>
   );
 
+  const logoSource = isDark 
+    ? require("../../assets/images/logo-white.png")
+    : require("../../assets/images/logo-dark.png");
+
   return (
     <GestureDetector gesture={edgeSwipeGesture}>
       <ThemedView style={styles.container}>
+        <Image 
+          source={logoSource} 
+          style={styles.backgroundLogo}
+          resizeMode="contain"
+        />
         <View
           style={[
             styles.header, 
@@ -577,6 +587,17 @@ function SwipeableRow({ children, onDelete }: { children: React.ReactNode; onDel
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  backgroundLogo: {
+    position: "absolute",
+    width: 200,
+    height: 200,
+    top: "50%",
+    left: "50%",
+    marginTop: -100,
+    marginLeft: -100,
+    opacity: 0.04,
+    zIndex: 0,
   },
   keyboardView: {
     flex: 1,
