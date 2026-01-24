@@ -279,7 +279,13 @@ export default function MainChatScreen() {
         <BlurView
           intensity={80}
           tint={theme.backgroundRoot === "#000000" ? "dark" : "light"}
-          style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}
+          style={[
+            styles.header, 
+            { 
+              paddingTop: insets.top + Spacing.sm, 
+              backgroundColor: theme.backgroundRoot === "#000000" ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.5)" 
+            }
+          ]}
         >
           <Pressable onPress={openDrawer} hitSlop={12}>
             <Feather name="menu" size={24} color={theme.text} />
@@ -339,7 +345,13 @@ export default function MainChatScreen() {
         <BlurView
           intensity={80}
           tint={theme.backgroundRoot === "#000000" ? "dark" : "light"}
-          style={[styles.inputArea, { paddingBottom: insets.bottom + Spacing.sm }]}
+          style={[
+            styles.inputArea, 
+            { 
+              paddingBottom: insets.bottom + Spacing.sm, 
+              backgroundColor: theme.backgroundRoot === "#000000" ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.5)" 
+            }
+          ]}
         >
           {attachedFile ? (
             <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary }]}>
@@ -478,6 +490,7 @@ function SwipeableRow({ children, onDelete }: { children: React.ReactNode; onDel
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: "#000000",
   },
   keyboardView: {
     flex: 1,

@@ -34,18 +34,18 @@ interface ModelPickerProps {
 }
 
 const HOT_MODELS = [
+  "openai/gpt-5.2",
+  "openai/gpt-5",
+  "anthropic/claude-opus-4.5",
   "anthropic/claude-sonnet-4",
-  "openai/gpt-4.1",
-  "openai/o3",
-  "google/gemini-2.5-pro",
-  "google/gemini-2.5-flash",
+  "google/gemini-3-pro",
+  "google/gemini-2.0-flash",
+  "openai/o3-mini",
+  "deepseek/deepseek-v3.2",
   "deepseek/deepseek-r1",
-  "deepseek/deepseek-chat-v3-0324",
-  "meta-llama/llama-4-maverick",
-  "meta-llama/llama-4-scout",
-  "mistralai/mistral-large-2501",
-  "qwen/qwen3-235b-a22b",
-  "x-ai/grok-3",
+  "meta-llama/llama-3.3-70b-instruct",
+  "mistralai/devstral-2",
+  "openai/gpt-4.1-mini",
 ];
 
 export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
