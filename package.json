@@ -28,7 +28,6 @@
     "cheerio": "^1.1.2",
     "drizzle-orm": "^0.39.3",
     "drizzle-zod": "^0.7.1",
-    "duck-duck-scrape": "^2.2.7",
     "expo": "^54.0.23",
     "expo-blur": "^15.0.7",
     "expo-clipboard": "^8.0.8",

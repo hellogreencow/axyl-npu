@@ -1,5 +1,4 @@
 import * as cheerio from "cheerio";
-import { search as duckSearch, SafeSearchType } from "duck-duck-scrape";
 
 export interface SearchResult {
   title: string;
@@ -21,35 +20,96 @@ export interface WebSearchResponse {
   summary?: string;
 }
 
+interface SearXNGResult {
+  title: string;
+  url: string;
+  content?: string;
+  engine?: string;
+  parsed_url?: string[];
+  img_src?: string;
+}
+
+interface SearXNGResponse {
+  query: string;
+  results: SearXNGResult[];
+  number_of_results?: number;
+}
+
+const SEARXNG_INSTANCES = [
+  "https://search.sapti.me",
+  "https://searx.be",
+  "https://search.bus-hit.me",
+  "https://searx.tiekoetter.com",
+  "https://search.ononoki.org",
+];
+
 function delay(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+async function tryInstance(instance: string, query: string, maxResults: number): Promise<SearchResult[] | null> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+
+    const params = new URLSearchParams({
+      q: query,
+      format: "json",
+      categories: "general",
+    });
+
+    const response = await fetch(`${instance}/search?${params}`, {
+      signal: controller.signal,
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; ChatAgent/1.0)",
+        "Accept": "application/json",
+      },
+    });
+
+    clearTimeout(timeout);
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const data = await response.json() as SearXNGResponse;
+
+    if (!data.results || data.results.length === 0) {
+      return null;
+    }
+
+    return data.results.slice(0, maxResults).map((result) => ({
+      title: result.title || "",
+      url: result.url || "",
+      snippet: result.content || "",
+    }));
+  } catch (error) {
+    console.error(`SearXNG instance ${instance} failed:`, error instanceof Error ? error.message : String(error));
+    return null;
+  }
+}
+
 export async function webSearch(query: string, maxResults = 5, retries = 2): Promise<SearchResult[]> {
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      if (attempt > 0) {
-        await delay(2000 * attempt);
-      }
-
-      const searchResults = await duckSearch(query, {
-        safeSearch: SafeSearchType.MODERATE,
-      });
-
-      return searchResults.results.slice(0, maxResults).map((result) => ({
-        title: result.title || "",
-        url: result.url || "",
-        snippet: result.description || "",
-      }));
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      console.error(`DuckDuckGo search error (attempt ${attempt + 1}):`, errorMessage);
-      
-      if (attempt === retries) {
-        return [];
-      }
+  const customInstance = process.env.SEARXNG_URL;
+  
+  if (customInstance) {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      if (attempt > 0) await delay(1000 * attempt);
+      const results = await tryInstance(customInstance, query, maxResults);
+      if (results && results.length > 0) return results;
     }
   }
+
+  for (const instance of SEARXNG_INSTANCES) {
+    const results = await tryInstance(instance, query, maxResults);
+    if (results && results.length > 0) {
+      console.log(`SearXNG search successful via ${instance}`);
+      return results;
+    }
+    await delay(500);
+  }
+
+  console.error("All SearXNG instances failed");
   return [];
 }
 
@@ -61,7 +121,7 @@ export async function scrapePage(url: string): Promise<ScrapedPage | null> {
     const response = await fetch(url, {
       signal: controller.signal,
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; JarvisBot/1.0; +https://jarvis.app)",
+        "User-Agent": "Mozilla/5.0 (compatible; ChatAgent/1.0; +https://chat.app)",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       },
     });
