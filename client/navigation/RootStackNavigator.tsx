@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainChatScreen from "@/screens/MainChatScreen";
 import LocalModelsScreen from "@/screens/LocalModelsScreen";
 import { MCPServersScreen } from "@/screens/MCPServersScreen";
+import { MemoryScreen } from "@/screens/MemoryScreen";
 import SettingsScreen from "@/screens/SettingsScreen";
 import { useTheme } from "@/hooks/useTheme";
 
@@ -11,6 +12,7 @@ export type RootStackParamList = {
   Settings: undefined;
   LocalModels: undefined;
   MCPServers: undefined;
+  Memory: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -50,6 +52,11 @@ export default function RootStackNavigator() {
         name="MCPServers"
         component={MCPServersScreen}
         options={{ headerShown: true, headerTitle: "MCP Servers" }}
+      />
+      <Stack.Screen
+        name="Memory"
+        component={MemoryScreen}
+        options={{ headerShown: true, headerTitle: "Memory" }}
       />
     </Stack.Navigator>
   );

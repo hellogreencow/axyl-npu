@@ -274,6 +274,12 @@ export default function SettingsScreen() {
           DATA
         </ThemedText>
         <SettingsRow
+          icon="bookmark"
+          title="Memory"
+          subtitle="Things I remember about you"
+          onPress={() => navigation.navigate("Memory")}
+        />
+        <SettingsRow
           icon="download"
           title="Import ChatGPT"
           subtitle={isImporting ? "Importing..." : "Import conversations.json"}

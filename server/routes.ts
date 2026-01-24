@@ -2,8 +2,8 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "node:http";
 import OpenAI from "openai";
 import { db } from "./db";
-import { conversations, messages } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { conversations, messages, memories } from "@shared/schema";
+import { eq, desc, sql } from "drizzle-orm";
 import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./webSearch";
 
 const openrouter = new OpenAI({
@@ -184,6 +184,11 @@ ${context}`;
             fullResponse = completion.choices[0]?.message?.content || "";
           }
         } else {
+          const allMemories = await db.select().from(memories).orderBy(desc(memories.createdAt)).limit(20);
+          const memoryContext = allMemories.length > 0 
+            ? `\n\nThings I remember about you:\n${allMemories.map(m => `- ${m.content}`).join('\n')}`
+            : "";
+
           const systemPrompt = `You are my personal AI assistant. You know me well and remember our conversations.
 
 My capabilities:
@@ -192,7 +197,8 @@ My capabilities:
 - **File Analysis**: Attach files and I'll help analyze them
 - **300+ AI Models**: Switch models anytime in settings
 
-Memory: I use my memory to remember important things about you - preferences, context from past chats, and anything you tell me to remember. I'll proactively recall relevant info.
+Memory: When the user tells you to remember something, acknowledge it naturally. The system will save it automatically.
+${memoryContext}
 
 Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking to a friend.`;
           const completion = await openrouter.chat.completions.create({
@@ -209,6 +215,24 @@ Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking t
       } catch (aiError) {
         console.error("AI API error:", aiError);
         fullResponse = "I apologize, but I encountered an error processing your request. Please try again.";
+      }
+
+      const rememberPatterns = [
+        /remember\s+(?:that\s+)?(?:my\s+)?(.+)/i,
+        /don't forget\s+(?:that\s+)?(.+)/i,
+        /keep in mind\s+(?:that\s+)?(.+)/i,
+        /note\s+(?:that\s+)?(.+)/i,
+      ];
+
+      for (const pattern of rememberPatterns) {
+        const match = content.match(pattern);
+        if (match) {
+          const memoryContent = match[1].trim().replace(/[.!?]+$/, '');
+          if (memoryContent.length > 3) {
+            await db.insert(memories).values({ content: memoryContent, category: "user_preference" });
+            break;
+          }
+        }
       }
 
       const responseContent = imageUrl 
@@ -249,6 +273,38 @@ Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking t
     } catch (error) {
       console.error("Error sending message:", error);
       res.status(500).json({ error: "Failed to send message" });
+    }
+  });
+
+  app.get("/api/memories", async (req: Request, res: Response) => {
+    try {
+      const allMemories = await db.select().from(memories).orderBy(desc(memories.createdAt));
+      res.json(allMemories);
+    } catch (error) {
+      console.error("Error fetching memories:", error);
+      res.status(500).json({ error: "Failed to fetch memories" });
+    }
+  });
+
+  app.post("/api/memories", async (req: Request, res: Response) => {
+    try {
+      const { content, category } = req.body;
+      const [memory] = await db.insert(memories).values({ content, category: category || "general" }).returning();
+      res.json(memory);
+    } catch (error) {
+      console.error("Error creating memory:", error);
+      res.status(500).json({ error: "Failed to create memory" });
+    }
+  });
+
+  app.delete("/api/memories/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      await db.delete(memories).where(eq(memories.id, id));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting memory:", error);
+      res.status(500).json({ error: "Failed to delete memory" });
     }
   });
 
