@@ -558,8 +558,7 @@ const styles = StyleSheet.create({
   },
   inputRow: {
     flexDirection: "row",
-    alignItems: "flex-end",
-    paddingVertical: Spacing.xs,
+    alignItems: "center",
   },
   attachButton: {
     padding: Spacing.sm,
