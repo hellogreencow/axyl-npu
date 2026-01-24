@@ -420,7 +420,7 @@ export default function MainChatScreen() {
           style={[
             styles.inputArea, 
             { 
-              paddingBottom: insets.bottom + Spacing.xxl, 
+              paddingBottom: insets.bottom + Spacing["5xl"], 
               backgroundColor: theme.backgroundRoot,
               borderTopWidth: isMinimal ? 0 : 1,
               borderTopColor: theme.border,
