@@ -1,46 +1,82 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { View, StyleSheet, Pressable, TextInput, Alert, ScrollView, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { 
-  MCPServer,
-  getSavedServers,
-  addMCPServer,
-  removeMCPServer,
-  connectToServer,
-  disconnectFromServer,
-  POPULAR_MCP_SERVERS,
-} from "@/lib/mcpClient";
+import { apiRequest, getApiUrl } from "@/lib/query-client";
+import { POPULAR_MCP_SERVERS } from "@/lib/mcpClient";
+
+interface MCPServerDB {
+  id: number;
+  userId: string;
+  name: string;
+  url: string;
+  description: string | null;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export function MCPServersScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
-  const [servers, setServers] = useState<MCPServer[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const userId = user?.id;
+  
   const [showAddModal, setShowAddModal] = useState(false);
   const [newServerName, setNewServerName] = useState("");
   const [newServerUrl, setNewServerUrl] = useState("");
-  const [connecting, setConnecting] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadServers();
-  }, []);
+  const { data: servers = [], isLoading: loading } = useQuery<MCPServerDB[]>({
+    queryKey: ["/api/mcp-servers", { userId }],
+    queryFn: async () => {
+      if (!userId) return [];
+      const res = await fetch(`${getApiUrl()}/api/mcp-servers?userId=${userId}`);
+      if (!res.ok) throw new Error("Failed to fetch MCP servers");
+      return res.json();
+    },
+    enabled: !!userId,
+  });
 
-  const loadServers = async () => {
-    setLoading(true);
-    const savedServers = await getSavedServers();
-    setServers(savedServers);
-    setLoading(false);
-  };
+  const addServerMutation = useMutation({
+    mutationFn: async ({ name, url, description }: { name: string; url: string; description?: string }) => {
+      const res = await apiRequest("POST", "/api/mcp-servers", { userId, name, url, description });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/mcp-servers"] });
+    },
+  });
+
+  const toggleServerMutation = useMutation({
+    mutationFn: async ({ id, enabled }: { id: number; enabled: boolean }) => {
+      const res = await apiRequest("PATCH", `/api/mcp-servers/${id}`, { userId, enabled });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/mcp-servers"] });
+    },
+  });
+
+  const removeServerMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/mcp-servers/${id}?userId=${userId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/mcp-servers"] });
+    },
+  });
 
   const handleAddServer = async () => {
     if (!newServerName.trim() || !newServerUrl.trim()) {
@@ -51,35 +87,26 @@ export function MCPServersScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     
     try {
-      await addMCPServer(newServerName.trim(), newServerUrl.trim());
+      await addServerMutation.mutateAsync({ name: newServerName.trim(), url: newServerUrl.trim() });
       setShowAddModal(false);
       setNewServerName("");
       setNewServerUrl("");
-      await loadServers();
     } catch (e) {
       Alert.alert("Error", "Failed to add server");
     }
   };
 
-  const handleConnect = async (server: MCPServer) => {
+  const handleConnect = async (server: MCPServerDB) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setConnecting(server.id);
     
     try {
-      if (server.status === "connected") {
-        await disconnectFromServer(server.id);
-      } else {
-        await connectToServer(server.id);
-      }
-      await loadServers();
+      await toggleServerMutation.mutateAsync({ id: server.id, enabled: !server.enabled });
     } catch (e) {
-      Alert.alert("Connection Failed", String(e));
-    } finally {
-      setConnecting(null);
+      Alert.alert("Toggle Failed", String(e));
     }
   };
 
-  const handleRemove = (server: MCPServer) => {
+  const handleRemove = (server: MCPServerDB) => {
     Alert.alert(
       "Remove Server",
       `Are you sure you want to remove "${server.name}"?`,
@@ -90,34 +117,19 @@ export function MCPServersScreen() {
           style: "destructive",
           onPress: async () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-            await removeMCPServer(server.id);
-            await loadServers();
+            await removeServerMutation.mutateAsync(server.id);
           },
         },
       ]
     );
   };
 
-  const getStatusColor = (status: MCPServer["status"]) => {
-    switch (status) {
-      case "connected":
-        return theme.localIndicator;
-      case "error":
-        return theme.destructive;
-      default:
-        return theme.textSecondary;
-    }
+  const getStatusColor = (enabled: boolean) => {
+    return enabled ? theme.localIndicator : theme.textSecondary;
   };
 
-  const getStatusLabel = (status: MCPServer["status"]) => {
-    switch (status) {
-      case "connected":
-        return "Connected";
-      case "error":
-        return "Error";
-      default:
-        return "Disconnected";
-    }
+  const getStatusLabel = (enabled: boolean) => {
+    return enabled ? "Enabled" : "Disabled";
   };
 
   return (
@@ -175,10 +187,10 @@ export function MCPServersScreen() {
                     <ThemedText type="body" style={{ fontWeight: "600" }}>
                       {server.name}
                     </ThemedText>
-                    <View style={[styles.statusBadge, { backgroundColor: getStatusColor(server.status) + "20" }]}>
-                      <View style={[styles.statusDot, { backgroundColor: getStatusColor(server.status) }]} />
-                      <ThemedText type="small" style={{ color: getStatusColor(server.status), fontSize: 10 }}>
-                        {getStatusLabel(server.status)}
+                    <View style={[styles.statusBadge, { backgroundColor: getStatusColor(server.enabled) + "20" }]}>
+                      <View style={[styles.statusDot, { backgroundColor: getStatusColor(server.enabled) }]} />
+                      <ThemedText type="small" style={{ color: getStatusColor(server.enabled), fontSize: 10 }}>
+                        {getStatusLabel(server.enabled)}
                       </ThemedText>
                     </View>
                   </View>
@@ -189,28 +201,28 @@ export function MCPServersScreen() {
                   >
                     {server.url}
                   </ThemedText>
-                  {server.tools.length > 0 ? (
+                  {server.description ? (
                     <ThemedText 
                       type="small" 
                       style={{ color: theme.textTertiary, marginTop: 4 }}
                     >
-                      {server.tools.length} tool{server.tools.length !== 1 ? "s" : ""} available
+                      {server.description}
                     </ThemedText>
                   ) : null}
                 </View>
                 <View style={styles.serverActions}>
                   <Pressable
                     onPress={() => handleConnect(server)}
-                    disabled={connecting === server.id}
+                    disabled={toggleServerMutation.isPending}
                     style={({ pressed }) => [
                       styles.actionButton,
                       { backgroundColor: pressed ? theme.backgroundTertiary : theme.backgroundSecondary }
                     ]}
                   >
                     <Feather 
-                      name={server.status === "connected" ? "link-2" : "link"} 
+                      name={server.enabled ? "toggle-right" : "toggle-left"} 
                       size={18} 
-                      color={server.status === "connected" ? theme.localIndicator : theme.textSecondary} 
+                      color={server.enabled ? theme.localIndicator : theme.textSecondary} 
                     />
                   </Pressable>
                   <Pressable
@@ -257,8 +269,11 @@ export function MCPServersScreen() {
               <Pressable
                 onPress={async () => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  await addMCPServer(server.name, server.url, server.description);
-                  await loadServers();
+                  await addServerMutation.mutateAsync({ 
+                    name: server.name, 
+                    url: server.url, 
+                    description: server.description 
+                  });
                 }}
                 style={({ pressed }) => [
                   styles.addServerButton,

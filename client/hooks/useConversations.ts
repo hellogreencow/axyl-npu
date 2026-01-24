@@ -1,16 +1,38 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, getApiUrl } from "@/lib/query-client";
+import { useAuth } from "@/contexts/AuthContext";
 import type { Conversation, ConversationWithMessages, Model } from "@/types/chat";
 
 export function useConversations() {
+  const { user } = useAuth();
+  const userId = user?.id;
+  
   return useQuery<Conversation[]>({
-    queryKey: ["/api/conversations"],
+    queryKey: ["/api/conversations", { userId }],
+    queryFn: async () => {
+      if (!userId) return [];
+      const res = await fetch(`${getApiUrl()}/api/conversations?userId=${userId}`);
+      if (!res.ok) throw new Error("Failed to fetch conversations");
+      return res.json();
+    },
+    enabled: !!userId,
   });
 }
 
 export function useConversation(id: number | null) {
+  const { user } = useAuth();
+  const userId = user?.id;
+  
   return useQuery<ConversationWithMessages>({
-    queryKey: ["/api/conversations", id],
+    queryKey: ["/api/conversations", id, { userId }],
+    queryFn: async () => {
+      const url = userId 
+        ? `${getApiUrl()}/api/conversations/${id}?userId=${userId}`
+        : `${getApiUrl()}/api/conversations/${id}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Failed to fetch conversation");
+      return res.json();
+    },
     enabled: id !== null,
   });
 }
@@ -23,10 +45,11 @@ export function useModels() {
 
 export function useCreateConversation() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   
   return useMutation({
     mutationFn: async ({ title, model }: { title?: string; model?: string }) => {
-      const res = await apiRequest("POST", "/api/conversations", { title, model });
+      const res = await apiRequest("POST", "/api/conversations", { title, model, userId: user?.id });
       return res.json();
     },
     onSuccess: () => {
@@ -37,10 +60,11 @@ export function useCreateConversation() {
 
 export function useUpdateConversation() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   
   return useMutation({
     mutationFn: async ({ id, ...data }: { id: number; title?: string; isPinned?: boolean; model?: string }) => {
-      const res = await apiRequest("PATCH", `/api/conversations/${id}`, data);
+      const res = await apiRequest("PATCH", `/api/conversations/${id}`, { ...data, userId: user?.id });
       return res.json();
     },
     onSuccess: (_, variables) => {
@@ -52,10 +76,11 @@ export function useUpdateConversation() {
 
 export function useDeleteConversation() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   
   return useMutation({
     mutationFn: async (id: number) => {
-      await apiRequest("DELETE", `/api/conversations/${id}`);
+      await apiRequest("DELETE", `/api/conversations/${id}?userId=${user?.id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });

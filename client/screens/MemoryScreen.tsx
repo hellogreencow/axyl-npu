@@ -7,8 +7,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
 import { Spacing } from "@/constants/theme";
-import { apiRequest } from "@/lib/query-client";
+import { apiRequest, getApiUrl } from "@/lib/query-client";
 
 interface Memory {
   id: number;
@@ -22,14 +23,23 @@ export function MemoryScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const userId = user?.id;
 
   const { data: memories = [], isLoading } = useQuery<Memory[]>({
-    queryKey: ["/api/memories"],
+    queryKey: ["/api/memories", { userId }],
+    queryFn: async () => {
+      if (!userId) return [];
+      const res = await fetch(`${getApiUrl()}/api/memories?userId=${userId}`);
+      if (!res.ok) throw new Error("Failed to fetch memories");
+      return res.json();
+    },
+    enabled: !!userId,
   });
 
   const deleteMemoryMutation = useMutation({
     mutationFn: async (id: number) => {
-      await apiRequest("DELETE", `/api/memories/${id}`);
+      await apiRequest("DELETE", `/api/memories/${id}?userId=${userId}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/memories"] });
@@ -39,7 +49,7 @@ export function MemoryScreen() {
   const clearAllMutation = useMutation({
     mutationFn: async () => {
       for (const memory of memories) {
-        await apiRequest("DELETE", `/api/memories/${memory.id}`);
+        await apiRequest("DELETE", `/api/memories/${memory.id}?userId=${userId}`);
       }
     },
     onSuccess: () => {
