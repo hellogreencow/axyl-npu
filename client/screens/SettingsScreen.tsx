@@ -56,7 +56,7 @@ function hslToHex(h: number, s: number, l: number): string {
 export default function SettingsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
-  const { theme, settings, setMode, setPreset, setCustomAccent, setCustomText, setBackgroundImage, setBackgroundBlur } = useTheme();
+  const { theme, settings, setMode, setPreset, setCustomAccent, setCustomText, setBackgroundImage, setBackgroundBlur, setLogoColor, isDark } = useTheme();
   const [isImporting, setIsImporting] = useState(false);
   const [importStatus, setImportStatus] = useState("");
   const [showResultsModal, setShowResultsModal] = useState(false);
@@ -223,6 +223,36 @@ export default function SettingsScreen() {
           </Pressable>
         ))}
       </View>
+
+      {settings.preset === "watchfuleye" ? (
+        <>
+          <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+            logo color
+          </ThemedText>
+          <View style={styles.optionRow}>
+            <Pressable onPress={() => { setLogoColor("white"); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}>
+              <ThemedText 
+                style={[
+                  styles.optionText,
+                  { color: (settings.logoColor ?? (isDark ? "white" : "black")) === "white" ? theme.text : theme.textTertiary }
+                ]}
+              >
+                white / 
+              </ThemedText>
+            </Pressable>
+            <Pressable onPress={() => { setLogoColor("black"); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}>
+              <ThemedText 
+                style={[
+                  styles.optionText,
+                  { color: (settings.logoColor ?? (isDark ? "white" : "black")) === "black" ? theme.text : theme.textTertiary }
+                ]}
+              >
+                black
+              </ThemedText>
+            </Pressable>
+          </View>
+        </>
+      ) : null}
 
       <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
         accent color

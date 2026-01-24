@@ -354,7 +354,9 @@ export default function MainChatScreen() {
     </SwipeableRow>
   );
 
-  const logoSource = isDark 
+  const isWatchfulEye = settings.preset === "watchfuleye";
+  const logoColor = settings.logoColor ?? (isDark ? "white" : "black");
+  const logoSource = logoColor === "white"
     ? require("../../assets/images/logo-white.png")
     : require("../../assets/images/logo-dark.png");
 
@@ -377,13 +379,13 @@ export default function MainChatScreen() {
               style={styles.customBackgroundBlur}
             />
           </>
-        ) : (
+        ) : isWatchfulEye ? (
           <Image 
             source={logoSource} 
             style={styles.backgroundLogo}
             resizeMode="contain"
           />
-        )}
+        ) : null}
         <View
           style={[
             styles.header, 
