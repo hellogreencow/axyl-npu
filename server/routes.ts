@@ -83,7 +83,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
     try {
       const conversationId = parseInt(req.params.id as string);
-      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled } = req.body;
+      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, chainOfThought = true } = req.body;
 
       await db.insert(messages).values({ conversationId, role: "user", content });
       await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, conversationId));
@@ -189,6 +189,17 @@ ${context}`;
             ? `\n\nThings I remember about you:\n${allMemories.map(m => `- ${m.content}`).join('\n')}`
             : "";
 
+          const chainOfThoughtInstructions = chainOfThought 
+            ? `\n\nIMPORTANT: Show your reasoning process. Structure your response like this:
+<thinking>
+Your step-by-step reasoning here. Break down the problem, consider different angles, and work through your thought process. Be genuine and show how you're arriving at your answer.
+</thinking>
+
+<answer>
+Your final, polished response here. This is what the user primarily wants to see.
+</answer>`
+            : "";
+
           const systemPrompt = `You are my personal AI assistant. You know me well and remember our conversations.
 
 My capabilities:
@@ -200,7 +211,7 @@ My capabilities:
 Memory: When the user tells you to remember something, acknowledge it naturally. The system will save it automatically.
 ${memoryContext}
 
-Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking to a friend.`;
+Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking to a friend.${chainOfThoughtInstructions}`;
           const completion = await openrouter.chat.completions.create({
             model,
             messages: [
