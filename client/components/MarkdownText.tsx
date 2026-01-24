@@ -1,6 +1,7 @@
-import React from "react";
-import { Text, View, StyleSheet, Linking, TextStyle, Dimensions } from "react-native";
+import React, { useState } from "react";
+import { Text, View, StyleSheet, Linking, TextStyle, Dimensions, Pressable } from "react-native";
 import { Image } from "expo-image";
+import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
@@ -12,22 +13,38 @@ interface MarkdownTextProps {
 const { width: screenWidth } = Dimensions.get("window");
 const imageWidth = screenWidth - Spacing.lg * 4;
 
+function extractThinkingAndAnswer(text: string): { thinking: string | null; answer: string } {
+  const thinkingMatch = text.match(/<thinking>([\s\S]*?)<\/thinking>/);
+  const answerMatch = text.match(/<answer>([\s\S]*?)<\/answer>/);
+  
+  const thinking = thinkingMatch ? thinkingMatch[1].trim() : null;
+  
+  if (answerMatch) {
+    return { thinking, answer: answerMatch[1].trim() };
+  }
+  
+  let answer = text.replace(/<thinking>[\s\S]*?<\/thinking>/g, '').trim();
+  answer = answer.replace(/<\/?answer>/g, '').trim();
+  
+  return { thinking, answer };
+}
+
 export function MarkdownText({ children, style }: MarkdownTextProps) {
   const { theme } = useTheme();
+  const [showThinking, setShowThinking] = useState(false);
+  
+  const { thinking, answer } = extractThinkingAndAnswer(children);
 
   const parseContent = (text: string): React.ReactNode[] => {
     const elements: React.ReactNode[] = [];
     let key = 0;
 
-    // Split by image markdown pattern
     const imageRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
     const parts = text.split(imageRegex);
     
-    // parts will be: [text, alt, url, text, alt, url, ...]
     let i = 0;
     while (i < parts.length) {
       if (i % 3 === 0) {
-        // Regular text
         const textPart = parts[i];
         if (textPart && textPart.trim()) {
           elements.push(
@@ -37,9 +54,7 @@ export function MarkdownText({ children, style }: MarkdownTextProps) {
           );
         }
       } else if (i % 3 === 1) {
-        // Alt text (skip, we use next part which is URL)
       } else if (i % 3 === 2) {
-        // Image URL
         const imageUrl = parts[i];
         if (imageUrl) {
           elements.push(
@@ -128,7 +143,35 @@ export function MarkdownText({ children, style }: MarkdownTextProps) {
     return elements.length > 0 ? elements : [text];
   };
 
-  return <View>{parseContent(children)}</View>;
+  return (
+    <View>
+      {thinking ? (
+        <Pressable
+          style={styles.thinkingToggle}
+          onPress={() => setShowThinking(!showThinking)}
+        >
+          <Feather 
+            name={showThinking ? "chevron-down" : "chevron-right"} 
+            size={14} 
+            color={theme.textTertiary} 
+          />
+          <Text style={[styles.thinkingLabel, { color: theme.textTertiary }]}>
+            thinking process
+          </Text>
+        </Pressable>
+      ) : null}
+      
+      {thinking && showThinking ? (
+        <View style={[styles.thinkingContent, { backgroundColor: theme.backgroundSecondary }]}>
+          <Text style={[styles.thinkingText, { color: theme.textSecondary }]}>
+            {thinking}
+          </Text>
+        </View>
+      ) : null}
+      
+      {parseContent(answer)}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -152,5 +195,24 @@ const styles = StyleSheet.create({
     width: imageWidth,
     height: imageWidth,
     borderRadius: BorderRadius.md,
+  },
+  thinkingToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: Spacing.sm,
+    gap: Spacing.xs,
+  },
+  thinkingLabel: {
+    fontSize: 12,
+    fontStyle: "italic",
+  },
+  thinkingContent: {
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    marginBottom: Spacing.md,
+  },
+  thinkingText: {
+    fontSize: 13,
+    lineHeight: 20,
   },
 });

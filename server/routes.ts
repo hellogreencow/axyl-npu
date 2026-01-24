@@ -98,6 +98,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let imageUrl = "";
       let actionType: "text" | "image" | "image_offer" | "web_search" = "text";
       let sources: Array<{ title: string; url: string }> = [];
+      const progressSteps: string[] = [];
 
       const lowerContent = content.toLowerCase();
       const isImageRequest = /\b(generate|create|make|draw|design|imagine|picture of|image of|photo of|illustration of)\b.*\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b/i.test(content) ||
@@ -147,11 +148,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
           fullResponse = "I can create an image for you! Please select an image model to use:";
         } else if (needsWebSearch) {
           actionType = "web_search";
+          
+          const searchTerms = content.replace(/\b(search|look up|find|what is|who is|how to|when did|where is)\b/gi, '').trim().slice(0, 50);
+          progressSteps.push(`searching "${searchTerms}"`);
+          
           const searchData = await searchAndScrape(content, 5, 3);
           
           if (searchData.results.length > 0) {
+            progressSteps.push(`found ${searchData.results.length} sources`);
+            
+            for (const result of searchData.results.slice(0, 3)) {
+              const siteName = new URL(result.url).hostname.replace('www.', '');
+              progressSteps.push(`reading ${siteName}`);
+            }
+            
+            progressSteps.push("extracting key information");
+            
             const context = buildSearchContext(searchData);
             sources = searchData.results.map(r => ({ title: r.title, url: r.url }));
+
+            progressSteps.push("synthesizing answer");
 
             const systemPrompt = `You are a helpful AI assistant. You have access to web search results. Use this information to provide accurate answers. Cite sources when helpful.
 
@@ -170,6 +186,8 @@ ${context}`;
             fullResponse = completion.choices[0]?.message?.content || "";
           } else {
             actionType = "text";
+            progressSteps.push("search unavailable, using knowledge");
+            
             const systemPrompt = `You are a helpful AI assistant. Note: Web search is temporarily unavailable due to rate limits. Answer based on your training knowledge, but mention that you cannot access live data.`;
 
             const completion = await openrouter.chat.completions.create({
@@ -189,6 +207,21 @@ ${context}`;
             ? `\n\nThings I remember about you:\n${allMemories.map(m => `- ${m.content}`).join('\n')}`
             : "";
 
+          const topic = content.split(/\s+/).slice(0, 5).join(" ");
+          progressSteps.push(`understanding "${topic.slice(0, 30)}"`);
+          
+          if (allMemories.length > 0) {
+            progressSteps.push("checking what i know about you");
+          }
+          
+          const isComplex = content.length > 100 || 
+            /\b(explain|compare|analyze|why|how does|what if|pros and cons|difference between)\b/i.test(content);
+          
+          if (isComplex) {
+            progressSteps.push("breaking down the question");
+            progressSteps.push("considering different angles");
+          }
+
           const chainOfThoughtInstructions = chainOfThought 
             ? `\n\nIMPORTANT: Show your reasoning process. Structure your response like this:
 <thinking>
@@ -199,6 +232,8 @@ Your step-by-step reasoning here. Break down the problem, consider different ang
 Your final, polished response here. This is what the user primarily wants to see.
 </answer>`
             : "";
+
+          progressSteps.push("forming response");
 
           const systemPrompt = `You are my personal AI assistant. You know me well and remember our conversations.
 
@@ -274,12 +309,24 @@ Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking t
         }
       }
 
+      const thinkingMatch = fullResponse.match(/<thinking>([\s\S]*?)<\/thinking>/);
+      const thinkingContent = thinkingMatch ? thinkingMatch[1].trim() : null;
+      
+      if (thinkingContent) {
+        const thinkingLines = thinkingContent.split(/[.\n]/).filter(line => line.trim().length > 10 && line.trim().length < 80);
+        thinkingLines.slice(0, 5).forEach(line => {
+          progressSteps.push(line.trim().toLowerCase().replace(/^[-•*]\s*/, ''));
+        });
+      }
+
       res.json({
         userMessage: { conversationId, role: "user", content },
         assistantMessage,
         actionType,
         imageUrl,
         sources,
+        progressSteps,
+        thinking: thinkingContent,
       });
     } catch (error) {
       console.error("Error sending message:", error);

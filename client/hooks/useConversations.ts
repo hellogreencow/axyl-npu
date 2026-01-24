@@ -78,6 +78,8 @@ interface SendMessageResponse {
   actionType: "text" | "image" | "image_offer" | "web_search";
   imageUrl?: string;
   sources?: Array<{ title: string; url: string }>;
+  progressSteps?: string[];
+  thinking?: string | null;
 }
 
 export function useSendMessage() {
