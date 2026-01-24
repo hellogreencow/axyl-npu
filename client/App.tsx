@@ -8,7 +8,6 @@ import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Feather } from "@expo/vector-icons";
-import { BlurView } from "expo-blur";
 import {
   useFonts,
   Manrope_300Light,
@@ -25,8 +24,11 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 
 import { ThemeProvider } from "@/contexts/ThemeContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/hooks/useTheme";
 import RootStackNavigator from "@/navigation/RootStackNavigator";
+import AuthStackNavigator from "@/navigation/AuthStackNavigator";
+import OnboardingScreen from "@/screens/OnboardingScreen";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ThemedText } from "@/components/ThemedText";
 import { Spacing } from "@/constants/theme";
@@ -95,6 +97,25 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function AppNavigator() {
+  const { user, isLoading, isOnboarded } = useAuth();
+  const { theme } = useTheme();
+
+  if (isLoading) {
+    return <View style={[styles.lockScreen, { backgroundColor: theme.backgroundRoot }]} />;
+  }
+
+  if (!isOnboarded) {
+    return <OnboardingScreen />;
+  }
+
+  return (
+    <NavigationContainer>
+      {user ? <RootStackNavigator /> : <AuthStackNavigator />}
+    </NavigationContainer>
+  );
+}
+
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
     Manrope_300Light,
@@ -119,18 +140,18 @@ export default function App() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <SafeAreaProvider>
-            <GestureHandlerRootView style={styles.root}>
-              <KeyboardProvider>
-                <AuthGate>
-                  <NavigationContainer>
-                    <RootStackNavigator />
-                  </NavigationContainer>
-                </AuthGate>
-                <StatusBar style="auto" />
-              </KeyboardProvider>
-            </GestureHandlerRootView>
-          </SafeAreaProvider>
+          <AuthProvider>
+            <SafeAreaProvider>
+              <GestureHandlerRootView style={styles.root}>
+                <KeyboardProvider>
+                  <AuthGate>
+                    <AppNavigator />
+                  </AuthGate>
+                  <StatusBar style="auto" />
+                </KeyboardProvider>
+              </GestureHandlerRootView>
+            </SafeAreaProvider>
+          </AuthProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </ErrorBoundary>

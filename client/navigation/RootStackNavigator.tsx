@@ -6,6 +6,7 @@ import LocalModelsScreen from "@/screens/LocalModelsScreen";
 import { MCPServersScreen } from "@/screens/MCPServersScreen";
 import { MemoryScreen } from "@/screens/MemoryScreen";
 import SettingsScreen from "@/screens/SettingsScreen";
+import SubscriptionScreen from "@/screens/SubscriptionScreen";
 import { useTheme } from "@/hooks/useTheme";
 
 export type RootStackParamList = {
@@ -15,6 +16,7 @@ export type RootStackParamList = {
   LocalModels: undefined;
   MCPServers: undefined;
   Memory: undefined;
+  Subscription: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -60,6 +62,11 @@ export default function RootStackNavigator() {
         name="Memory"
         component={MemoryScreen}
         options={{ headerShown: true, headerTitle: "Memory" }}
+      />
+      <Stack.Screen
+        name="Subscription"
+        component={SubscriptionScreen}
+        options={{ headerShown: true, headerTitle: "Subscription" }}
       />
     </Stack.Navigator>
   );

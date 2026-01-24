@@ -13,6 +13,7 @@ import { useNavigation } from "@react-navigation/native";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { useImportChatGPT } from "@/hooks/useConversations";
 import { useLocalModels } from "@/hooks/useLocalModels";
@@ -62,6 +63,82 @@ function hslToHex(h: number, s: number, l: number): string {
   };
   return `#${f(0)}${f(8)}${f(4)}`;
 }
+
+function CreditsSection() {
+  const navigation = useNavigation<NavigationProp>();
+  const { theme } = useTheme();
+  const { credits, user, logout } = useAuth();
+  
+  const currentCredits = credits ? parseFloat(credits.credits) : 0;
+  const tier = credits?.subscriptionTier || "free";
+
+  return (
+    <>
+      <Pressable
+        style={creditsStyles.balanceRow}
+        onPress={() => navigation.navigate("Subscription")}
+      >
+        <View>
+          <ThemedText style={[creditsStyles.balanceLabel, { color: theme.textTertiary }]}>balance</ThemedText>
+          <ThemedText style={[creditsStyles.balance, { color: theme.text }]}>{currentCredits.toFixed(1)}</ThemedText>
+        </View>
+        <View style={creditsStyles.tierBadge}>
+          <ThemedText style={[creditsStyles.tierText, { color: theme.textSecondary }]}>{tier}</ThemedText>
+        </View>
+      </Pressable>
+
+      <Pressable
+        style={creditsStyles.textRow}
+        onPress={() => navigation.navigate("Subscription")}
+      >
+        <ThemedText style={{ color: theme.text }}>subscription</ThemedText>
+        <ThemedText style={{ color: theme.textTertiary }}>manage</ThemedText>
+      </Pressable>
+
+      {user ? (
+        <Pressable
+          style={creditsStyles.textRow}
+          onPress={() => {
+            logout();
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          }}
+        >
+          <ThemedText style={{ color: theme.text }}>logout</ThemedText>
+          <ThemedText style={{ color: theme.textTertiary }}>{user.username}</ThemedText>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
+const creditsStyles = StyleSheet.create({
+  balanceRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+  },
+  balanceLabel: {
+    fontSize: 12,
+  },
+  balance: {
+    fontSize: 32,
+    fontWeight: "200",
+  },
+  tierBadge: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+  },
+  tierText: {
+    fontSize: 14,
+  },
+  textRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+  },
+});
 
 export default function SettingsScreen() {
   const navigation = useNavigation<NavigationProp>();
@@ -513,6 +590,10 @@ export default function SettingsScreen() {
           {isImporting ? importStatus : "conversations.json"}
         </ThemedText>
       </Pressable>
+
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+      <CreditsSection />
 
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
 

@@ -1,13 +1,22 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "node:http";
 import OpenAI from "openai";
+import { randomBytes, createHash } from "crypto";
 import { db } from "./db";
-import { conversations, messages, memories, userCredits, creditTransactions } from "@shared/schema";
+import { conversations, messages, memories, userCredits, creditTransactions, users, passwordResetTokens } from "@shared/schema";
 import { eq, desc, sql } from "drizzle-orm";
 import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./webSearch";
 import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS } from "./pricing";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
+
+function hashPassword(password: string): string {
+  return createHash("sha256").update(password).digest("hex");
+}
+
+function generateToken(): string {
+  return randomBytes(32).toString("hex");
+}
 
 const openrouter = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENROUTER_BASE_URL,
@@ -15,6 +24,167 @@ const openrouter = new OpenAI({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth routes
+  app.post("/api/auth/register", async (req: Request, res: Response) => {
+    try {
+      const { username, email, password } = req.body;
+      
+      if (!username || !password) {
+        return res.status(400).json({ error: "username and password required" });
+      }
+
+      const existingUser = await db.select().from(users).where(eq(users.username, username.toLowerCase()));
+      if (existingUser.length > 0) {
+        return res.status(400).json({ error: "username already taken" });
+      }
+
+      if (email) {
+        const existingEmail = await db.select().from(users).where(eq(users.email, email.toLowerCase()));
+        if (existingEmail.length > 0) {
+          return res.status(400).json({ error: "email already registered" });
+        }
+      }
+
+      const hashedPassword = hashPassword(password);
+      const [user] = await db.insert(users).values({
+        username: username.toLowerCase(),
+        email: email?.toLowerCase() || null,
+        password: hashedPassword,
+      }).returning();
+
+      await db.insert(userCredits).values({
+        visitorId: user.id,
+        credits: "50",
+        subscriptionTier: "free",
+      });
+
+      res.status(201).json({ 
+        user: { id: user.id, username: user.username, email: user.email }
+      });
+    } catch (error) {
+      console.error("Registration error:", error);
+      res.status(500).json({ error: "registration failed" });
+    }
+  });
+
+  app.post("/api/auth/login", async (req: Request, res: Response) => {
+    try {
+      const { username, password } = req.body;
+      
+      if (!username || !password) {
+        return res.status(400).json({ error: "username and password required" });
+      }
+
+      const [user] = await db.select().from(users).where(eq(users.username, username.toLowerCase()));
+      if (!user) {
+        return res.status(401).json({ error: "invalid credentials" });
+      }
+
+      const hashedPassword = hashPassword(password);
+      if (user.password !== hashedPassword) {
+        return res.status(401).json({ error: "invalid credentials" });
+      }
+
+      res.json({ 
+        user: { id: user.id, username: user.username, email: user.email }
+      });
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ error: "login failed" });
+    }
+  });
+
+  app.post("/api/auth/forgot-password", async (req: Request, res: Response) => {
+    try {
+      const { email } = req.body;
+      
+      if (!email) {
+        return res.status(400).json({ error: "email required" });
+      }
+
+      const [user] = await db.select().from(users).where(eq(users.email, email.toLowerCase()));
+      if (!user) {
+        return res.json({ message: "if email exists, reset link sent" });
+      }
+
+      const token = generateToken();
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+      await db.insert(passwordResetTokens).values({
+        userId: user.id,
+        token,
+        expiresAt,
+      });
+
+      console.log(`Password reset token for ${email}: ${token}`);
+
+      res.json({ message: "if email exists, reset link sent" });
+    } catch (error) {
+      console.error("Forgot password error:", error);
+      res.status(500).json({ error: "request failed" });
+    }
+  });
+
+  app.post("/api/auth/reset-password", async (req: Request, res: Response) => {
+    try {
+      const { token, password } = req.body;
+      
+      if (!token || !password) {
+        return res.status(400).json({ error: "token and password required" });
+      }
+
+      const [resetToken] = await db.select().from(passwordResetTokens)
+        .where(eq(passwordResetTokens.token, token));
+      
+      if (!resetToken) {
+        return res.status(400).json({ error: "invalid or expired token" });
+      }
+
+      if (resetToken.usedAt || new Date() > resetToken.expiresAt) {
+        return res.status(400).json({ error: "token expired" });
+      }
+
+      const hashedPassword = hashPassword(password);
+      await db.update(users)
+        .set({ password: hashedPassword })
+        .where(eq(users.id, resetToken.userId));
+
+      await db.update(passwordResetTokens)
+        .set({ usedAt: new Date() })
+        .where(eq(passwordResetTokens.id, resetToken.id));
+
+      res.json({ message: "password updated" });
+    } catch (error) {
+      console.error("Reset password error:", error);
+      res.status(500).json({ error: "reset failed" });
+    }
+  });
+
+  app.get("/api/user/:userId/credits", async (req: Request, res: Response) => {
+    try {
+      const { userId } = req.params;
+      
+      let [userCredit] = await db.select().from(userCredits).where(eq(userCredits.visitorId, userId));
+      
+      if (!userCredit) {
+        [userCredit] = await db.insert(userCredits).values({
+          visitorId: userId,
+          credits: "50",
+          subscriptionTier: "free",
+        }).returning();
+      }
+
+      res.json({
+        credits: userCredit.credits,
+        subscriptionTier: userCredit.subscriptionTier,
+        subscriptionExpiresAt: userCredit.subscriptionExpiresAt,
+      });
+    } catch (error) {
+      console.error("Error fetching credits:", error);
+      res.status(500).json({ error: "failed to fetch credits" });
+    }
+  });
+
   app.get("/api/conversations", async (req: Request, res: Response) => {
     try {
       const allConversations = await db.select().from(conversations).orderBy(desc(conversations.updatedAt));
