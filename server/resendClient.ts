@@ -45,7 +45,7 @@ export async function sendPasswordResetEmail(toEmail: string, resetToken: string
     const resetUrl = `${process.env.APP_URL || 'https://axyl.app'}/reset-password?token=${resetToken}`;
     
     const result = await client.emails.send({
-      from: fromEmail || 'Axyl <noreply@axyl.app>',
+      from: fromEmail || 'Axyl <noreply@watchfuleye.us>',
       to: toEmail,
       subject: 'Reset your Axyl password',
       html: `
