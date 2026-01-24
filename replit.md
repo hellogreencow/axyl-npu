@@ -36,7 +36,7 @@ The app uses username/password authentication with a text-based interface design
 ### API Endpoints
 - `POST /api/auth/register` - Create account with username/email/password
 - `POST /api/auth/login` - Authenticate and return user
-- `POST /api/auth/forgot-password` - Send reset token (logged to console for testing)
+- `POST /api/auth/forgot-password` - Send reset email via Resend integration
 - `POST /api/auth/reset-password` - Set new password with token
 - `GET /api/user/:userId/credits` - Get user's credit balance
 
