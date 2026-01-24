@@ -31,10 +31,10 @@ async function getCredentials() {
 }
 
 export async function getUncachableResendClient() {
-  const { apiKey } = await getCredentials();
+  const { apiKey, fromEmail } = await getCredentials();
   return {
     client: new Resend(apiKey),
-    fromEmail: connectionSettings.settings.from_email
+    fromEmail
   };
 }
 
