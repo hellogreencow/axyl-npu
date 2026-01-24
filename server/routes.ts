@@ -370,55 +370,76 @@ Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking t
         importedCount++;
       }
 
-      let extractedMemories = 0;
+      let extractedMemories: string[] = [];
       if (extractMemories && allUserMessages.length > 0) {
         try {
-          const sampleMessages = allUserMessages
-            .sort(() => Math.random() - 0.5)
-            .slice(0, 100)
-            .join("\n---\n");
+          const BATCH_SIZE = 500;
+          const batches: string[][] = [];
+          
+          for (let i = 0; i < allUserMessages.length; i += BATCH_SIZE) {
+            batches.push(allUserMessages.slice(i, i + BATCH_SIZE));
+          }
 
-          const analysisPrompt = `Analyze these user messages from past conversations and extract key facts about this person. Focus on:
+          const analysisPrompt = (messages: string[]) => `Analyze these user messages from past conversations and extract key facts about this person. Focus on:
 - Personal details (name, location, job, family)
 - Preferences (likes, dislikes, hobbies, interests)
 - Goals and aspirations
 - Communication style preferences
 - Important life events mentioned
 - Technical skills or expertise areas
+- Projects they work on
+- Technologies they use
 
-Return ONLY a JSON array of strings, each being a concise fact about this person. Maximum 20 facts. Example:
+Return ONLY a JSON array of strings, each being a concise fact about this person. Maximum 30 facts per batch. Example:
 ["works as a software engineer", "lives in San Francisco", "has a dog named Max", "prefers concise answers"]
 
 User messages:
-${sampleMessages}`;
+${messages.join("\n---\n")}`;
 
-          const completion = await openrouter.chat.completions.create({
-            model: "meta-llama/llama-3.3-70b-instruct",
-            messages: [{ role: "user", content: analysisPrompt }],
-            max_tokens: 1000,
+          const batchPromises = batches.slice(0, 4).map(async (batch) => {
+            try {
+              const completion = await openrouter.chat.completions.create({
+                model: "x-ai/grok-4-0414",
+                messages: [{ role: "user", content: analysisPrompt(batch) }],
+                max_tokens: 2000,
+              });
+
+              const responseText = completion.choices[0]?.message?.content || "";
+              const jsonMatch = responseText.match(/\[[\s\S]*\]/);
+              
+              if (jsonMatch) {
+                return JSON.parse(jsonMatch[0]) as string[];
+              }
+              return [];
+            } catch (err) {
+              console.error("Batch analysis failed:", err);
+              return [];
+            }
           });
 
-          const responseText = completion.choices[0]?.message?.content || "";
-          const jsonMatch = responseText.match(/\[[\s\S]*\]/);
+          const batchResults = await Promise.all(batchPromises);
+          const allFacts = batchResults.flat();
           
-          if (jsonMatch) {
-            const facts = JSON.parse(jsonMatch[0]) as string[];
-            for (const fact of facts) {
-              if (typeof fact === "string" && fact.length > 3) {
-                await db.insert(memories).values({
-                  content: fact,
-                  category: "imported_insight",
-                });
-                extractedMemories++;
-              }
-            }
+          const uniqueFacts = [...new Set(allFacts.filter(f => typeof f === "string" && f.length > 3))];
+
+          for (const fact of uniqueFacts) {
+            await db.insert(memories).values({
+              content: fact,
+              category: "imported_insight",
+            });
+            extractedMemories.push(fact);
           }
         } catch (analysisError) {
           console.error("Memory extraction failed:", analysisError);
         }
       }
 
-      res.json({ success: true, importedCount, extractedMemories });
+      res.json({ 
+        success: true, 
+        importedCount, 
+        extractedMemories: extractedMemories.length,
+        memories: extractedMemories 
+      });
     } catch (error) {
       console.error("Error importing ChatGPT data:", error);
       res.status(500).json({ error: "Failed to import data" });

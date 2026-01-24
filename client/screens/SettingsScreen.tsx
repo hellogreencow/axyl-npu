@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, StyleSheet, Pressable, Alert, ScrollView } from "react-native";
+import { View, StyleSheet, Pressable, Alert, ScrollView, Modal, ActivityIndicator, FlatList } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
@@ -91,6 +91,9 @@ export default function SettingsScreen() {
   const headerHeight = useHeaderHeight();
   const { theme, settings, setMode, setPreset, setAccentColor } = useTheme();
   const [isImporting, setIsImporting] = useState(false);
+  const [importStatus, setImportStatus] = useState("");
+  const [showResultsModal, setShowResultsModal] = useState(false);
+  const [importResults, setImportResults] = useState<{ conversations: number; memories: string[] }>({ conversations: 0, memories: [] });
 
   const importChatGPT = useImportChatGPT();
   const { downloadedModels, selectedModel, serviceStatus } = useLocalModels();
@@ -105,21 +108,30 @@ export default function SettingsScreen() {
       if (result.canceled || !result.assets?.[0]) return;
 
       setIsImporting(true);
+      setImportStatus("reading file...");
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
       const fileUri = result.assets[0].uri;
       const content = await FileSystem.readAsStringAsync(fileUri);
       const data = JSON.parse(content);
 
+      setImportStatus("importing conversations...");
+      await new Promise(r => setTimeout(r, 500));
+      
+      setImportStatus("analyzing with grok 4.1...");
       const importResult = await importChatGPT.mutateAsync(data);
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert("Import Complete", `Successfully imported ${importResult.importedCount} conversations.`);
+      setImportResults({
+        conversations: importResult.importedCount,
+        memories: importResult.memories || [],
+      });
+      setIsImporting(false);
+      setShowResultsModal(true);
     } catch (error) {
       console.error("Import error:", error);
-      Alert.alert("Import Failed", "Could not import the file. Make sure it's a valid ChatGPT export.");
-    } finally {
       setIsImporting(false);
+      Alert.alert("Import Failed", "Could not import the file. Make sure it's a valid ChatGPT export.");
     }
   };
 
@@ -282,7 +294,7 @@ export default function SettingsScreen() {
         <SettingsRow
           icon="download"
           title="Import ChatGPT"
-          subtitle={isImporting ? "Importing..." : "Import conversations.json"}
+          subtitle={isImporting ? importStatus : "Import conversations.json"}
           onPress={isImporting ? undefined : handleImportChatGPT}
         />
       </Card>
@@ -301,6 +313,71 @@ export default function SettingsScreen() {
           }
         />
       </Card>
+
+      <Modal
+        visible={isImporting}
+        transparent
+        animationType="fade"
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.loadingModal, { backgroundColor: theme.backgroundSecondary }]}>
+            <ActivityIndicator size="large" color={theme.primaryAccent} />
+            <ThemedText style={styles.loadingText}>{importStatus}</ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.xs }}>
+              this may take a moment...
+            </ThemedText>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={showResultsModal}
+        transparent
+        animationType="slide"
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.resultsModal, { backgroundColor: theme.backgroundSecondary }]}>
+            <View style={styles.resultsHeader}>
+              <Feather name="check-circle" size={24} color={theme.primaryAccent} />
+              <ThemedText type="h3" style={styles.resultsTitle}>import complete</ThemedText>
+            </View>
+            
+            <ThemedText style={{ color: theme.textSecondary, marginBottom: Spacing.md }}>
+              imported {importResults.conversations} conversations
+            </ThemedText>
+
+            {importResults.memories.length > 0 ? (
+              <>
+                <ThemedText type="small" style={[styles.memoriesLabel, { color: theme.textSecondary }]}>
+                  {importResults.memories.length} things i learned about you:
+                </ThemedText>
+                <FlatList
+                  data={importResults.memories}
+                  keyExtractor={(item, index) => `${index}`}
+                  style={styles.memoriesList}
+                  renderItem={({ item }) => (
+                    <View style={[styles.memoryItem, { borderColor: theme.border }]}>
+                      <Feather name="check" size={14} color={theme.primaryAccent} />
+                      <ThemedText style={styles.memoryText}>{item}</ThemedText>
+                    </View>
+                  )}
+                />
+              </>
+            ) : (
+              <ThemedText style={{ color: theme.textSecondary }}>
+                no new insights extracted
+              </ThemedText>
+            )}
+
+            <Pressable
+              style={[styles.doneButton, { backgroundColor: theme.primaryAccent }]}
+              onPress={() => setShowResultsModal(false)}
+            >
+              <ThemedText style={{ color: "#fff", fontWeight: "600" }}>done</ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -388,5 +465,61 @@ const styles = StyleSheet.create({
   colorButtonSelected: {
     borderWidth: 3,
     borderColor: "rgba(255,255,255,0.5)",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  loadingModal: {
+    padding: Spacing.xl,
+    borderRadius: BorderRadius.lg,
+    alignItems: "center",
+    minWidth: 200,
+  },
+  loadingText: {
+    marginTop: Spacing.md,
+    fontSize: 16,
+  },
+  resultsModal: {
+    margin: Spacing.lg,
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    maxHeight: "80%",
+    width: "90%",
+  },
+  resultsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  resultsTitle: {
+    fontWeight: "600",
+  },
+  memoriesLabel: {
+    fontWeight: "500",
+    marginBottom: Spacing.sm,
+  },
+  memoriesList: {
+    maxHeight: 300,
+  },
+  memoryItem: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+  },
+  memoryText: {
+    flex: 1,
+    fontSize: 14,
+  },
+  doneButton: {
+    marginTop: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    alignItems: "center",
   },
 });
