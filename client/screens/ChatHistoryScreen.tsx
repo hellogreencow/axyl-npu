@@ -18,8 +18,10 @@ import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing } from "@/constants/theme";
 import { apiRequest } from "@/lib/query-client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useConversations, useDeleteConversation } from "@/hooks/useConversations";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
-import type { Conversation } from "@shared/schema";
+import type { Conversation } from "@/types/chat";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -28,19 +30,10 @@ export default function ChatHistoryScreen() {
   const insets = useSafeAreaInsets();
   const { theme, isDark, settings } = useTheme();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
-  const { data: conversations = [] } = useQuery<Conversation[]>({
-    queryKey: ["/api/conversations"],
-  });
-
-  const deleteConversation = useMutation({
-    mutationFn: async (id: number) => {
-      await apiRequest("DELETE", `/api/conversations/${id}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
-    },
-  });
+  const { data: conversations = [] } = useConversations();
+  const deleteConversation = useDeleteConversation();
 
   const handleSelectConversation = (id: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
