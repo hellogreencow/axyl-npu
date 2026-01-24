@@ -6,6 +6,8 @@ import { conversations, messages, memories, userCredits, creditTransactions } fr
 import { eq, desc, sql } from "drizzle-orm";
 import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./webSearch";
 import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS } from "./pricing";
+import { stripeService } from "./stripeService";
+import { getStripePublishableKey } from "./stripeClient";
 
 const openrouter = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENROUTER_BASE_URL,
@@ -1154,6 +1156,210 @@ Always include realistic WebSocket URLs for local servers.`;
     } catch (error) {
       console.error("Video status check error:", error);
       res.status(500).json({ error: "Failed to check video status" });
+    }
+  });
+
+  // ============ STRIPE PAYMENT ENDPOINTS ============
+
+  // Get Stripe publishable key
+  app.get("/api/stripe/publishable-key", async (req: Request, res: Response) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey });
+    } catch (error) {
+      console.error("Error fetching publishable key:", error);
+      res.status(500).json({ error: "Failed to fetch publishable key" });
+    }
+  });
+
+  // Get Stripe products (subscription tiers) from database
+  app.get("/api/stripe/products", async (req: Request, res: Response) => {
+    try {
+      const products = await stripeService.listProductsWithPrices();
+      
+      const productsMap = new Map<string, any>();
+      for (const row of products) {
+        const rowData = row as any;
+        if (!productsMap.has(rowData.product_id)) {
+          productsMap.set(rowData.product_id, {
+            id: rowData.product_id,
+            name: rowData.product_name,
+            description: rowData.product_description,
+            active: rowData.product_active,
+            metadata: rowData.product_metadata,
+            prices: []
+          });
+        }
+        if (rowData.price_id) {
+          productsMap.get(rowData.product_id).prices.push({
+            id: rowData.price_id,
+            unit_amount: rowData.unit_amount,
+            currency: rowData.currency,
+            recurring: rowData.recurring,
+            active: rowData.price_active,
+          });
+        }
+      }
+      
+      res.json({ data: Array.from(productsMap.values()) });
+    } catch (error) {
+      console.error("Error fetching products:", error);
+      res.status(500).json({ error: "Failed to fetch products" });
+    }
+  });
+
+  // Create checkout session for subscription
+  app.post("/api/stripe/create-checkout-session", async (req: Request, res: Response) => {
+    try {
+      const { priceId, visitorId, email } = req.body;
+      
+      if (!priceId || !visitorId) {
+        return res.status(400).json({ error: "priceId and visitorId are required" });
+      }
+
+      // Get or create user credits record
+      let [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
+      if (!user) {
+        [user] = await db.insert(userCredits).values({
+          visitorId,
+          credits: "50",
+          subscriptionTier: "free",
+        }).returning();
+      }
+
+      // Create or get Stripe customer
+      let customerId = user.stripeCustomerId;
+      if (!customerId) {
+        const customer = await stripeService.createCustomer(email || `${visitorId}@axyl.app`, visitorId);
+        customerId = customer.id;
+        await db.update(userCredits)
+          .set({ stripeCustomerId: customerId })
+          .where(eq(userCredits.visitorId, visitorId));
+      }
+
+      // Get base URL
+      const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+      const host = req.headers["x-forwarded-host"] || req.get("host");
+      const baseUrl = `${protocol}://${host}`;
+
+      // Create checkout session
+      const session = await stripeService.createCheckoutSession(
+        customerId,
+        priceId,
+        `${baseUrl}/settings?success=true`,
+        `${baseUrl}/settings?canceled=true`
+      );
+
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error("Error creating checkout session:", error);
+      res.status(500).json({ error: "Failed to create checkout session" });
+    }
+  });
+
+  // Create customer portal session
+  app.post("/api/stripe/create-portal-session", async (req: Request, res: Response) => {
+    try {
+      const { visitorId } = req.body;
+      
+      if (!visitorId) {
+        return res.status(400).json({ error: "visitorId is required" });
+      }
+
+      const [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
+      if (!user?.stripeCustomerId) {
+        return res.status(400).json({ error: "No Stripe customer found" });
+      }
+
+      const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+      const host = req.headers["x-forwarded-host"] || req.get("host");
+      const baseUrl = `${protocol}://${host}`;
+
+      const session = await stripeService.createCustomerPortalSession(
+        user.stripeCustomerId,
+        `${baseUrl}/settings`
+      );
+
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error("Error creating portal session:", error);
+      res.status(500).json({ error: "Failed to create portal session" });
+    }
+  });
+
+  // Get user subscription status
+  app.get("/api/stripe/subscription/:visitorId", async (req: Request, res: Response) => {
+    try {
+      const { visitorId } = req.params;
+      
+      const [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
+      if (!user) {
+        return res.json({ subscription: null });
+      }
+
+      if (!user.stripeSubscriptionId) {
+        return res.json({ 
+          subscription: null,
+          tier: user.subscriptionTier,
+          credits: user.credits
+        });
+      }
+
+      const subscription = await stripeService.getSubscription(user.stripeSubscriptionId);
+      res.json({ 
+        subscription,
+        tier: user.subscriptionTier,
+        credits: user.credits
+      });
+    } catch (error) {
+      console.error("Error fetching subscription:", error);
+      res.status(500).json({ error: "Failed to fetch subscription" });
+    }
+  });
+
+  // Create checkout session for credit pack (one-time purchase)
+  app.post("/api/stripe/buy-credits", async (req: Request, res: Response) => {
+    try {
+      const { priceId, visitorId, email } = req.body;
+      
+      if (!priceId || !visitorId) {
+        return res.status(400).json({ error: "priceId and visitorId are required" });
+      }
+
+      let [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
+      if (!user) {
+        [user] = await db.insert(userCredits).values({
+          visitorId,
+          credits: "50",
+          subscriptionTier: "free",
+        }).returning();
+      }
+
+      let customerId = user.stripeCustomerId;
+      if (!customerId) {
+        const customer = await stripeService.createCustomer(email || `${visitorId}@axyl.app`, visitorId);
+        customerId = customer.id;
+        await db.update(userCredits)
+          .set({ stripeCustomerId: customerId })
+          .where(eq(userCredits.visitorId, visitorId));
+      }
+
+      const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+      const host = req.headers["x-forwarded-host"] || req.get("host");
+      const baseUrl = `${protocol}://${host}`;
+
+      const session = await stripeService.createCheckoutSession(
+        customerId,
+        priceId,
+        `${baseUrl}/settings?credits_success=true`,
+        `${baseUrl}/settings?canceled=true`,
+        "payment"
+      );
+
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error("Error creating credits checkout:", error);
+      res.status(500).json({ error: "Failed to create checkout session" });
     }
   });
 
