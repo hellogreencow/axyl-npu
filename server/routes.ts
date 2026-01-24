@@ -2,9 +2,10 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "node:http";
 import OpenAI from "openai";
 import { db } from "./db";
-import { conversations, messages, memories } from "@shared/schema";
+import { conversations, messages, memories, userCredits, creditTransactions } from "@shared/schema";
 import { eq, desc, sql } from "drizzle-orm";
 import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./webSearch";
+import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS } from "./pricing";
 
 const openrouter = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENROUTER_BASE_URL,
@@ -913,6 +914,246 @@ Always include realistic WebSocket URLs for local servers.`;
     } catch (error) {
       console.error("MCP test connection error:", error);
       res.status(500).json({ success: false, error: "Failed to test connection" });
+    }
+  });
+
+  // ============ CREDITS & SUBSCRIPTION ENDPOINTS ============
+
+  // Get or create user credits by visitor ID
+  app.get("/api/credits/:visitorId", async (req: Request, res: Response) => {
+    try {
+      const { visitorId } = req.params;
+      let [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
+      
+      if (!user) {
+        [user] = await db.insert(userCredits).values({
+          visitorId,
+          credits: "50",
+          subscriptionTier: "free",
+        }).returning();
+      }
+      
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching credits:", error);
+      res.status(500).json({ error: "Failed to fetch credits" });
+    }
+  });
+
+  // Deduct credits for usage
+  app.post("/api/credits/:visitorId/use", async (req: Request, res: Response) => {
+    try {
+      const { visitorId } = req.params;
+      const { modelId, action } = req.body;
+      
+      const modelPrice = getModelPrice(modelId);
+      if (!modelPrice) {
+        return res.status(400).json({ error: "Unknown model" });
+      }
+      
+      const [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      const currentCredits = parseFloat(user.credits);
+      const creditsNeeded = modelPrice.creditsPerUse;
+      
+      if (currentCredits < creditsNeeded) {
+        return res.status(402).json({ 
+          error: "Insufficient credits", 
+          needed: creditsNeeded,
+          current: currentCredits,
+          tier: user.subscriptionTier
+        });
+      }
+      
+      // Check video access
+      if (modelPrice.category === "video") {
+        const tier = SUBSCRIPTION_TIERS.find(t => t.name === user.subscriptionTier);
+        if (!tier?.hasVideoAccess) {
+          return res.status(403).json({ error: "Video generation requires Creator subscription" });
+        }
+      }
+      
+      // Deduct credits
+      const newCredits = currentCredits - creditsNeeded;
+      await db.update(userCredits)
+        .set({ credits: newCredits.toString(), updatedAt: new Date() })
+        .where(eq(userCredits.visitorId, visitorId));
+      
+      // Log transaction
+      await db.insert(creditTransactions).values({
+        visitorId,
+        amount: (-creditsNeeded).toString(),
+        action,
+        model: modelId,
+        description: `Used ${modelPrice.modelName}`,
+      });
+      
+      res.json({ 
+        success: true, 
+        creditsUsed: creditsNeeded,
+        creditsRemaining: newCredits 
+      });
+    } catch (error) {
+      console.error("Error using credits:", error);
+      res.status(500).json({ error: "Failed to use credits" });
+    }
+  });
+
+  // Get subscription tiers
+  app.get("/api/subscription-tiers", async (req: Request, res: Response) => {
+    res.json(SUBSCRIPTION_TIERS);
+  });
+
+  // Get credit packs
+  app.get("/api/credit-packs", async (req: Request, res: Response) => {
+    res.json(CREDIT_PACKS);
+  });
+
+  // Get model pricing
+  app.get("/api/model-pricing", async (req: Request, res: Response) => {
+    res.json({
+      chat: CHAT_MODELS,
+      image: IMAGE_MODELS,
+      video: VIDEO_MODELS,
+    });
+  });
+
+  // Get credit history
+  app.get("/api/credits/:visitorId/history", async (req: Request, res: Response) => {
+    try {
+      const { visitorId } = req.params;
+      const transactions = await db.select()
+        .from(creditTransactions)
+        .where(eq(creditTransactions.visitorId, visitorId))
+        .orderBy(desc(creditTransactions.createdAt))
+        .limit(50);
+      res.json(transactions);
+    } catch (error) {
+      console.error("Error fetching credit history:", error);
+      res.status(500).json({ error: "Failed to fetch history" });
+    }
+  });
+
+  // ============ VIDEO GENERATION (Veo 3.1) ============
+
+  app.post("/api/generate-video", async (req: Request, res: Response) => {
+    try {
+      const { prompt, visitorId, duration = 8, aspectRatio = "16:9" } = req.body;
+      
+      if (!process.env.GOOGLE_API_KEY) {
+        return res.status(500).json({ error: "Google API key not configured" });
+      }
+
+      // Check user has Creator subscription
+      const [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      const tier = SUBSCRIPTION_TIERS.find(t => t.name === user.subscriptionTier);
+      if (!tier?.hasVideoAccess) {
+        return res.status(403).json({ error: "Video generation requires Creator subscription ($49.99/mo)" });
+      }
+
+      // Check credits
+      const videoModel = VIDEO_MODELS.find(m => m.modelId === "google/veo-3.1");
+      if (!videoModel) {
+        return res.status(500).json({ error: "Video model not configured" });
+      }
+
+      const currentCredits = parseFloat(user.credits);
+      if (currentCredits < videoModel.creditsPerUse) {
+        return res.status(402).json({ 
+          error: "Insufficient credits for video generation",
+          needed: videoModel.creditsPerUse,
+          current: currentCredits 
+        });
+      }
+
+      // Start video generation with Google Gemini API
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-generate-preview:generateVideos?key=${process.env.GOOGLE_API_KEY}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: { text: prompt },
+            config: {
+              aspectRatio,
+              durationSeconds: duration,
+              generateAudio: true,
+            },
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        const error = await response.text();
+        console.error("Veo API error:", error);
+        return res.status(500).json({ error: "Video generation failed" });
+      }
+
+      const data = await response.json();
+      
+      // Deduct credits
+      const newCredits = currentCredits - videoModel.creditsPerUse;
+      await db.update(userCredits)
+        .set({ credits: newCredits.toString(), updatedAt: new Date() })
+        .where(eq(userCredits.visitorId, visitorId));
+      
+      // Log transaction
+      await db.insert(creditTransactions).values({
+        visitorId,
+        amount: (-videoModel.creditsPerUse).toString(),
+        action: "video",
+        model: "google/veo-3.1",
+        description: `Generated video: ${prompt.slice(0, 50)}...`,
+      });
+
+      res.json({
+        success: true,
+        operationName: data.name,
+        creditsUsed: videoModel.creditsPerUse,
+        creditsRemaining: newCredits,
+      });
+    } catch (error) {
+      console.error("Video generation error:", error);
+      res.status(500).json({ error: "Failed to generate video" });
+    }
+  });
+
+  // Check video generation status
+  app.get("/api/video-status/:operationName", async (req: Request, res: Response) => {
+    try {
+      const { operationName } = req.params;
+      
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/${operationName}?key=${process.env.GOOGLE_API_KEY}`
+      );
+      
+      if (!response.ok) {
+        return res.status(500).json({ error: "Failed to check status" });
+      }
+      
+      const data = await response.json();
+      
+      if (data.done) {
+        // Video is ready
+        const videoData = data.response?.generatedVideos?.[0];
+        res.json({
+          done: true,
+          videoUrl: videoData?.video?.uri,
+          videoBytes: videoData?.video?.videoBytes,
+        });
+      } else {
+        res.json({ done: false, status: "processing" });
+      }
+    } catch (error) {
+      console.error("Video status check error:", error);
+      res.status(500).json({ error: "Failed to check video status" });
     }
   });
 

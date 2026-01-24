@@ -1,0 +1,121 @@
+// Pricing configuration with 40% margin
+// Formula: credits = apiCost / 0.6 (we keep 40%, pass through 60%)
+
+export interface ModelPrice {
+  modelId: string;
+  modelName: string;
+  category: "chat" | "image" | "video";
+  apiCostPerUse: number; // What we pay
+  creditsPerUse: number; // What user pays (apiCost / 0.6 for 40% margin)
+  provider: string;
+}
+
+// Credit value: 1 credit = $0.01 user value
+// With 40% margin: 1 credit costs us $0.006
+
+export const CREDIT_VALUE = 0.01; // $0.01 per credit
+export const MARGIN = 0.40; // 40% margin
+export const COST_RATIO = 1 - MARGIN; // 0.6
+
+// Calculate credits needed for a given API cost (with 40% margin)
+export function calculateCredits(apiCost: number): number {
+  return Math.ceil((apiCost / CREDIT_VALUE) / COST_RATIO * 10) / 10;
+}
+
+// Chat models - priced per 1K tokens average usage
+export const CHAT_MODELS: ModelPrice[] = [
+  // Free/cheap models
+  { modelId: "meta-llama/llama-3.3-70b-instruct", modelName: "Llama 3.3 70B", category: "chat", apiCostPerUse: 0.001, creditsPerUse: 0.2, provider: "Meta" },
+  { modelId: "google/gemini-2.0-flash-001", modelName: "Gemini 2.0 Flash", category: "chat", apiCostPerUse: 0.0005, creditsPerUse: 0.1, provider: "Google" },
+  { modelId: "deepseek/deepseek-chat-v3-0324", modelName: "DeepSeek V3", category: "chat", apiCostPerUse: 0.0003, creditsPerUse: 0.1, provider: "DeepSeek" },
+  
+  // Mid-tier models
+  { modelId: "anthropic/claude-3.5-sonnet", modelName: "Claude 3.5 Sonnet", category: "chat", apiCostPerUse: 0.006, creditsPerUse: 1, provider: "Anthropic" },
+  { modelId: "openai/gpt-4o", modelName: "GPT-4o", category: "chat", apiCostPerUse: 0.005, creditsPerUse: 0.9, provider: "OpenAI" },
+  { modelId: "openai/gpt-4o-mini", modelName: "GPT-4o Mini", category: "chat", apiCostPerUse: 0.0003, creditsPerUse: 0.1, provider: "OpenAI" },
+  
+  // Premium models
+  { modelId: "anthropic/claude-3.5-opus", modelName: "Claude 3.5 Opus", category: "chat", apiCostPerUse: 0.03, creditsPerUse: 5, provider: "Anthropic" },
+  { modelId: "openai/gpt-4-turbo", modelName: "GPT-4 Turbo", category: "chat", apiCostPerUse: 0.02, creditsPerUse: 3.5, provider: "OpenAI" },
+  { modelId: "openai/o1", modelName: "o1 Reasoning", category: "chat", apiCostPerUse: 0.03, creditsPerUse: 5, provider: "OpenAI" },
+];
+
+// Image models - priced per image
+export const IMAGE_MODELS: ModelPrice[] = [
+  // Budget options
+  { modelId: "black-forest-labs/flux-schnell", modelName: "FLUX Schnell", category: "image", apiCostPerUse: 0.003, creditsPerUse: 0.5, provider: "Black Forest Labs" },
+  { modelId: "bytedance/seedream-4.5", modelName: "Seedream 4.5", category: "image", apiCostPerUse: 0.04, creditsPerUse: 7, provider: "ByteDance" },
+  
+  // Mid-tier
+  { modelId: "black-forest-labs/flux-2-flex", modelName: "FLUX 2 Flex", category: "image", apiCostPerUse: 0.03, creditsPerUse: 5, provider: "Black Forest Labs" },
+  { modelId: "google/gemini-2.5-flash-preview-image", modelName: "Nano Banana (Gemini)", category: "image", apiCostPerUse: 0.02, creditsPerUse: 3.5, provider: "Google" },
+  
+  // Premium
+  { modelId: "black-forest-labs/flux-2-max", modelName: "FLUX 2 Max", category: "image", apiCostPerUse: 0.07, creditsPerUse: 12, provider: "Black Forest Labs" },
+  { modelId: "openai/gpt-5-image", modelName: "GPT-5 Image", category: "image", apiCostPerUse: 0.08, creditsPerUse: 14, provider: "OpenAI" },
+  { modelId: "google/gemini-3-pro-image", modelName: "Nano Banana Pro", category: "image", apiCostPerUse: 0.06, creditsPerUse: 10, provider: "Google" },
+];
+
+// Video models - priced per second of video (via Google API)
+export const VIDEO_MODELS: ModelPrice[] = [
+  { modelId: "google/veo-3.1-fast", modelName: "Veo 3.1 Fast", category: "video", apiCostPerUse: 3.2, creditsPerUse: 55, provider: "Google" }, // ~$0.40/sec * 8 sec
+  { modelId: "google/veo-3.1", modelName: "Veo 3.1", category: "video", apiCostPerUse: 6.0, creditsPerUse: 100, provider: "Google" }, // ~$0.75/sec * 8 sec
+];
+
+// Subscription tiers
+export const SUBSCRIPTION_TIERS = [
+  {
+    name: "free",
+    displayName: "Free",
+    priceMonthly: 0,
+    creditsMonthly: 50,
+    features: ["50 credits/month", "Access to all chat models", "Basic image generation", "Web search"],
+    hasVideoAccess: false,
+  },
+  {
+    name: "pro",
+    displayName: "Pro",
+    priceMonthly: 9.99,
+    creditsMonthly: 1000,
+    features: ["1,000 credits/month", "All chat models", "All image models", "Priority support", "Memory system"],
+    hasVideoAccess: false,
+  },
+  {
+    name: "power",
+    displayName: "Power",
+    priceMonthly: 19.99,
+    creditsMonthly: 3000,
+    features: ["3,000 credits/month", "Everything in Pro", "MCP server support", "Unlimited conversations"],
+    hasVideoAccess: false,
+  },
+  {
+    name: "creator",
+    displayName: "Creator",
+    priceMonthly: 49.99,
+    creditsMonthly: 10000,
+    features: ["10,000 credits/month", "Everything in Power", "Video generation (Veo 3.1)", "Commercial use license"],
+    hasVideoAccess: true,
+  },
+];
+
+// Credit top-up packs
+export const CREDIT_PACKS = [
+  { credits: 100, price: 1.99, label: "100 Credits" },
+  { credits: 500, price: 7.99, label: "500 Credits" },
+  { credits: 1000, price: 12.99, label: "1,000 Credits" },
+  { credits: 5000, price: 49.99, label: "5,000 Credits" },
+];
+
+// Get model pricing by ID
+export function getModelPrice(modelId: string): ModelPrice | undefined {
+  return [...CHAT_MODELS, ...IMAGE_MODELS, ...VIDEO_MODELS].find(m => m.modelId === modelId);
+}
+
+// Get all models by category
+export function getModelsByCategory(category: "chat" | "image" | "video"): ModelPrice[] {
+  switch (category) {
+    case "chat": return CHAT_MODELS;
+    case "image": return IMAGE_MODELS;
+    case "video": return VIDEO_MODELS;
+  }
+}

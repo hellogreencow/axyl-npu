@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, serial, text, varchar, integer, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, varchar, integer, timestamp, boolean, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -65,3 +65,59 @@ export type Message = typeof messages.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type Memory = typeof memories.$inferSelect;
 export type InsertMemory = z.infer<typeof insertMemorySchema>;
+
+// Credits & Subscription System
+export const subscriptionTiers = pgTable("subscription_tiers", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(), // free, pro, power, creator
+  displayName: text("display_name").notNull(),
+  priceMonthly: numeric("price_monthly", { precision: 10, scale: 2 }).notNull(),
+  creditsMonthly: integer("credits_monthly").notNull(),
+  features: text("features").notNull(), // JSON string of features
+  hasVideoAccess: boolean("has_video_access").default(false),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const userCredits = pgTable("user_credits", {
+  id: serial("id").primaryKey(),
+  visitorId: text("visitor_id").notNull().unique(), // Device/browser fingerprint for anonymous users
+  credits: numeric("credits", { precision: 10, scale: 2 }).default("50").notNull(), // Start with 50 free credits
+  subscriptionTier: text("subscription_tier").default("free").notNull(),
+  subscriptionExpiresAt: timestamp("subscription_expires_at"),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const creditTransactions = pgTable("credit_transactions", {
+  id: serial("id").primaryKey(),
+  visitorId: text("visitor_id").notNull(),
+  amount: numeric("amount", { precision: 10, scale: 2 }).notNull(), // Negative for usage, positive for purchase/refresh
+  action: text("action").notNull(), // chat, image, video, subscription_refresh, purchase
+  model: text("model"), // Which model was used
+  description: text("description"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+// Model pricing with 40% margin built in
+export const modelPricing = pgTable("model_pricing", {
+  id: serial("id").primaryKey(),
+  modelId: text("model_id").notNull().unique(),
+  modelName: text("model_name").notNull(),
+  category: text("category").notNull(), // chat, image, video
+  creditsPerUse: numeric("credits_per_use", { precision: 10, scale: 4 }).notNull(),
+  apiCostPerUse: numeric("api_cost_per_use", { precision: 10, scale: 6 }).notNull(), // Our actual cost
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertSubscriptionTierSchema = createInsertSchema(subscriptionTiers).omit({ id: true, createdAt: true });
+export const insertUserCreditsSchema = createInsertSchema(userCredits).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertCreditTransactionSchema = createInsertSchema(creditTransactions).omit({ id: true, createdAt: true });
+export const insertModelPricingSchema = createInsertSchema(modelPricing).omit({ id: true, createdAt: true });
+
+export type SubscriptionTier = typeof subscriptionTiers.$inferSelect;
+export type UserCredits = typeof userCredits.$inferSelect;
+export type CreditTransaction = typeof creditTransactions.$inferSelect;
+export type ModelPricing = typeof modelPricing.$inferSelect;
