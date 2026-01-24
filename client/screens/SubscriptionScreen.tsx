@@ -6,7 +6,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { Spacing } from "@/constants/theme";
-import { getApiUrl } from "@/lib/queryClient";
+import { getApiUrl } from "@/lib/query-client";
 
 const TIERS = [
   { name: "free", displayName: "free", price: 0, credits: 50, features: ["50 credits/month", "all chat models", "basic images"] },
