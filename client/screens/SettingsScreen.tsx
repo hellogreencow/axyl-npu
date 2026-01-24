@@ -56,7 +56,7 @@ function hslToHex(h: number, s: number, l: number): string {
 export default function SettingsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
-  const { theme, settings, setMode, setPreset, setCustomAccent, setCustomText, setBackgroundImage, setBackgroundBlur, setLogoColor, isDark } = useTheme();
+  const { theme, settings, setMode, setPreset, setCustomAccent, setCustomText, setBackgroundImage, setBackgroundBlur, setLogoColor, setCustomBackground, isDark } = useTheme();
   const [isImporting, setIsImporting] = useState(false);
   const [importStatus, setImportStatus] = useState("");
   const [showResultsModal, setShowResultsModal] = useState(false);
@@ -66,6 +66,16 @@ export default function SettingsScreen() {
   const [textHue, setTextHue] = useState(0);
   const [textLightness, setTextLightness] = useState(90);
   const [blurAmount, setBlurAmount] = useState(settings.backgroundBlur ?? 20);
+  const [backgroundHue, setBackgroundHue] = useState(0);
+
+  const handleBackgroundHueChange = (hue: number) => {
+    setBackgroundHue(hue);
+    const lightness = isDark ? 8 : 95;
+    const saturation = 15;
+    const color = `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+    setCustomBackground(color);
+    Haptics.selectionAsync();
+  };
 
   const importChatGPT = useImportChatGPT();
   const { downloadedModels, selectedModel, serviceStatus } = useLocalModels();
@@ -250,6 +260,27 @@ export default function SettingsScreen() {
                 black
               </ThemedText>
             </Pressable>
+          </View>
+        </>
+      ) : null}
+
+      {!settings.backgroundImage ? (
+        <>
+          <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+            background color
+          </ThemedText>
+          <View style={styles.sliderRow}>
+            <View style={[styles.colorPreview, { backgroundColor: settings.customBackground || theme.backgroundRoot }]} />
+            <Slider
+              style={styles.slider}
+              minimumValue={0}
+              maximumValue={360}
+              value={backgroundHue}
+              onValueChange={handleBackgroundHueChange}
+              minimumTrackTintColor={settings.customBackground || theme.backgroundRoot}
+              maximumTrackTintColor={theme.backgroundSecondary}
+              thumbTintColor={settings.customBackground || "#333"}
+            />
           </View>
         </>
       ) : null}

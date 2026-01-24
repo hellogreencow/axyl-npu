@@ -1,6 +1,7 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainChatScreen from "@/screens/MainChatScreen";
+import ChatHistoryScreen from "@/screens/ChatHistoryScreen";
 import LocalModelsScreen from "@/screens/LocalModelsScreen";
 import { MCPServersScreen } from "@/screens/MCPServersScreen";
 import { MemoryScreen } from "@/screens/MemoryScreen";
@@ -8,7 +9,8 @@ import SettingsScreen from "@/screens/SettingsScreen";
 import { useTheme } from "@/hooks/useTheme";
 
 export type RootStackParamList = {
-  Main: undefined;
+  Main: { conversationId?: number; newChat?: boolean } | undefined;
+  ChatHistory: undefined;
   Settings: undefined;
   LocalModels: undefined;
   MCPServers: undefined;
@@ -38,6 +40,7 @@ export default function RootStackNavigator() {
       }}
     >
       <Stack.Screen name="Main" component={MainChatScreen} />
+      <Stack.Screen name="ChatHistory" component={ChatHistoryScreen} />
       <Stack.Screen
         name="Settings"
         component={SettingsScreen}

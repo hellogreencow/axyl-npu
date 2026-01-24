@@ -1,22 +1,17 @@
-import React, { useState, useRef, useCallback, useMemo } from "react";
+import React, { useState, useRef, useCallback } from "react";
 import {
   View,
   StyleSheet,
   TextInput,
   Pressable,
   FlatList,
-  Animated,
-  Dimensions,
   Alert,
-  PanResponder,
   Platform,
   Share,
   ActionSheetIOS,
   Image,
-  Keyboard,
 } from "react-native";
 import { BlurView } from "expo-blur";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { KeyboardAvoidingView, useKeyboardHandler } from "react-native-keyboard-controller";
 import Reanimated, { useSharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -26,28 +21,23 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as DocumentPicker from "expo-document-picker";
 import * as Clipboard from "expo-clipboard";
-import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system";
-import { runOnJS } from "react-native-reanimated";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 import { ThemedText } from "@/components/ThemedText";
-import { ThemedView } from "@/components/ThemedView";
 import { MarkdownText } from "@/components/MarkdownText";
 import { ModelPicker } from "@/components/ModelPicker";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing } from "@/constants/theme";
 import {
-  useConversations,
   useConversation,
+  useConversations,
   useCreateConversation,
   useSendMessage,
   useDeleteConversation,
 } from "@/hooks/useConversations";
 import type { Message, Conversation } from "@/types/chat";
-
-const getDrawerWidth = () => Dimensions.get("window").width * 0.8;
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -67,8 +57,6 @@ export default function MainChatScreen() {
   const [useChainOfThought, setUseChainOfThought] = useState(true);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const drawerAnim = useRef(new Animated.Value(-getDrawerWidth())).current;
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const { data: conversations = [], refetch: refetchConversations } = useConversations();
   const { data: currentConversation, refetch: refetchConversation } = useConversation(currentConversationId);
@@ -96,57 +84,16 @@ export default function MainChatScreen() {
     };
   });
 
-  const openDrawer = useCallback(() => {
-    Keyboard.dismiss();
-    setDrawerOpen(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Animated.spring(drawerAnim, {
-      toValue: 0,
-      useNativeDriver: true,
-      tension: 65,
-      friction: 11,
-    }).start();
-  }, [drawerAnim]);
-
-  const closeDrawer = useCallback(() => {
-    Animated.spring(drawerAnim, {
-      toValue: -getDrawerWidth(),
-      useNativeDriver: true,
-      tension: 65,
-      friction: 11,
-    }).start(() => setDrawerOpen(false));
-  }, [drawerAnim]);
-
-  const edgeSwipeGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .activeOffsetX(20)
-        .failOffsetY([-20, 20])
-        .onStart((event) => {
-          if (event.x < 30 && !drawerOpen) {
-            runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
-          }
-        })
-        .onEnd((event) => {
-          if (event.x < 50 && event.translationX > 50 && !drawerOpen) {
-            runOnJS(openDrawer)();
-          }
-        }),
-    [drawerOpen, openDrawer]
-  );
-
   const handleNewChat = useCallback(() => {
     setCurrentConversationId(null);
     setMessage("");
-    closeDrawer();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  }, [closeDrawer]);
+  }, []);
 
   const handleSelectConversation = useCallback((id: number) => {
     setCurrentConversationId(id);
-    closeDrawer();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, [closeDrawer]);
+  }, []);
 
   const handleDeleteConversation = useCallback(async (id: number) => {
     Alert.alert("Delete Chat", "Are you sure you want to delete this chat?", [
@@ -335,25 +282,6 @@ export default function MainChatScreen() {
     );
   };
 
-  const renderConversationItem = ({ item }: { item: Conversation }) => (
-    <SwipeableRow onDelete={() => handleDeleteConversation(item.id)}>
-      <Pressable
-        style={styles.conversationItem}
-        onPress={() => handleSelectConversation(item.id)}
-      >
-        <ThemedText 
-          numberOfLines={1} 
-          style={[
-            styles.conversationTitle,
-            currentConversationId === item.id && { color: theme.primaryAccent }
-          ]}
-        >
-          {item.title}
-        </ThemedText>
-      </Pressable>
-    </SwipeableRow>
-  );
-
   const isWatchfulEye = settings.preset === "watchfuleye";
   const logoColor = settings.logoColor ?? (isDark ? "white" : "black");
   const logoSource = logoColor === "white"
@@ -363,58 +291,30 @@ export default function MainChatScreen() {
   const hasCustomBackground = !!settings.backgroundImage;
   const blurIntensity = settings.backgroundBlur ?? 20;
 
+  const backgroundColor = settings.customBackground || theme.backgroundRoot;
+
   return (
-    <GestureDetector gesture={edgeSwipeGesture}>
-      <ThemedView style={styles.container}>
-        {hasCustomBackground ? (
-          <>
-            <Image 
-              source={{ uri: settings.backgroundImage }} 
-              style={styles.customBackgroundImage}
-              resizeMode="cover"
-            />
-            <BlurView
-              intensity={blurIntensity}
-              tint={isDark ? "dark" : "light"}
-              style={styles.customBackgroundBlur}
-            />
-          </>
-        ) : isWatchfulEye ? (
+    <View style={[styles.container, { backgroundColor: hasCustomBackground ? "transparent" : backgroundColor }]}>
+      {hasCustomBackground ? (
+        <>
           <Image 
-            source={logoSource} 
-            style={styles.backgroundLogo}
-            resizeMode="contain"
+            source={{ uri: settings.backgroundImage }} 
+            style={styles.customBackgroundImage}
+            resizeMode="cover"
           />
-        ) : null}
-        <View
-          style={[
-            styles.header, 
-            { 
-              paddingTop: insets.top + Spacing.sm, 
-              backgroundColor: theme.backgroundRoot,
-            }
-          ]}
-        >
-          <Pressable onPress={openDrawer} hitSlop={12}>
-            <Feather name="menu" size={24} color={theme.text} />
-          </Pressable>
-          <View style={styles.headerCenter}>
-            <ThemedText style={styles.headerTitle} numberOfLines={1}>
-              {(currentConversation?.title || "new chat").toLowerCase()}
-            </ThemedText>
-            <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
-          </View>
-          <View style={styles.headerRight}>
-            {currentConversation ? (
-              <Pressable onPress={handleExportChat} hitSlop={12} style={styles.headerButton}>
-                <Feather name="share" size={20} color={theme.textSecondary} />
-              </Pressable>
-            ) : null}
-            <Pressable onPress={handleNewChat} hitSlop={12}>
-              <Feather name="plus" size={24} color={theme.text} />
-            </Pressable>
-          </View>
-        </View>
+          <BlurView
+            intensity={blurIntensity}
+            tint={isDark ? "dark" : "light"}
+            style={styles.customBackgroundBlur}
+          />
+        </>
+      ) : isWatchfulEye ? (
+        <Image 
+          source={logoSource} 
+          style={styles.backgroundLogo}
+          resizeMode="contain"
+        />
+      ) : null}
 
         <KeyboardAvoidingView 
         style={styles.keyboardView} 
@@ -508,101 +408,30 @@ export default function MainChatScreen() {
         </Reanimated.View>
       </KeyboardAvoidingView>
 
-      {drawerOpen && (
-        <Pressable style={styles.overlay} onPress={closeDrawer} />
-      )}
+      <BlurView
+        intensity={60}
+        tint={isDark ? "dark" : "light"}
+        style={[styles.topBlur, { height: insets.top + 60 }]}
+      />
 
-      <Animated.View
-        style={[
-          styles.drawer,
-          {
-            backgroundColor: theme.backgroundRoot,
-            transform: [{ translateX: drawerAnim }],
-            paddingTop: insets.top,
-          },
-        ]}
-      >
-        <View style={styles.drawerHeader}>
-          <ThemedText type="h3">Chats</ThemedText>
-          <Pressable onPress={handleNewChat} hitSlop={12}>
+      <View style={[styles.floatingControls, { top: insets.top + Spacing.sm }]}>
+        <Pressable onPress={() => navigation.navigate("ChatHistory")} hitSlop={12} style={[styles.floatingButton, { backgroundColor: theme.backgroundSecondary }]}>
+          <Feather name="menu" size={22} color={theme.text} />
+        </Pressable>
+        <View style={styles.floatingCenter}>
+          <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
+        </View>
+        <View style={styles.floatingRight}>
+          {currentConversation ? (
+            <Pressable onPress={handleExportChat} hitSlop={12} style={[styles.floatingButton, { backgroundColor: theme.backgroundSecondary, marginRight: Spacing.xs }]}>
+              <Feather name="share" size={18} color={theme.textSecondary} />
+            </Pressable>
+          ) : null}
+          <Pressable onPress={handleNewChat} hitSlop={12} style={[styles.floatingButton, { backgroundColor: theme.backgroundSecondary }]}>
             <Feather name="plus" size={22} color={theme.text} />
           </Pressable>
         </View>
-
-        <FlatList
-          data={conversations}
-          renderItem={renderConversationItem}
-          keyExtractor={(item) => item.id.toString()}
-          contentContainerStyle={styles.conversationsList}
-          ListEmptyComponent={
-            <ThemedText style={[styles.emptyText, { color: theme.textSecondary }]}>
-              No chats yet
-            </ThemedText>
-          }
-        />
-
-        <View style={[styles.drawerFooter, { paddingBottom: insets.bottom + Spacing.sm }]}>
-          <Pressable 
-            style={styles.settingsRow} 
-            onPress={() => {
-              closeDrawer();
-              navigation.navigate("Settings");
-            }}
-          >
-            <Feather name="settings" size={18} color={theme.textSecondary} />
-            <ThemedText style={{ color: theme.textSecondary, marginLeft: Spacing.sm }}>
-              Settings
-            </ThemedText>
-          </Pressable>
-        </View>
-      </Animated.View>
-      </ThemedView>
-    </GestureDetector>
-  );
-}
-
-function SwipeableRow({ children, onDelete }: { children: React.ReactNode; onDelete: () => void }) {
-  const translateX = useRef(new Animated.Value(0)).current;
-  const { theme } = useTheme();
-
-  const panResponder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gestureState) => Math.abs(gestureState.dx) > 10,
-      onPanResponderMove: (_, gestureState) => {
-        if (gestureState.dx < 0) {
-          translateX.setValue(Math.max(gestureState.dx, -80));
-        }
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dx < -50) {
-          Animated.spring(translateX, {
-            toValue: -80,
-            useNativeDriver: true,
-          }).start();
-        } else {
-          Animated.spring(translateX, {
-            toValue: 0,
-            useNativeDriver: true,
-          }).start();
-        }
-      },
-    })
-  ).current;
-
-  return (
-    <View style={styles.swipeContainer}>
-      <Pressable
-        style={[styles.deleteButton, { backgroundColor: theme.destructive }]}
-        onPress={onDelete}
-      >
-        <Feather name="trash-2" size={18} color="#fff" />
-      </Pressable>
-      <Animated.View
-        style={{ transform: [{ translateX }], backgroundColor: theme.backgroundRoot }}
-        {...panResponder.panHandlers}
-      >
-        {children}
-      </Animated.View>
+      </View>
     </View>
   );
 }
@@ -646,6 +475,49 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.md,
     zIndex: 10,
+  },
+  topBlur: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 15,
+  },
+  floatingControls: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.md,
+    zIndex: 20,
+  },
+  floatingHeader: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.md,
+    zIndex: 20,
+  },
+  floatingButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  floatingCenter: {
+    flex: 1,
+    alignItems: "center",
+    marginHorizontal: Spacing.sm,
+  },
+  floatingRight: {
+    flexDirection: "row",
+    alignItems: "center",
   },
   headerCenter: {
     flex: 1,
@@ -737,6 +609,9 @@ const styles = StyleSheet.create({
     width: "80%",
     borderTopRightRadius: 24,
     borderBottomRightRadius: 24,
+  },
+  drawerContent: {
+    flex: 1,
   },
   drawerHeader: {
     flexDirection: "row",

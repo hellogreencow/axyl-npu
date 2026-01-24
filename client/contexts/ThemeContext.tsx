@@ -435,6 +435,7 @@ interface ThemeSettings {
   backgroundImage?: string;
   backgroundBlur?: number;
   logoColor?: "white" | "black";
+  customBackground?: string;
 }
 
 interface ThemeContextValue {
@@ -449,6 +450,7 @@ interface ThemeContextValue {
   setBackgroundImage: (uri: string | undefined) => void;
   setBackgroundBlur: (blur: number) => void;
   setLogoColor: (color: "white" | "black") => void;
+  setCustomBackground: (color: string | undefined) => void;
   accentColors: typeof ACCENT_COLORS;
   presets: ThemePreset[];
 }
@@ -520,6 +522,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setSettings((s) => ({ ...s, backgroundBlur }));
   const setLogoColor = (logoColor: "white" | "black") =>
     setSettings((s) => ({ ...s, logoColor }));
+  const setCustomBackground = (customBackground: string | undefined) =>
+    setSettings((s) => ({ ...s, customBackground }));
 
   return (
     <ThemeContext.Provider
@@ -535,6 +539,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setBackgroundImage,
         setBackgroundBlur,
         setLogoColor,
+        setCustomBackground,
         accentColors: ACCENT_COLORS,
         presets: Object.keys(THEME_PRESETS) as ThemePreset[],
       }}
