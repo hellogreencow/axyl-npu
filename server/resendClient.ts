@@ -47,7 +47,7 @@ export async function sendPasswordResetEmail(toEmail: string, resetToken: string
     const logoUrl = `${appUrl}/assets/images/logo-dark.png`;
     
     const result = await client.emails.send({
-      from: fromEmail || 'Axyl <noreply@watchfuleye.us>',
+      from: 'Axyl <noreply@watchfuleye.us>',
       to: toEmail,
       subject: 'Reset your Axyl password',
       html: `
