@@ -49,7 +49,7 @@ export default function MainChatScreen() {
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | null>(null);
+  const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | "generating_video" | null>(null);
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
   const [selectedModel, setSelectedModel] = useState("meta-llama/llama-3.3-70b-instruct");
   const [pendingMessage, setPendingMessage] = useState("");
@@ -124,9 +124,12 @@ export default function MainChatScreen() {
     const lowerMessage = userMessage.toLowerCase();
     
     const isImageRequest = /\b(generate|create|make|draw|design|imagine|picture of|image of|photo of|illustration of)\b.*\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b/i.test(userMessage);
+    const isVideoRequest = /\b(generate|create|make)\b.*\b(video|animation|clip|movie)\b/i.test(userMessage) || /\b(video|animation|clip)\b.*\b(of|showing|with|featuring)\b/i.test(userMessage);
     const needsWebSearch = /\b(search|look up|find|latest|current|today|news|what is|who is|how to|when did|where is|weather|price|stock)\b/i.test(lowerMessage);
 
-    if (isImageRequest) {
+    if (isVideoRequest) {
+      setLoadingAction("generating_video");
+    } else if (isImageRequest) {
       setLoadingAction("generating");
     } else if (needsWebSearch) {
       setLoadingAction("searching");

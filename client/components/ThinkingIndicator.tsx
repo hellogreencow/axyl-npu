@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { View, StyleSheet, Animated } from "react-native";
 import { ThemedText } from "./ThemedText";
+import { GeneratingAnimation } from "./GeneratingAnimation";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing } from "@/constants/theme";
 
-type ThinkingAction = "thinking" | "searching" | "generating" | "using_tool";
+type ThinkingAction = "thinking" | "searching" | "generating" | "generating_video" | "using_tool";
 
 interface ThinkingIndicatorProps {
   action: ThinkingAction;
@@ -199,6 +200,15 @@ export function ThinkingIndicator({ action, message = "", onSkip, externalSteps,
 
     return () => clearInterval(interval);
   }, [steps.length, slideAnim, opacityAnim, intervalDuration]);
+
+  if (action === "generating" || action === "generating_video") {
+    return (
+      <GeneratingAnimation 
+        type={action === "generating_video" ? "video" : "image"} 
+        prompt={message} 
+      />
+    );
+  }
 
   return (
     <View style={styles.container}>

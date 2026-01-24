@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, StyleSheet, TextInput, Pressable, ScrollView, ActivityIndicator, Image, Alert, Platform } from "react-native";
+import { View, StyleSheet, TextInput, Pressable, ScrollView, Image, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -14,6 +14,7 @@ import * as FileSystem from "expo-file-system";
 import * as Clipboard from "expo-clipboard";
 
 import { ThemedText } from "@/components/ThemedText";
+import { GeneratingAnimation } from "@/components/GeneratingAnimation";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { getApiUrl, apiRequest } from "@/lib/query-client";
@@ -250,36 +251,38 @@ export default function ImageGenerationScreen() {
         />
       </View>
 
-      <AnimatedPressable
-        onPress={handleGenerate}
-        onPressIn={() => {
-          if (canGenerate) scale.value = withSpring(0.95, { damping: 15, stiffness: 200 });
-        }}
-        onPressOut={() => {
-          scale.value = withSpring(1, { damping: 15, stiffness: 200 });
-        }}
-        disabled={!canGenerate}
-        style={[
-          styles.generateButton,
-          { backgroundColor: canGenerate ? theme.primaryAccent : theme.backgroundSecondary },
-          animatedStyle,
-        ]}
-        testID="generate-image-button"
-      >
-        {isGenerating ? (
-          <ActivityIndicator size="small" color="#FFFFFF" />
-        ) : (
-          <Feather name="zap" size={20} color={canGenerate ? "#FFFFFF" : theme.textTertiary} />
-        )}
-        <ThemedText
-          type="body"
-          style={{ color: canGenerate ? "#FFFFFF" : theme.textTertiary, fontWeight: "600", marginLeft: Spacing.sm }}
+      {!isGenerating ? (
+        <AnimatedPressable
+          onPress={handleGenerate}
+          onPressIn={() => {
+            if (canGenerate) scale.value = withSpring(0.95, { damping: 15, stiffness: 200 });
+          }}
+          onPressOut={() => {
+            scale.value = withSpring(1, { damping: 15, stiffness: 200 });
+          }}
+          disabled={!canGenerate}
+          style={[
+            styles.generateButton,
+            { backgroundColor: canGenerate ? theme.primaryAccent : theme.backgroundSecondary },
+            animatedStyle,
+          ]}
+          testID="generate-image-button"
         >
-          {isGenerating ? "Generating..." : "Generate Image"}
-        </ThemedText>
-      </AnimatedPressable>
+          <Feather name="zap" size={20} color={canGenerate ? "#FFFFFF" : theme.textTertiary} />
+          <ThemedText
+            type="body"
+            style={{ color: canGenerate ? "#FFFFFF" : theme.textTertiary, fontWeight: "600", marginLeft: Spacing.sm }}
+          >
+            Generate Image
+          </ThemedText>
+        </AnimatedPressable>
+      ) : null}
 
-      {generatedImage ? (
+      {isGenerating ? (
+        <GeneratingAnimation type="image" prompt={prompt} />
+      ) : null}
+
+      {generatedImage && !isGenerating ? (
         <View style={styles.resultContainer}>
           <Image
             source={{ uri: generatedImage }}

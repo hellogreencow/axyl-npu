@@ -458,7 +458,7 @@ interface ThemeContextValue {
 const STORAGE_KEY = "theme_settings";
 
 const defaultSettings: ThemeSettings = {
-  mode: "system",
+  mode: "light",
   preset: "default",
   accentColor: "green",
 };
