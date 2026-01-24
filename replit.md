@@ -12,6 +12,40 @@ The application uses a monorepo structure with client code (Expo/React Native), 
 - **Slide-in Drawer**: Chat history and settings accessible via hamburger menu (slides in from left, 80% screen width)
 - **Swipe-to-Delete**: Swipe left on any chat in the drawer to reveal delete button
 - **Settings in Drawer**: Settings row in drawer footer navigates to Settings screen
+- **Clean Text Design**: NO boxes or bubbles - all messages displayed as clean text with minimal separators
+- **Model Picker**: Searchable modal with all 300+ OpenRouter models, hot models marked with star
+
+## Memory System
+
+The AI remembers important information about the user:
+
+### How it Works
+- **Automatic Detection**: When user says "remember that..." or similar phrases, the system automatically saves it
+- **System Prompt Integration**: All memories are injected into the AI's system prompt
+- **Memory Screen**: View and manage memories in Settings > Memory
+
+### API Endpoints
+- `GET /api/memories` - Get all stored memories
+- `POST /api/memories` - Add new memory
+- `DELETE /api/memories/:id` - Delete a memory
+
+### Key Files
+- `client/screens/MemoryScreen.tsx` - Memory management UI
+- `server/routes.ts` - Memory API endpoints and automatic detection logic
+
+## Model Selection
+
+The app features a searchable model selector with all 300+ OpenRouter models:
+
+### Features
+- **Full Model Library**: Fetches all available models from OpenRouter API
+- **Search with Autocomplete**: Type to search by model name, provider, or ID with instant suggestions
+- **Model Info**: Shows context length and pricing per 1M tokens
+- **Caching**: Server caches model list for 1 hour to keep things fast
+
+### Key Files
+- `client/components/ModelPicker.tsx` - Searchable model picker with suggestions
+- `server/routes.ts` - `/api/models` endpoint fetches from OpenRouter
 
 ## Local AI Models (Offline Mode)
 
@@ -69,6 +103,7 @@ Preferred communication style: Simple, everyday language.
 ### Database Schema
 - **conversations**: id, title, model, isPinned, createdAt, updatedAt
 - **messages**: id, conversationId, role, content, createdAt
+- **memories**: id, content, category, createdAt - Stores things the AI should remember
 - **users**: id, username, password (for future auth)
 
 ### Navigation Structure
