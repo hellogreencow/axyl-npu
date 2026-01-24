@@ -7,7 +7,7 @@ import path from "path";
 import fs from "fs";
 import { db } from "./db";
 import { conversations, messages, memories, userCredits, creditTransactions, users, passwordResetTokens, mcpServers } from "@shared/schema";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc, sql, inArray } from "drizzle-orm";
 import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./webSearch";
 import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS } from "./pricing";
 import { stripeService } from "./stripeService";
@@ -374,6 +374,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting conversation:", error);
       res.status(500).json({ error: "Failed to delete conversation" });
+    }
+  });
+
+  app.post("/api/conversations/:id/summarize", async (req: Request, res: Response) => {
+    try {
+      const conversationId = parseInt(req.params.id as string);
+      const { model = "meta-llama/llama-3.3-70b-instruct", keepRecentCount = 6 } = req.body;
+
+      const allMessages = await db.select().from(messages)
+        .where(eq(messages.conversationId, conversationId))
+        .orderBy(messages.createdAt);
+
+      if (allMessages.length <= keepRecentCount + 2) {
+        return res.json({ 
+          success: true, 
+          message: "Conversation too short to summarize",
+          messageCount: allMessages.length
+        });
+      }
+
+      const messagesToSummarize = allMessages.slice(0, -keepRecentCount);
+      const recentMessages = allMessages.slice(-keepRecentCount);
+
+      const summaryContent = messagesToSummarize
+        .map(m => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`)
+        .join("\n\n");
+
+      const summaryResponse = await openai.chat.completions.create({
+        model,
+        messages: [
+          {
+            role: "system",
+            content: "You are a conversation summarizer. Create a concise but comprehensive summary of the following conversation. Include key topics, decisions, and important details. Format as a brief narrative."
+          },
+          {
+            role: "user",
+            content: `Summarize this conversation:\n\n${summaryContent}`
+          }
+        ],
+        max_tokens: 1024,
+      });
+
+      const summary = summaryResponse.choices[0]?.message?.content || "Unable to generate summary.";
+
+      const messageIdsToDelete = messagesToSummarize.map(m => m.id);
+      await db.delete(messages).where(inArray(messages.id, messageIdsToDelete));
+
+      await db.insert(messages).values({
+        conversationId,
+        role: "assistant",
+        content: `**Conversation Summary:**\n\n${summary}\n\n---\n*${messagesToSummarize.length} earlier messages were summarized to save context space.*`
+      });
+
+      const updatedMessages = await db.select().from(messages)
+        .where(eq(messages.conversationId, conversationId))
+        .orderBy(messages.createdAt);
+
+      res.json({ 
+        success: true, 
+        summarizedCount: messagesToSummarize.length,
+        remainingCount: updatedMessages.length,
+        messages: updatedMessages
+      });
+    } catch (error) {
+      console.error("Error summarizing conversation:", error);
+      res.status(500).json({ error: "Failed to summarize conversation" });
     }
   });
 
