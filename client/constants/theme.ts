@@ -85,42 +85,42 @@ export const Typography = {
   h1: {
     fontSize: 28,
     lineHeight: 36,
-    fontWeight: "600" as const,
+    fontFamily: "Manrope_600SemiBold",
   },
   h2: {
     fontSize: 24,
     lineHeight: 32,
-    fontWeight: "600" as const,
+    fontFamily: "Manrope_600SemiBold",
   },
   h3: {
     fontSize: 20,
     lineHeight: 28,
-    fontWeight: "600" as const,
+    fontFamily: "Manrope_600SemiBold",
   },
   h4: {
     fontSize: 18,
     lineHeight: 24,
-    fontWeight: "600" as const,
+    fontFamily: "Manrope_600SemiBold",
   },
   body: {
     fontSize: 16,
     lineHeight: 24,
-    fontWeight: "400" as const,
+    fontFamily: "Manrope_400Regular",
   },
   small: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: "400" as const,
+    fontFamily: "Manrope_400Regular",
   },
   link: {
     fontSize: 16,
     lineHeight: 24,
-    fontWeight: "400" as const,
+    fontFamily: "Manrope_400Regular",
   },
   code: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: "400" as const,
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
   },
 };
 
