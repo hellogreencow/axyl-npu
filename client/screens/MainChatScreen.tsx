@@ -597,64 +597,6 @@ const styles = StyleSheet.create({
   sendButton: {
     padding: Spacing.sm,
   },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.4)",
-  },
-  drawer: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    bottom: 0,
-    width: "80%",
-    borderTopRightRadius: 24,
-    borderBottomRightRadius: 24,
-  },
-  drawerContent: {
-    flex: 1,
-  },
-  drawerHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.lg,
-  },
-  conversationsList: {
-    paddingHorizontal: Spacing.md,
-  },
-  conversationItem: {
-    paddingVertical: Spacing.sm,
-  },
-  conversationTitle: {
-    fontSize: 15,
-  },
-  emptyText: {
-    textAlign: "center",
-    marginTop: Spacing.xl,
-  },
-  drawerFooter: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
-  },
-  settingsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: Spacing.sm,
-  },
-  swipeContainer: {
-    position: "relative",
-  },
-  deleteButton: {
-    position: "absolute",
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: 80,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: Spacing.xs,
-  },
   assistantMessage: {
     alignSelf: "flex-start",
     maxWidth: "90%",
