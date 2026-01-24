@@ -245,10 +245,18 @@ async function initStripe() {
 
     log("Setting up managed webhook...");
     const webhookBaseUrl = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
-    const { webhook } = await stripeSync.findOrCreateManagedWebhook(
-      `${webhookBaseUrl}/api/stripe/webhook`
-    );
-    log(`Webhook configured: ${webhook.url}`);
+    try {
+      const result = await stripeSync.findOrCreateManagedWebhook(
+        `${webhookBaseUrl}/api/stripe/webhook`
+      );
+      if (result?.webhook?.url) {
+        log(`Webhook configured: ${result.webhook.url}`);
+      } else {
+        log("Webhook setup returned no URL - webhook may already exist");
+      }
+    } catch (webhookError) {
+      log("Webhook setup skipped (may already exist):", webhookError);
+    }
 
     log("Syncing Stripe data...");
     stripeSync.syncBackfill()

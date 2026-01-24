@@ -171,6 +171,41 @@ The app features a searchable model selector with all 300+ OpenRouter models:
 - `client/components/ModelSelector.tsx` - Searchable model picker with suggestions
 - `server/routes.ts` - `/api/models` endpoint fetches from OpenRouter
 
+## Payment System (Stripe)
+
+The app uses Stripe for subscription management and credit purchases.
+
+### Subscription Tiers
+- **Free**: 50 credits/month
+- **Pro ($9.99/mo)**: 500 credits/month
+- **Power ($24.99/mo)**: 2,000 credits/month
+- **Creator ($49.99/mo)**: 5,000 credits/month + Video generation access
+
+### Credit Packs (One-time Purchase)
+- 100 credits - $1.99
+- 500 credits - $7.99
+- 1,000 credits - $14.99
+
+### API Endpoints
+- `GET /api/stripe/publishable-key` - Get Stripe publishable key
+- `GET /api/stripe/products` - Get products from Stripe
+- `POST /api/stripe/create-checkout-session` - Create subscription checkout
+- `POST /api/stripe/create-portal-session` - Create customer portal
+- `GET /api/stripe/subscription/:visitorId` - Get user subscription
+- `POST /api/stripe/buy-credits` - Purchase credit pack
+
+### Key Files
+- `server/stripeClient.ts` - Stripe client configuration
+- `server/stripeService.ts` - Stripe service layer
+- `server/webhookHandlers.ts` - Webhook processing
+- `server/seed-stripe-products.ts` - Script to create products in Stripe
+- `server/pricing.ts` - Model pricing with 40% margin
+
+### Business Model
+- Credits = API Cost / 0.6 (40% profit margin)
+- 1 credit = $0.01
+- Video generation requires Creator tier
+
 ## External Dependencies
 
 ### AI Services
@@ -190,6 +225,7 @@ The app features a searchable model selector with all 300+ OpenRouter models:
 - `react-native-keyboard-controller` - Keyboard handling
 - `duck-duck-scrape` - DuckDuckGo search (no API key needed)
 - `cheerio` - HTML parsing and content extraction
+- `stripe` + `stripe-replit-sync` - Payment processing
 
 ### Development Tools
 - `drizzle-kit` - Database migrations
