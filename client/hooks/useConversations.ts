@@ -145,3 +145,25 @@ export function useImportChatGPT() {
     },
   });
 }
+
+interface SummarizeResponse {
+  success: boolean;
+  summarizedCount?: number;
+  remainingCount?: number;
+  messages?: Array<{ id: number; conversationId: number; role: string; content: string }>;
+  message?: string;
+}
+
+export function useSummarizeConversation() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async ({ conversationId, model }: { conversationId: number; model?: string }): Promise<SummarizeResponse> => {
+      const res = await apiRequest("POST", `/api/conversations/${conversationId}/summarize`, { model });
+      return res.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations", variables.conversationId] });
+    },
+  });
+}

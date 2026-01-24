@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useMemo } from "react";
 import { View, FlatList, StyleSheet, Alert, Pressable, ScrollView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -18,8 +18,10 @@ import { ChatInput, AttachedFile } from "@/components/ChatInput";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
 import { ThemedText } from "@/components/ThemedText";
-import { useConversation, useSendMessage, useDeleteConversation } from "@/hooks/useConversations";
+import { ContextMeter } from "@/components/ContextMeter";
+import { useConversation, useSendMessage, useDeleteConversation, useSummarizeConversation, useModels } from "@/hooks/useConversations";
 import { getApiUrl } from "@/lib/query-client";
+import { estimateMessageTokens, DEFAULT_CONTEXT_LIMIT, SUMMARIZE_THRESHOLD } from "@/lib/tokenCounter";
 import type { Message } from "@/types/chat";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -47,9 +49,45 @@ export default function ChatScreen() {
 
   const { conversationId, initialMessage } = route.params as { conversationId: number; initialMessage?: string };
   const { data: conversation, isLoading, refetch } = useConversation(conversationId);
+  const { data: models } = useModels();
   const sendMessage = useSendMessage();
   const deleteConversation = useDeleteConversation();
+  const summarizeConversation = useSummarizeConversation();
   const [hasProcessedInitial, setHasProcessedInitial] = useState(false);
+  const [showContextMeter, setShowContextMeter] = useState(false);
+
+  const contextLimit = useMemo(() => {
+    if (!conversation?.model || !models) return DEFAULT_CONTEXT_LIMIT;
+    const model = models.find(m => m.id === conversation.model);
+    return model?.contextLength || DEFAULT_CONTEXT_LIMIT;
+  }, [conversation?.model, models]);
+
+  const currentTokens = useMemo(() => {
+    if (!conversation?.messages) return 0;
+    return estimateMessageTokens(
+      conversation.messages.map(m => ({ role: m.role, content: m.content }))
+    );
+  }, [conversation?.messages]);
+
+  const contextPercentage = contextLimit > 0 ? (currentTokens / contextLimit) * 100 : 0;
+
+  useEffect(() => {
+    setShowContextMeter(contextPercentage >= 50);
+  }, [contextPercentage]);
+
+  const handleSummarize = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      await summarizeConversation.mutateAsync({
+        conversationId,
+        model: conversation?.model || undefined,
+      });
+      await refetch();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      Alert.alert("Error", "Failed to summarize conversation.");
+    }
+  };
 
   useEffect(() => {
     if (conversation) {
@@ -254,6 +292,16 @@ export default function ChatScreen() {
         </View>
       ) : (
         <View style={{ paddingBottom: insets.bottom }}>
+          {showContextMeter ? (
+            <View style={styles.contextMeterWrapper}>
+              <ContextMeter
+                currentTokens={currentTokens}
+                contextLimit={contextLimit}
+                onSummarize={contextPercentage >= SUMMARIZE_THRESHOLD * 100 ? handleSummarize : undefined}
+                isSummarizing={summarizeConversation.isPending}
+              />
+            </View>
+          ) : null}
           <ChatInput
             onSend={handleSend}
             isLoading={sendMessage.isPending}
@@ -306,5 +354,9 @@ const styles = StyleSheet.create({
   cancelButton: {
     alignSelf: "center",
     padding: Spacing.sm,
+  },
+  contextMeterWrapper: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
   },
 });
