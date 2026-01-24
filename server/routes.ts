@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import OpenAI from "openai";
 import { randomBytes, createHash } from "crypto";
 import { db } from "./db";
-import { conversations, messages, memories, userCredits, creditTransactions, users, passwordResetTokens } from "@shared/schema";
+import { conversations, messages, memories, userCredits, creditTransactions, users, passwordResetTokens, mcpServers } from "@shared/schema";
 import { eq, desc, sql } from "drizzle-orm";
 import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./webSearch";
 import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS } from "./pricing";
@@ -187,7 +187,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/conversations", async (req: Request, res: Response) => {
     try {
-      const allConversations = await db.select().from(conversations).orderBy(desc(conversations.updatedAt));
+      const userId = req.query.userId as string;
+      if (!userId) {
+        return res.status(400).json({ error: "userId required" });
+      }
+      const allConversations = await db.select().from(conversations)
+        .where(eq(conversations.userId, userId))
+        .orderBy(desc(conversations.updatedAt));
       res.json(allConversations);
     } catch (error) {
       console.error("Error fetching conversations:", error);
@@ -198,7 +204,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/conversations/:id", async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id as string);
-      const [conversation] = await db.select().from(conversations).where(eq(conversations.id, id));
+      const userId = req.query.userId as string;
+      const conditions = userId 
+        ? sql`${conversations.id} = ${id} AND ${conversations.userId} = ${userId}`
+        : eq(conversations.id, id);
+      const [conversation] = await db.select().from(conversations).where(conditions);
       if (!conversation) {
         return res.status(404).json({ error: "Conversation not found" });
       }
@@ -212,8 +222,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/conversations", async (req: Request, res: Response) => {
     try {
-      const { title, model } = req.body;
+      const { title, model, userId } = req.body;
+      if (!userId) {
+        return res.status(400).json({ error: "userId required" });
+      }
       const [conversation] = await db.insert(conversations).values({ 
+        userId,
         title: title || "New Chat",
         model: model || "meta-llama/llama-3.3-70b-instruct"
       }).returning();
@@ -227,13 +241,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/conversations/:id", async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id as string);
-      const { title, isPinned, model } = req.body;
+      const { title, isPinned, model, userId } = req.body;
       const updateData: Record<string, unknown> = { updatedAt: new Date() };
       if (title !== undefined) updateData.title = title;
       if (isPinned !== undefined) updateData.isPinned = isPinned;
       if (model !== undefined) updateData.model = model;
       
-      const [updated] = await db.update(conversations).set(updateData).where(eq(conversations.id, id)).returning();
+      const conditions = userId 
+        ? sql`${conversations.id} = ${id} AND ${conversations.userId} = ${userId}`
+        : eq(conversations.id, id);
+      const [updated] = await db.update(conversations).set(updateData).where(conditions).returning();
       res.json(updated);
     } catch (error) {
       console.error("Error updating conversation:", error);
@@ -244,8 +261,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/conversations/:id", async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id as string);
+      const userId = req.query.userId as string;
+      const conditions = userId 
+        ? sql`${conversations.id} = ${id} AND ${conversations.userId} = ${userId}`
+        : eq(conversations.id, id);
       await db.delete(messages).where(eq(messages.conversationId, id));
-      await db.delete(conversations).where(eq(conversations.id, id));
+      await db.delete(conversations).where(conditions);
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting conversation:", error);
@@ -509,7 +530,13 @@ Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking t
 
   app.get("/api/memories", async (req: Request, res: Response) => {
     try {
-      const allMemories = await db.select().from(memories).orderBy(desc(memories.createdAt));
+      const userId = req.query.userId as string;
+      if (!userId) {
+        return res.status(400).json({ error: "userId required" });
+      }
+      const allMemories = await db.select().from(memories)
+        .where(eq(memories.userId, userId))
+        .orderBy(desc(memories.createdAt));
       res.json(allMemories);
     } catch (error) {
       console.error("Error fetching memories:", error);
@@ -519,8 +546,11 @@ Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking t
 
   app.post("/api/memories", async (req: Request, res: Response) => {
     try {
-      const { content, category } = req.body;
-      const [memory] = await db.insert(memories).values({ content, category: category || "general" }).returning();
+      const { content, category, userId } = req.body;
+      if (!userId) {
+        return res.status(400).json({ error: "userId required" });
+      }
+      const [memory] = await db.insert(memories).values({ userId, content, category: category || "general" }).returning();
       res.json(memory);
     } catch (error) {
       console.error("Error creating memory:", error);
@@ -531,11 +561,88 @@ Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking t
   app.delete("/api/memories/:id", async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id as string);
-      await db.delete(memories).where(eq(memories.id, id));
+      const userId = req.query.userId as string;
+      const conditions = userId 
+        ? sql`${memories.id} = ${id} AND ${memories.userId} = ${userId}`
+        : eq(memories.id, id);
+      await db.delete(memories).where(conditions);
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting memory:", error);
       res.status(500).json({ error: "Failed to delete memory" });
+    }
+  });
+
+  // MCP Servers API
+  app.get("/api/mcp-servers", async (req: Request, res: Response) => {
+    try {
+      const userId = req.query.userId as string;
+      if (!userId) {
+        return res.status(400).json({ error: "userId required" });
+      }
+      const servers = await db.select().from(mcpServers)
+        .where(eq(mcpServers.userId, userId))
+        .orderBy(mcpServers.name);
+      res.json(servers);
+    } catch (error) {
+      console.error("Error fetching MCP servers:", error);
+      res.status(500).json({ error: "Failed to fetch MCP servers" });
+    }
+  });
+
+  app.post("/api/mcp-servers", async (req: Request, res: Response) => {
+    try {
+      const { userId, name, url, description, enabled } = req.body;
+      if (!userId || !name || !url) {
+        return res.status(400).json({ error: "userId, name, and url required" });
+      }
+      const [server] = await db.insert(mcpServers).values({ 
+        userId, 
+        name, 
+        url, 
+        description, 
+        enabled: enabled ?? true 
+      }).returning();
+      res.status(201).json(server);
+    } catch (error) {
+      console.error("Error creating MCP server:", error);
+      res.status(500).json({ error: "Failed to create MCP server" });
+    }
+  });
+
+  app.patch("/api/mcp-servers/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      const { userId, name, url, description, enabled } = req.body;
+      const updateData: Record<string, unknown> = { updatedAt: new Date() };
+      if (name !== undefined) updateData.name = name;
+      if (url !== undefined) updateData.url = url;
+      if (description !== undefined) updateData.description = description;
+      if (enabled !== undefined) updateData.enabled = enabled;
+      
+      const conditions = userId 
+        ? sql`${mcpServers.id} = ${id} AND ${mcpServers.userId} = ${userId}`
+        : eq(mcpServers.id, id);
+      const [updated] = await db.update(mcpServers).set(updateData).where(conditions).returning();
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating MCP server:", error);
+      res.status(500).json({ error: "Failed to update MCP server" });
+    }
+  });
+
+  app.delete("/api/mcp-servers/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      const userId = req.query.userId as string;
+      const conditions = userId 
+        ? sql`${mcpServers.id} = ${id} AND ${mcpServers.userId} = ${userId}`
+        : eq(mcpServers.id, id);
+      await db.delete(mcpServers).where(conditions);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting MCP server:", error);
+      res.status(500).json({ error: "Failed to delete MCP server" });
     }
   });
 
