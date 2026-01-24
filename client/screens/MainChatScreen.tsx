@@ -409,7 +409,7 @@ export default function MainChatScreen() {
           }
         />
 
-        <View style={[styles.drawerFooter, { borderTopColor: theme.border, paddingBottom: insets.bottom + Spacing.sm }]}>
+        <View style={[styles.drawerFooter, { paddingBottom: insets.bottom + Spacing.sm }]}>
           <Pressable 
             style={styles.settingsRow} 
             onPress={() => {
@@ -541,7 +541,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
-    borderRadius: 8,
     marginBottom: Spacing.xs,
     alignSelf: "flex-start",
     gap: Spacing.xs,
@@ -576,11 +575,8 @@ const styles = StyleSheet.create({
     left: 0,
     bottom: 0,
     width: "80%",
-    shadowColor: "#000",
-    shadowOffset: { width: 2, height: 0 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 10,
+    borderTopRightRadius: 24,
+    borderBottomRightRadius: 24,
   },
   drawerHeader: {
     flexDirection: "row",
@@ -603,7 +599,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xl,
   },
   drawerFooter: {
-    borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
   },
@@ -623,7 +618,6 @@ const styles = StyleSheet.create({
     width: 80,
     justifyContent: "center",
     alignItems: "center",
-    borderRadius: 12,
     marginBottom: Spacing.xs,
   },
   assistantMessage: {

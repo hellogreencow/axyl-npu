@@ -35,17 +35,17 @@ interface ModelPickerProps {
 
 const HOT_MODELS = [
   "anthropic/claude-sonnet-4",
-  "anthropic/claude-3.5-sonnet",
-  "openai/gpt-4o",
-  "openai/o1",
-  "openai/o3-mini",
-  "google/gemini-2.0-flash-exp",
-  "google/gemini-2.5-pro-preview-06-05",
-  "meta-llama/llama-3.3-70b-instruct",
-  "deepseek/deepseek-chat-v3-0324",
+  "openai/gpt-4.1",
+  "openai/o3",
+  "google/gemini-2.5-pro",
+  "google/gemini-2.5-flash",
   "deepseek/deepseek-r1",
-  "mistralai/mistral-large-2411",
-  "qwen/qwen-2.5-72b-instruct",
+  "deepseek/deepseek-chat-v3-0324",
+  "meta-llama/llama-4-maverick",
+  "meta-llama/llama-4-scout",
+  "mistralai/mistral-large-2501",
+  "qwen/qwen3-235b-a22b",
+  "x-ai/grok-3",
 ];
 
 export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
@@ -147,7 +147,6 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
             ]}
             numberOfLines={1}
           >
-            {isHot && index < 12 ? "★ " : ""}
             {item.name}
           </ThemedText>
           <ThemedText style={[styles.modelMeta, { color: theme.textSecondary }]}>
@@ -230,7 +229,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
               ListHeaderComponent={
                 search.length === 0 ? (
                   <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-                    ★ Hot & New
+                    top picks
                   </ThemedText>
                 ) : null
               }
@@ -278,7 +277,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
     gap: Spacing.sm,
   },
   searchInput: {
