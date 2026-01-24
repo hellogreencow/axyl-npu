@@ -13,6 +13,7 @@ import {
   Share,
   ActionSheetIOS,
   Image,
+  Keyboard,
 } from "react-native";
 import { BlurView } from "expo-blur";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -96,6 +97,7 @@ export default function MainChatScreen() {
   });
 
   const openDrawer = useCallback(() => {
+    Keyboard.dismiss();
     setDrawerOpen(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     Animated.spring(drawerAnim, {
@@ -428,9 +430,9 @@ export default function MainChatScreen() {
               { paddingTop: insets.top + 80, paddingBottom: insets.bottom + 80 }
             ]}
             inverted={false}
-            onContentSizeChange={() => flatListRef.current?.scrollToEnd()}
-            keyboardDismissMode="interactive"
+            keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
+            onContentSizeChange={() => flatListRef.current?.scrollToEnd()}
             ListFooterComponent={
               isLoading && loadingAction ? (
                 <ThinkingIndicator 
