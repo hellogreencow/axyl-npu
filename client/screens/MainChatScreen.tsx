@@ -53,6 +53,9 @@ export default function MainChatScreen() {
   const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | null>(null);
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
   const [selectedModel, setSelectedModel] = useState("meta-llama/llama-3.3-70b-instruct");
+  const [pendingMessage, setPendingMessage] = useState("");
+  const [useChainOfThought, setUseChainOfThought] = useState(true);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const drawerAnim = useRef(new Animated.Value(-getDrawerWidth())).current;
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -153,13 +156,14 @@ export default function MainChatScreen() {
     }
   };
 
-  const handleSend = async () => {
+  const handleSend = async (skipChainOfThought = false) => {
     if (!message.trim() || isLoading) return;
 
     setIsLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     const userMessage = message.trim();
+    setPendingMessage(userMessage);
     const lowerMessage = userMessage.toLowerCase();
     
     const isImageRequest = /\b(generate|create|make|draw|design|imagine|picture of|image of|photo of|illustration of)\b.*\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b/i.test(userMessage);
@@ -196,6 +200,7 @@ export default function MainChatScreen() {
         conversationId: convId!,
         content: messageContent,
         model: selectedModel,
+        chainOfThought: skipChainOfThought ? false : useChainOfThought,
       });
 
       refetchConversation();
@@ -205,8 +210,14 @@ export default function MainChatScreen() {
     } finally {
       setIsLoading(false);
       setLoadingAction(null);
+      setPendingMessage("");
     }
   };
+
+  const handleSkipToFastAnswer = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setUseChainOfThought(false);
+  }, []);
 
   const messages = currentConversation?.messages || [];
 
@@ -298,14 +309,22 @@ export default function MainChatScreen() {
             keyboardShouldPersistTaps="handled"
             ListFooterComponent={
               isLoading && loadingAction ? (
-                <ThinkingIndicator action={loadingAction} />
+                <ThinkingIndicator 
+                  action={loadingAction} 
+                  message={pendingMessage}
+                  onSkip={loadingAction === "thinking" ? handleSkipToFastAnswer : undefined}
+                />
               ) : null
             }
           />
         ) : (
           <View style={styles.emptyState}>
             {isLoading && loadingAction ? (
-              <ThinkingIndicator action={loadingAction} />
+              <ThinkingIndicator 
+                action={loadingAction} 
+                message={pendingMessage}
+                onSkip={loadingAction === "thinking" ? handleSkipToFastAnswer : undefined}
+              />
             ) : (
               <>
                 <ThemedText type="h2" style={styles.greeting}>
