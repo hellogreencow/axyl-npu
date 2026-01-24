@@ -191,13 +191,16 @@ export function MCPSetupAssistant({ onServerAdded, onClose }: MCPSetupAssistantP
             { color: isUser ? theme.textSecondary : theme.text },
           ]}
         >
-          {item.content}
+          {isUser ? `> ${item.content}` : item.content}
         </ThemedText>
 
         {item.suggestedServer ? (
-          <View style={[styles.serverCard, { backgroundColor: theme.backgroundDefault }]}>
+          <View style={styles.serverCard}>
+            <View style={[styles.serverDivider, { backgroundColor: theme.primaryAccent }]} />
             <View style={styles.serverInfo}>
-              <ThemedText style={styles.serverName}>{item.suggestedServer.name}</ThemedText>
+              <ThemedText style={[styles.serverName, { color: theme.primaryAccent }]}>
+                {item.suggestedServer.name}
+              </ThemedText>
               <ThemedText style={[styles.serverDesc, { color: theme.textSecondary }]}>
                 {item.suggestedServer.description}
               </ThemedText>
@@ -206,7 +209,7 @@ export function MCPSetupAssistant({ onServerAdded, onClose }: MCPSetupAssistantP
               </ThemedText>
             </View>
             <Pressable
-              style={[styles.addButton, { backgroundColor: theme.primaryAccent }]}
+              style={styles.addButton}
               onPress={() =>
                 testAndAddServer(
                   item.suggestedServer!.name,
@@ -217,33 +220,18 @@ export function MCPSetupAssistant({ onServerAdded, onClose }: MCPSetupAssistantP
               disabled={testingServer === item.suggestedServer.url}
             >
               {testingServer === item.suggestedServer.url ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color={theme.primaryAccent} />
               ) : (
-                <>
-                  <Feather name="plus" size={14} color="#FFFFFF" />
-                  <ThemedText style={styles.addButtonText}>test & add</ThemedText>
-                </>
+                <ThemedText style={[styles.addButtonText, { color: theme.primaryAccent }]}>
+                  [test & add]
+                </ThemedText>
               )}
             </Pressable>
           </View>
         ) : null}
 
         {item.testResult ? (
-          <View
-            style={[
-              styles.testResult,
-              {
-                backgroundColor: item.testResult.success
-                  ? theme.localIndicator + "20"
-                  : theme.destructive + "20",
-              },
-            ]}
-          >
-            <Feather
-              name={item.testResult.success ? "check-circle" : "x-circle"}
-              size={14}
-              color={item.testResult.success ? theme.localIndicator : theme.destructive}
-            />
+          <View style={styles.testResult}>
             <ThemedText
               style={[
                 styles.testResultText,
@@ -252,7 +240,7 @@ export function MCPSetupAssistant({ onServerAdded, onClose }: MCPSetupAssistantP
                 },
               ]}
             >
-              {item.testResult.message}
+              {item.testResult.success ? "+" : "x"} {item.testResult.message}
             </ThemedText>
           </View>
         ) : null}
@@ -260,18 +248,12 @@ export function MCPSetupAssistant({ onServerAdded, onClose }: MCPSetupAssistantP
         {item.testResult?.tools && item.testResult.tools.length > 0 ? (
           <View style={styles.toolsList}>
             <ThemedText style={[styles.toolsLabel, { color: theme.textTertiary }]}>
-              available tools:
+              tools:
             </ThemedText>
-            {item.testResult.tools.slice(0, 5).map((tool, i) => (
-              <ThemedText key={i} style={[styles.toolName, { color: theme.primaryAccent }]}>
-                {tool}
-              </ThemedText>
-            ))}
-            {item.testResult.tools.length > 5 ? (
-              <ThemedText style={[styles.toolsMore, { color: theme.textTertiary }]}>
-                +{item.testResult.tools.length - 5} more
-              </ThemedText>
-            ) : null}
+            <ThemedText style={[styles.toolName, { color: theme.textSecondary }]}>
+              {item.testResult.tools.slice(0, 5).join(", ")}
+              {item.testResult.tools.length > 5 ? ` +${item.testResult.tools.length - 5} more` : ""}
+            </ThemedText>
           </View>
         ) : null}
       </View>
@@ -285,9 +267,11 @@ export function MCPSetupAssistant({ onServerAdded, onClose }: MCPSetupAssistantP
       keyboardVerticalOffset={100}
     >
       <View style={styles.header}>
-        <ThemedText style={styles.title}>mcp setup assistant</ThemedText>
+        <ThemedText style={[styles.title, { color: theme.textSecondary }]}>
+          // mcp setup
+        </ThemedText>
         <Pressable onPress={onClose} hitSlop={8}>
-          <Feather name="x" size={24} color={theme.text} />
+          <ThemedText style={{ color: theme.textTertiary }}>[x]</ThemedText>
         </Pressable>
       </View>
 
@@ -301,20 +285,20 @@ export function MCPSetupAssistant({ onServerAdded, onClose }: MCPSetupAssistantP
         ListFooterComponent={
           isLoading && loadingStep ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="small" color={theme.primaryAccent} />
-              <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
-                {loadingStep}
+              <ThemedText style={[styles.loadingText, { color: theme.textTertiary }]}>
+                ... {loadingStep}
               </ThemedText>
             </View>
           ) : null
         }
       />
 
-      <View style={[styles.inputContainer, { backgroundColor: theme.backgroundDefault }]}>
+      <View style={[styles.inputContainer, { borderTopColor: theme.divider }]}>
+        <ThemedText style={{ color: theme.textTertiary }}>{">"}</ThemedText>
         <TextInput
           value={input}
           onChangeText={setInput}
-          placeholder="describe what you need..."
+          placeholder="describe what you need"
           placeholderTextColor={theme.textTertiary}
           style={[styles.input, { color: theme.text }]}
           onSubmitEditing={sendMessage}
@@ -328,7 +312,7 @@ export function MCPSetupAssistant({ onServerAdded, onClose }: MCPSetupAssistantP
             { opacity: isLoading || !input.trim() ? 0.5 : 1 },
           ]}
         >
-          <Feather name="send" size={18} color={theme.primaryAccent} />
+          <ThemedText style={{ color: theme.primaryAccent }}>[send]</ThemedText>
         </Pressable>
       </View>
     </KeyboardAvoidingView>
@@ -343,11 +327,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingBottom: Spacing.md,
+    paddingBottom: Spacing.sm,
+    marginBottom: Spacing.sm,
   },
   title: {
-    fontSize: 18,
-    fontWeight: "600",
+    fontSize: 13,
   },
   messageList: {
     paddingVertical: Spacing.sm,
@@ -356,20 +340,24 @@ const styles = StyleSheet.create({
   messageBubble: {
     marginBottom: Spacing.md,
   },
-  userBubble: {
-    alignItems: "flex-end",
-  },
+  userBubble: {},
   messageText: {
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 22,
   },
   serverCard: {
     marginTop: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.sm,
+    paddingLeft: Spacing.md,
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+  serverDivider: {
+    width: 2,
+    alignSelf: "stretch",
+    marginRight: Spacing.md,
   },
   serverInfo: {
-    marginBottom: Spacing.sm,
+    flex: 1,
   },
   serverName: {
     fontWeight: "600",
@@ -382,54 +370,44 @@ const styles = StyleSheet.create({
   serverUrl: {
     fontSize: 11,
     marginTop: 4,
-    fontFamily: "monospace",
   },
   addButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.xs,
-    gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
   },
   addButtonText: {
-    color: "#FFFFFF",
     fontWeight: "600",
-    fontSize: 13,
+    fontSize: 12,
   },
   testResult: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    marginTop: Spacing.sm,
-    padding: Spacing.sm,
-    borderRadius: BorderRadius.xs,
+    marginTop: Spacing.xs,
+    paddingLeft: Spacing.md,
   },
   testResultText: {
     fontSize: 12,
   },
   toolsList: {
-    marginTop: Spacing.sm,
-    gap: 2,
+    marginTop: Spacing.xs,
+    paddingLeft: Spacing.md,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.xs,
   },
   toolsLabel: {
     fontSize: 11,
-    marginBottom: 2,
   },
   toolName: {
-    fontSize: 12,
-    fontFamily: "monospace",
+    fontSize: 11,
   },
   toolsMore: {
     fontSize: 11,
-    marginTop: 2,
   },
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: BorderRadius.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    borderTopWidth: 1,
+    paddingTop: Spacing.sm,
+    gap: Spacing.xs,
   },
   input: {
     flex: 1,
@@ -440,13 +418,9 @@ const styles = StyleSheet.create({
     padding: Spacing.xs,
   },
   loadingContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
     paddingVertical: Spacing.sm,
   },
   loadingText: {
     fontSize: 13,
-    fontStyle: "italic",
   },
 });

@@ -2,14 +2,12 @@ import React from "react";
 import { View, StyleSheet, FlatList, Pressable, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ThemedText } from "@/components/ThemedText";
-import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing } from "@/constants/theme";
 import { apiRequest } from "@/lib/query-client";
 
 interface Memory {
@@ -85,16 +83,16 @@ export function MemoryScreen() {
     );
   };
 
-  const getCategoryIcon = (category: string | null): keyof typeof Feather.glyphMap => {
+  const getCategorySymbol = (category: string | null): string => {
     switch (category) {
       case "user_preference":
-        return "heart";
+        return "*";
       case "fact":
-        return "info";
+        return "!";
       case "context":
-        return "message-circle";
+        return ">";
       default:
-        return "database";
+        return "-";
     }
   };
 
@@ -152,34 +150,27 @@ export function MemoryScreen() {
     const categoryColor = getCategoryColor(item.category);
     
     return (
-      <Card elevation={1} style={styles.memoryCard}>
-        <View style={styles.memoryHeader}>
-          <View style={[styles.typeIcon, { backgroundColor: categoryColor + "20" }]}>
-            <Feather name={getCategoryIcon(item.category)} size={14} color={categoryColor} />
-          </View>
+      <View style={styles.memoryRow}>
+        <ThemedText style={[styles.memorySymbol, { color: categoryColor }]}>
+          {getCategorySymbol(item.category)}
+        </ThemedText>
+        <View style={styles.memoryContent}>
           <View style={styles.memoryMeta}>
-            <ThemedText type="small" style={{ color: categoryColor, fontWeight: "600" }}>
+            <ThemedText style={{ color: categoryColor, fontSize: 11 }}>
               {getCategoryLabel(item.category)}
             </ThemedText>
-            <ThemedText type="small" style={{ color: theme.textTertiary }}>
+            <ThemedText style={{ color: theme.textTertiary, fontSize: 11 }}>
               {formatDate(item.createdAt)}
             </ThemedText>
+            <Pressable onPress={() => handleDeleteMemory(item)} hitSlop={8}>
+              <ThemedText style={{ color: theme.textTertiary, fontSize: 11 }}>[x]</ThemedText>
+            </Pressable>
           </View>
-          <Pressable
-            onPress={() => handleDeleteMemory(item)}
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.deleteButton,
-              { backgroundColor: pressed ? theme.destructive + "20" : "transparent" }
-            ]}
-          >
-            <Feather name="x" size={16} color={theme.textSecondary} />
-          </Pressable>
+          <ThemedText style={{ marginTop: 2 }} numberOfLines={3}>
+            {item.content}
+          </ThemedText>
         </View>
-        <ThemedText type="body" style={{ marginTop: Spacing.sm }} numberOfLines={3}>
-          {item.content}
-        </ThemedText>
-      </Card>
+      </View>
     );
   };
 
@@ -199,85 +190,62 @@ export function MemoryScreen() {
         ListHeaderComponent={
           <>
             <View style={styles.header}>
-              <ThemedText type="h2">
-                memory
+              <ThemedText style={{ color: theme.textSecondary, fontSize: 12 }}>
+                // memory
               </ThemedText>
-              <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
-                things i remember about you
+              <ThemedText style={{ color: theme.textTertiary, fontSize: 12, marginTop: Spacing.xs }}>
+                // things i remember about you
               </ThemedText>
             </View>
 
             {memories.length > 0 ? (
-              <Card elevation={1} style={styles.statsCard}>
-                <View style={styles.statsRow}>
-                  <View style={styles.statItem}>
-                    <ThemedText type="h3">
-                      {stats.total}
-                    </ThemedText>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      total
-                    </ThemedText>
-                  </View>
-                  <View style={[styles.statDivider, { backgroundColor: theme.divider }]} />
-                  <View style={styles.statItem}>
-                    <ThemedText type="h3" style={{ color: theme.destructive }}>
-                      {stats.byCategory.user_preference || 0}
-                    </ThemedText>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      preferences
-                    </ThemedText>
-                  </View>
-                  <View style={[styles.statDivider, { backgroundColor: theme.divider }]} />
-                  <View style={styles.statItem}>
-                    <ThemedText type="h3" style={{ color: theme.primaryAccent }}>
-                      {stats.byCategory.general || 0}
-                    </ThemedText>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      general
-                    </ThemedText>
-                  </View>
-                </View>
-              </Card>
+              <View style={styles.statsRow}>
+                <ThemedText style={{ color: theme.textSecondary, fontSize: 12 }}>
+                  {stats.total} total
+                </ThemedText>
+                <ThemedText style={{ color: theme.textTertiary, fontSize: 12 }}>|</ThemedText>
+                <ThemedText style={{ color: theme.destructive, fontSize: 12 }}>
+                  {stats.byCategory.user_preference || 0} prefs
+                </ThemedText>
+                <ThemedText style={{ color: theme.textTertiary, fontSize: 12 }}>|</ThemedText>
+                <ThemedText style={{ color: theme.primaryAccent, fontSize: 12 }}>
+                  {stats.byCategory.general || 0} general
+                </ThemedText>
+              </View>
             ) : null}
 
             {memories.length > 0 ? (
               <View style={styles.clearSection}>
-                <Pressable
-                  onPress={handleClearAll}
-                  style={[styles.clearButton, { backgroundColor: theme.destructive }]}
-                >
-                  <Feather name="trash-2" size={18} color="#FFFFFF" />
-                  <ThemedText type="body" style={{ color: "#FFFFFF", fontWeight: "600", marginLeft: Spacing.sm }}>
-                    clear all
+                <Pressable onPress={handleClearAll}>
+                  <ThemedText style={{ color: theme.destructive, fontSize: 12 }}>
+                    [clear all]
                   </ThemedText>
                 </Pressable>
               </View>
             ) : null}
 
             {memories.length > 0 ? (
-              <ThemedText type="small" style={[styles.listLabel, { color: theme.textSecondary }]}>
-                all memories
-              </ThemedText>
+              <View style={[styles.divider, { backgroundColor: theme.divider }]} />
             ) : null}
           </>
         }
         ListEmptyComponent={
           isLoading ? (
-            <Card elevation={1} style={styles.emptyCard}>
-              <ThemedText type="body" style={{ color: theme.textSecondary }}>
-                loading...
-              </ThemedText>
-            </Card>
+            <ThemedText style={{ color: theme.textTertiary }}>
+              loading...
+            </ThemedText>
           ) : (
-            <Card elevation={1} style={styles.emptyCard}>
-              <Feather name="database" size={48} color={theme.textTertiary} />
-              <ThemedText type="h4" style={{ marginTop: Spacing.lg, textAlign: "center" }}>
-                no memories yet
+            <View style={styles.emptyState}>
+              <ThemedText style={{ color: theme.textTertiary }}>
+                // no memories yet
               </ThemedText>
-              <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center", marginTop: Spacing.sm }}>
-                as you chat, important information will be automatically remembered here
+              <ThemedText style={{ color: theme.textTertiary, fontSize: 12, marginTop: Spacing.xs }}>
+                // as you chat, important information
               </ThemedText>
-            </Card>
+              <ThemedText style={{ color: theme.textTertiary, fontSize: 12 }}>
+                // will be automatically remembered here
+              </ThemedText>
+            </View>
           )
         }
       />
@@ -293,68 +261,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screenPadding,
   },
   header: {
-    marginBottom: Spacing.xl,
-  },
-  statsCard: {
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
   },
   statsRow: {
     flexDirection: "row",
     alignItems: "center",
-  },
-  statItem: {
-    flex: 1,
-    alignItems: "center",
-  },
-  statDivider: {
-    width: 1,
-    height: 40,
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
   },
   clearSection: {
-    marginBottom: Spacing.lg,
-  },
-  clearButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: BorderRadius.sm,
-  },
-  listLabel: {
-    fontWeight: "600",
-    letterSpacing: 0.5,
     marginBottom: Spacing.md,
   },
-  memoryCard: {
-    padding: Spacing.lg,
+  divider: {
+    height: 1,
     marginBottom: Spacing.md,
   },
-  memoryHeader: {
+  memoryRow: {
     flexDirection: "row",
-    alignItems: "center",
+    paddingVertical: Spacing.sm,
   },
-  typeIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: Spacing.sm,
+  memorySymbol: {
+    width: 20,
+    fontSize: 14,
+  },
+  memoryContent: {
+    flex: 1,
   },
   memoryMeta: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
   },
-  deleteButton: {
-    padding: Spacing.xs,
-    borderRadius: BorderRadius.xs,
-  },
-  emptyCard: {
-    padding: Spacing.xl,
-    alignItems: "center",
+  emptyState: {
+    paddingVertical: Spacing.lg,
   },
 });

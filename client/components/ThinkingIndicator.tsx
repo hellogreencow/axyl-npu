@@ -4,13 +4,14 @@ import { ThemedText } from "./ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing } from "@/constants/theme";
 
-type ThinkingAction = "thinking" | "searching" | "generating";
+type ThinkingAction = "thinking" | "searching" | "generating" | "using_tool";
 
 interface ThinkingIndicatorProps {
   action: ThinkingAction;
   message?: string;
   onSkip?: () => void;
   externalSteps?: string[];
+  toolName?: string;
 }
 
 function analyzeQueryComplexity(message: string): { isComplex: boolean; aspects: string[] } {
@@ -49,11 +50,21 @@ function analyzeQueryComplexity(message: string): { isComplex: boolean; aspects:
   };
 }
 
-function generateContextualSteps(action: ThinkingAction, message: string): string[] {
+function generateContextualSteps(action: ThinkingAction, message: string, toolName?: string): string[] {
   const words = message.split(/\s+/).slice(0, 4).join(" ");
   const topic = words.length > 25 ? words.slice(0, 25) : words;
   const lower = message.toLowerCase();
   const { isComplex, aspects } = analyzeQueryComplexity(message);
+  
+  if (action === "using_tool" && toolName) {
+    const shortName = toolName.slice(0, 20);
+    return [
+      `calling ${shortName}`,
+      "sending request",
+      "processing response",
+      "parsing results",
+    ];
+  }
   
   if (action === "searching") {
     const searchTerms = message.replace(/\b(search|look up|find|what is|who is|how to|when did|where is|latest|current)\b/gi, '').trim().slice(0, 30);
@@ -131,7 +142,7 @@ function generateContextualSteps(action: ThinkingAction, message: string): strin
   ];
 }
 
-export function ThinkingIndicator({ action, message = "", onSkip, externalSteps }: ThinkingIndicatorProps) {
+export function ThinkingIndicator({ action, message = "", onSkip, externalSteps, toolName }: ThinkingIndicatorProps) {
   const { theme } = useTheme();
   const [stepIndex, setStepIndex] = useState(0);
   const slideAnim = useRef(new Animated.Value(0)).current;
@@ -141,8 +152,8 @@ export function ThinkingIndicator({ action, message = "", onSkip, externalSteps 
     if (externalSteps && externalSteps.length > 0) {
       return externalSteps;
     }
-    return generateContextualSteps(action, message);
-  }, [action, message, externalSteps]);
+    return generateContextualSteps(action, message, toolName);
+  }, [action, message, externalSteps, toolName]);
 
   const { isComplex } = useMemo(() => analyzeQueryComplexity(message), [message]);
   const intervalDuration = isComplex ? 2200 : 1600;
@@ -151,7 +162,7 @@ export function ThinkingIndicator({ action, message = "", onSkip, externalSteps 
     setStepIndex(0);
     slideAnim.setValue(0);
     opacityAnim.setValue(1);
-  }, [message, action, externalSteps]);
+  }, [message, action, externalSteps, toolName]);
 
   useEffect(() => {
     const interval = setInterval(() => {
