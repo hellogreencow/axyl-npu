@@ -28,6 +28,7 @@ import { MarkdownText } from "@/components/MarkdownText";
 import { ModelPicker } from "@/components/ModelPicker";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
 import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
 import { Spacing } from "@/constants/theme";
 import {
   useConversation,
@@ -42,6 +43,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function MainChatScreen() {
   const { theme, settings, isDark } = useTheme();
+  const { user } = useAuth();
   const isMinimal = settings.preset === "oled";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
@@ -161,6 +163,7 @@ export default function MainChatScreen() {
         content: messageContent,
         model: selectedModel,
         chainOfThought: skipChainOfThought ? false : useChainOfThought,
+        userId: user?.id,
       });
 
       refetchConversation();

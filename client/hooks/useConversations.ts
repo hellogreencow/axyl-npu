@@ -95,6 +95,7 @@ interface SendMessageParams {
   imageModel?: string;
   webSearchEnabled?: boolean;
   chainOfThought?: boolean;
+  userId?: string;
 }
 
 interface SendMessageResponse {
@@ -111,13 +112,14 @@ export function useSendMessage() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async ({ conversationId, content, model, imageModel, webSearchEnabled, chainOfThought }: SendMessageParams): Promise<SendMessageResponse> => {
+    mutationFn: async ({ conversationId, content, model, imageModel, webSearchEnabled, chainOfThought, userId }: SendMessageParams): Promise<SendMessageResponse> => {
       const res = await apiRequest("POST", `/api/conversations/${conversationId}/messages`, { 
         content, 
         model, 
         imageModel,
         webSearchEnabled,
         chainOfThought,
+        userId,
       });
       return res.json();
     },

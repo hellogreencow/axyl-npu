@@ -54,7 +54,7 @@ export default function LoginScreen({ navigation }: Props) {
         <View style={styles.form}>
           <ThemedText style={[styles.label, { color: theme.textTertiary }]}>username</ThemedText>
           <TextInput
-            style={[styles.input, { color: theme.text, borderBottomColor: theme.border }]}
+            style={[styles.input, { color: theme.text }]}
             value={username}
             onChangeText={setUsername}
             autoCapitalize="none"
@@ -65,7 +65,7 @@ export default function LoginScreen({ navigation }: Props) {
 
           <ThemedText style={[styles.label, { color: theme.textTertiary, marginTop: Spacing.xl }]}>password</ThemedText>
           <TextInput
-            style={[styles.input, { color: theme.text, borderBottomColor: theme.border }]}
+            style={[styles.input, { color: theme.text }]}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -133,7 +133,6 @@ const styles = StyleSheet.create({
   input: {
     fontSize: 18,
     paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
   },
   error: {
     fontSize: 14,

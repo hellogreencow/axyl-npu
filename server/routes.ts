@@ -23,6 +23,53 @@ const openrouter = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY,
 });
 
+async function deductCredits(userId: string, modelId: string, action: "chat" | "image" | "video"): Promise<{ success: boolean; error?: string; creditsUsed?: number }> {
+  try {
+    const modelPrice = getModelPrice(modelId);
+    const creditsToDeduct = modelPrice?.creditsPerUse || (action === "chat" ? 0.2 : action === "image" ? 5 : 50);
+    
+    const [userCredit] = await db.select().from(userCredits).where(eq(userCredits.visitorId, userId));
+    
+    if (!userCredit) {
+      await db.insert(userCredits).values({
+        visitorId: userId,
+        credits: "50",
+        subscriptionTier: "free",
+      });
+      return deductCredits(userId, modelId, action);
+    }
+    
+    const currentCredits = parseFloat(userCredit.credits);
+    
+    if (userCredit.subscriptionTier === "unlimited") {
+      return { success: true, creditsUsed: 0 };
+    }
+    
+    if (currentCredits < creditsToDeduct) {
+      return { success: false, error: "insufficient credits" };
+    }
+    
+    const newCredits = (currentCredits - creditsToDeduct).toFixed(2);
+    
+    await db.update(userCredits)
+      .set({ credits: newCredits, updatedAt: new Date() })
+      .where(eq(userCredits.visitorId, userId));
+    
+    await db.insert(creditTransactions).values({
+      visitorId: userId,
+      amount: (-creditsToDeduct).toString(),
+      action,
+      model: modelId,
+      description: `${action} generation using ${modelPrice?.modelName || modelId}`,
+    });
+    
+    return { success: true, creditsUsed: creditsToDeduct };
+  } catch (error) {
+    console.error("Credit deduction error:", error);
+    return { success: false, error: "failed to process credits" };
+  }
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes
   app.post("/api/auth/register", async (req: Request, res: Response) => {
@@ -116,7 +163,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expiresAt,
       });
 
-      console.log(`Password reset token for ${email}: ${token}`);
+      const { sendPasswordResetEmail } = await import("./resendClient");
+      const emailResult = await sendPasswordResetEmail(email, token);
+      
+      if (!emailResult.success) {
+        console.log(`Password reset token for ${email}: ${token}`);
+      }
 
       res.json({ message: "if email exists, reset link sent" });
     } catch (error) {
@@ -277,7 +329,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
     try {
       const conversationId = parseInt(req.params.id as string);
-      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, chainOfThought = true } = req.body;
+      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, chainOfThought = true, userId } = req.body;
+
+      if (userId) {
+        const actionType = imageModel ? "image" : "chat";
+        const modelToCharge = imageModel || model;
+        const creditResult = await deductCredits(userId, modelToCharge, actionType);
+        if (!creditResult.success) {
+          return res.status(402).json({ error: creditResult.error || "insufficient credits" });
+        }
+      }
 
       await db.insert(messages).values({ conversationId, role: "user", content });
       await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, conversationId));

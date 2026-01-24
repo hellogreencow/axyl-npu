@@ -10,6 +10,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { MessageBubble } from "@/components/MessageBubble";
 import { ChatInput } from "@/components/ChatInput";
@@ -34,6 +35,7 @@ export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
+  const { user } = useAuth();
   const route = useRoute<ChatRouteProp>();
   const navigation = useNavigation<NavigationProp>();
   const flatListRef = useRef<FlatList>(null);
@@ -100,6 +102,7 @@ export default function ChatScreen() {
         conversationId,
         content: messageContent,
         model: conversation?.model || undefined,
+        userId: user?.id,
       });
 
       if (response.actionType === "image_offer") {
@@ -128,6 +131,7 @@ export default function ChatScreen() {
         content: pendingImagePrompt,
         model: conversation?.model || undefined,
         imageModel: modelId,
+        userId: user?.id,
       });
       await refetch();
     } catch (error) {

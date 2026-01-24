@@ -76,7 +76,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
         <View style={styles.form}>
           <ThemedText style={[styles.label, { color: theme.textTertiary }]}>new password</ThemedText>
           <TextInput
-            style={[styles.input, { color: theme.text, borderBottomColor: theme.border }]}
+            style={[styles.input, { color: theme.text }]}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -86,7 +86,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
 
           <ThemedText style={[styles.label, { color: theme.textTertiary, marginTop: Spacing.xl }]}>confirm password</ThemedText>
           <TextInput
-            style={[styles.input, { color: theme.text, borderBottomColor: theme.border }]}
+            style={[styles.input, { color: theme.text }]}
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry
@@ -150,7 +150,6 @@ const styles = StyleSheet.create({
   input: {
     fontSize: 18,
     paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
   },
   message: {
     fontSize: 14,

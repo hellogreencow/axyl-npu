@@ -71,7 +71,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
         <View style={styles.form}>
           <ThemedText style={[styles.label, { color: theme.textTertiary }]}>email</ThemedText>
           <TextInput
-            style={[styles.input, { color: theme.text, borderBottomColor: theme.border }]}
+            style={[styles.input, { color: theme.text }]}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
@@ -142,7 +142,6 @@ const styles = StyleSheet.create({
   input: {
     fontSize: 18,
     paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
   },
   message: {
     fontSize: 14,
