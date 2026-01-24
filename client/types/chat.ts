@@ -7,11 +7,19 @@ export interface Conversation {
   updatedAt: string;
 }
 
+export interface MessageAttachment {
+  url: string;
+  name: string;
+  type: string;
+  size: number;
+}
+
 export interface Message {
   id: number;
   conversationId: number;
   role: "user" | "assistant";
   content: string;
+  attachments?: string | null;
   createdAt: string;
 }
 

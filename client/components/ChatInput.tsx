@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { View, StyleSheet, TextInput, Pressable, ActivityIndicator, Platform } from "react-native";
+import { View, StyleSheet, TextInput, Pressable, ActivityIndicator, Platform, ScrollView, Image } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as DocumentPicker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -13,13 +14,15 @@ import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
-interface AttachedFile {
+export interface AttachedFile {
   name: string;
   uri: string;
+  type?: string;
+  size?: number;
 }
 
 interface ChatInputProps {
-  onSend: (message: string, attachedFile?: AttachedFile) => void;
+  onSend: (message: string, attachedFiles?: AttachedFile[]) => void;
   isLoading?: boolean;
   placeholder?: string;
 }
@@ -29,27 +32,31 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export function ChatInput({ onSend, isLoading = false, placeholder = "Ask Jarvis" }: ChatInputProps) {
   const { theme } = useTheme();
   const [message, setMessage] = useState("");
-  const [attachedFile, setAttachedFile] = useState<AttachedFile | null>(null);
+  const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
   const scale = useSharedValue(1);
 
-  const canSend = message.trim().length > 0 && !isLoading;
+  const canSend = (message.trim().length > 0 || attachedFiles.length > 0) && !isLoading;
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
-  const handlePickFile = async () => {
+  const handlePickFiles = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: "*/*",
         copyToCacheDirectory: true,
+        multiple: true,
       });
 
-      if (!result.canceled && result.assets[0]) {
-        setAttachedFile({
-          name: result.assets[0].name,
-          uri: result.assets[0].uri,
-        });
+      if (!result.canceled && result.assets) {
+        const newFiles = result.assets.map((asset) => ({
+          name: asset.name,
+          uri: asset.uri,
+          type: asset.mimeType,
+          size: asset.size,
+        }));
+        setAttachedFiles((prev) => [...prev, ...newFiles]);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       }
     } catch (error) {
@@ -57,18 +64,43 @@ export function ChatInput({ onSend, isLoading = false, placeholder = "Ask Jarvis
     }
   };
 
-  const handleRemoveFile = () => {
-    setAttachedFile(null);
+  const handlePickImages = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images', 'videos'],
+        allowsMultipleSelection: true,
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets) {
+        const newFiles = result.assets.map((asset) => ({
+          name: asset.fileName || `image_${Date.now()}.jpg`,
+          uri: asset.uri,
+          type: asset.mimeType || 'image/jpeg',
+          size: asset.fileSize,
+        }));
+        setAttachedFiles((prev) => [...prev, ...newFiles]);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+    } catch (error) {
+      console.error("Image picker error:", error);
+    }
+  };
+
+  const handleRemoveFile = (index: number) => {
+    setAttachedFiles((prev) => prev.filter((_, i) => i !== index));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
   const handleSend = () => {
     if (!canSend) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    onSend(message.trim(), attachedFile || undefined);
+    onSend(message.trim(), attachedFiles.length > 0 ? attachedFiles : undefined);
     setMessage("");
-    setAttachedFile(null);
+    setAttachedFiles([]);
   };
+
+  const isImage = (type?: string) => type?.startsWith('image/');
 
   const handlePressIn = () => {
     if (canSend) {
@@ -83,21 +115,37 @@ export function ChatInput({ onSend, isLoading = false, placeholder = "Ask Jarvis
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
       <View style={styles.inputWrapper}>
-        {attachedFile ? (
-          <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary }]}>
-            <Feather name="file" size={14} color={theme.textSecondary} />
-            <ThemedText type="small" style={styles.attachmentName} numberOfLines={1}>
-              {attachedFile.name}
-            </ThemedText>
-            <Pressable onPress={handleRemoveFile} hitSlop={8}>
-              <Feather name="x" size={14} color={theme.textSecondary} />
-            </Pressable>
-          </View>
+        {attachedFiles.length > 0 ? (
+          <ScrollView 
+            horizontal 
+            showsHorizontalScrollIndicator={false} 
+            style={styles.attachmentsScroll}
+            contentContainerStyle={styles.attachmentsContainer}
+          >
+            {attachedFiles.map((file, index) => (
+              <View key={index} style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary }]}>
+                {isImage(file.type) ? (
+                  <Image source={{ uri: file.uri }} style={styles.attachmentThumbnail} />
+                ) : (
+                  <Feather name="file" size={14} color={theme.textSecondary} />
+                )}
+                <ThemedText type="small" style={styles.attachmentName} numberOfLines={1}>
+                  {file.name}
+                </ThemedText>
+                <Pressable onPress={() => handleRemoveFile(index)} hitSlop={8}>
+                  <Feather name="x" size={14} color={theme.textSecondary} />
+                </Pressable>
+              </View>
+            ))}
+          </ScrollView>
         ) : null}
 
         <View style={[styles.inputContainer, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
-          <Pressable onPress={handlePickFile} style={styles.attachButton} hitSlop={8}>
+          <Pressable onPress={handlePickFiles} style={styles.attachButton} hitSlop={8}>
             <Feather name="plus" size={22} color={theme.textSecondary} />
+          </Pressable>
+          <Pressable onPress={handlePickImages} style={styles.attachButton} hitSlop={8}>
+            <Feather name="image" size={20} color={theme.textSecondary} />
           </Pressable>
 
           <TextInput
@@ -151,18 +199,27 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     width: "100%",
   },
+  attachmentsScroll: {
+    marginBottom: Spacing.sm,
+  },
+  attachmentsContainer: {
+    gap: Spacing.sm,
+  },
   attachmentBadge: {
     flexDirection: "row",
     alignItems: "center",
-    alignSelf: "flex-start",
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.sm,
-    marginBottom: Spacing.sm,
     gap: Spacing.xs,
   },
+  attachmentThumbnail: {
+    width: 24,
+    height: 24,
+    borderRadius: 4,
+  },
   attachmentName: {
-    maxWidth: 200,
+    maxWidth: 120,
   },
   inputContainer: {
     flexDirection: "row",

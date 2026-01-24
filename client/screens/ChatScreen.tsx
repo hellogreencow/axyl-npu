@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, FlatList, StyleSheet, Alert, Pressable, ScrollView } from "react-native";
+import { View, FlatList, StyleSheet, Alert, Pressable, ScrollView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -8,16 +8,18 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { HeaderButton } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { File } from "expo-file-system";
 
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { MessageBubble } from "@/components/MessageBubble";
-import { ChatInput } from "@/components/ChatInput";
+import { ChatInput, AttachedFile } from "@/components/ChatInput";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
 import { ThemedText } from "@/components/ThemedText";
 import { useConversation, useSendMessage, useDeleteConversation } from "@/hooks/useConversations";
+import { getApiUrl } from "@/lib/query-client";
 import type { Message } from "@/types/chat";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -91,10 +93,49 @@ export default function ChatScreen() {
     );
   };
 
-  const handleSend = async (content: string, attachedFile?: { name: string; uri: string }) => {
-    const messageContent = attachedFile 
-      ? `[Attached: ${attachedFile.name}]\n\n${content}`
-      : content;
+  const uploadFiles = async (files: AttachedFile[]): Promise<Array<{url: string; name: string; type: string; size: number}>> => {
+    const formData = new FormData();
+    
+    for (const file of files) {
+      if (Platform.OS === 'web') {
+        const response = await fetch(file.uri);
+        const blob = await response.blob();
+        formData.append('files', blob, file.name);
+      } else {
+        const fileObj = new File(file.uri);
+        formData.append('files', fileObj as any);
+      }
+    }
+
+    const uploadUrl = new URL('/api/upload', getApiUrl()).toString();
+    const response = await fetch(uploadUrl, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error('Upload failed');
+    }
+
+    const result = await response.json();
+    return result.files;
+  };
+
+  const handleSend = async (content: string, attachedFiles?: AttachedFile[]) => {
+    let messageContent = content;
+    let uploadedAttachments: string | undefined;
+
+    if (attachedFiles && attachedFiles.length > 0) {
+      try {
+        const uploaded = await uploadFiles(attachedFiles);
+        uploadedAttachments = JSON.stringify(uploaded);
+        const fileNames = uploaded.map(f => f.name).join(', ');
+        messageContent = content ? `${content}\n\n[Attached: ${fileNames}]` : `[Attached: ${fileNames}]`;
+      } catch (error) {
+        Alert.alert("Upload Error", "Failed to upload files. Please try again.");
+        return;
+      }
+    }
 
     setPendingMessage(messageContent);
     try {
@@ -103,6 +144,7 @@ export default function ChatScreen() {
         content: messageContent,
         model: conversation?.model || undefined,
         userId: user?.id,
+        attachments: uploadedAttachments,
       });
 
       if (response.actionType === "image_offer") {

@@ -2,6 +2,9 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "node:http";
 import OpenAI from "openai";
 import { randomBytes, createHash } from "crypto";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
 import { db } from "./db";
 import { conversations, messages, memories, userCredits, creditTransactions, users, passwordResetTokens, mcpServers } from "@shared/schema";
 import { eq, desc, sql } from "drizzle-orm";
@@ -9,6 +12,31 @@ import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./we
 import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS } from "./pricing";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
+
+// Configure multer for file uploads
+const uploadsDir = path.resolve(process.cwd(), "uploads");
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (_req, file, cb) => {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    const ext = path.extname(file.originalname);
+    cb(null, uniqueSuffix + ext);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: {
+    fileSize: 100 * 1024 * 1024, // 100MB max
+    files: 10, // Max 10 files at once
+  },
+});
 
 function hashPassword(password: string): string {
   return createHash("sha256").update(password).digest("hex");
@@ -237,6 +265,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // File upload endpoint - supports multiple files, any type, up to 100MB each
+  app.post("/api/upload", upload.array("files", 10), async (req: Request, res: Response) => {
+    try {
+      const files = req.files as Express.Multer.File[];
+      
+      if (!files || files.length === 0) {
+        return res.status(400).json({ error: "No files uploaded" });
+      }
+
+      const uploadedFiles = files.map((file) => ({
+        url: `/uploads/${file.filename}`,
+        name: file.originalname,
+        type: file.mimetype,
+        size: file.size,
+      }));
+
+      res.json({ files: uploadedFiles });
+    } catch (error) {
+      console.error("File upload error:", error);
+      res.status(500).json({ error: "Failed to upload files" });
+    }
+  });
+
   app.get("/api/conversations", async (req: Request, res: Response) => {
     try {
       const userId = req.query.userId as string;
@@ -329,7 +380,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
     try {
       const conversationId = parseInt(req.params.id as string);
-      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, chainOfThought = true, userId } = req.body;
+      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, chainOfThought = true, userId, attachments } = req.body;
 
       if (userId) {
         const actionType = imageModel ? "image" : "chat";
@@ -340,7 +391,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      await db.insert(messages).values({ conversationId, role: "user", content });
+      await db.insert(messages).values({ conversationId, role: "user", content, attachments });
       await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, conversationId));
 
       const allMessages = await db.select().from(messages).where(eq(messages.conversationId, conversationId)).orderBy(messages.createdAt);

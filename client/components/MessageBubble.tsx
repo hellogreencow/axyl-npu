@@ -1,5 +1,5 @@
 import React from "react";
-import { View, StyleSheet, Pressable } from "react-native";
+import { View, StyleSheet, Pressable, Image, Dimensions } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { Feather } from "@expo/vector-icons";
@@ -7,7 +7,8 @@ import { Feather } from "@expo/vector-icons";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, Fonts } from "@/constants/theme";
-import type { Message } from "@/types/chat";
+import { getApiUrl } from "@/lib/query-client";
+import type { Message, MessageAttachment } from "@/types/chat";
 
 interface MessageBubbleProps {
   message: Message;
@@ -16,10 +17,58 @@ interface MessageBubbleProps {
 export function MessageBubble({ message }: MessageBubbleProps) {
   const { theme, isDark } = useTheme();
   const isUser = message.role === "user";
+  const screenWidth = Dimensions.get("window").width;
+  const maxImageWidth = Math.min(screenWidth - 120, 400);
 
   const handleCopy = async () => {
     await Clipboard.setStringAsync(message.content);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  };
+
+  const parseAttachments = (): MessageAttachment[] => {
+    if (!message.attachments) return [];
+    try {
+      return JSON.parse(message.attachments);
+    } catch {
+      return [];
+    }
+  };
+
+  const attachments = parseAttachments();
+  const isImage = (type: string) => type.startsWith("image/");
+
+  const renderAttachments = () => {
+    if (attachments.length === 0) return null;
+
+    return (
+      <View style={styles.attachmentsContainer}>
+        {attachments.map((attachment, index) => {
+          const imageUrl = attachment.url.startsWith("/")
+            ? `${getApiUrl()}${attachment.url}`
+            : attachment.url;
+
+          if (isImage(attachment.type)) {
+            return (
+              <Image
+                key={index}
+                source={{ uri: imageUrl }}
+                style={[styles.attachmentImage, { maxWidth: maxImageWidth }]}
+                resizeMode="contain"
+              />
+            );
+          } else {
+            return (
+              <View key={index} style={[styles.fileAttachment, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="file" size={16} color={theme.textSecondary} />
+                <ThemedText type="small" numberOfLines={1} style={styles.fileName}>
+                  {attachment.name}
+                </ThemedText>
+              </View>
+            );
+          }
+        })}
+      </View>
+    );
   };
 
   const renderContent = () => {
@@ -90,6 +139,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
           <ThemedText type="small" style={[styles.roleName, { color: theme.textSecondary }]}>
             {isUser ? "You" : "Jarvis"}
           </ThemedText>
+          {renderAttachments()}
           <View style={styles.messageContent}>
             {renderContent()}
           </View>
@@ -176,5 +226,24 @@ const styles = StyleSheet.create({
   actionButton: {
     padding: Spacing.sm,
     borderRadius: BorderRadius.xs,
+  },
+  attachmentsContainer: {
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  attachmentImage: {
+    width: "100%",
+    height: 200,
+    borderRadius: BorderRadius.sm,
+  },
+  fileAttachment: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    gap: Spacing.xs,
+  },
+  fileName: {
+    flex: 1,
   },
 });
