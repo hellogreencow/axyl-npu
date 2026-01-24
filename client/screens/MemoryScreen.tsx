@@ -1,44 +1,53 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React from "react";
 import { View, StyleSheet, FlatList, Pressable, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { 
-  Memory, 
-  getAllMemories, 
-  deleteMemory, 
-  clearAllMemories,
-  getMemoryStats 
-} from "@/lib/memoryStore";
+import { apiRequest } from "@/lib/query-client";
+
+interface Memory {
+  id: number;
+  content: string;
+  category: string | null;
+  createdAt: string;
+}
 
 export function MemoryScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
-  const [memories, setMemories] = useState<Memory[]>([]);
-  const [stats, setStats] = useState<{ total: number; byType: Record<Memory["type"], number> } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
 
-  const loadMemories = useCallback(async () => {
-    setLoading(true);
-    const [allMemories, memoryStats] = await Promise.all([
-      getAllMemories(),
-      getMemoryStats(),
-    ]);
-    setMemories(allMemories.sort((a, b) => b.timestamp - a.timestamp));
-    setStats(memoryStats);
-    setLoading(false);
-  }, []);
+  const { data: memories = [], isLoading } = useQuery<Memory[]>({
+    queryKey: ["/api/memories"],
+  });
 
-  useEffect(() => {
-    loadMemories();
-  }, [loadMemories]);
+  const deleteMemoryMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/memories/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/memories"] });
+    },
+  });
+
+  const clearAllMutation = useMutation({
+    mutationFn: async () => {
+      for (const memory of memories) {
+        await apiRequest("DELETE", `/api/memories/${memory.id}`);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/memories"] });
+    },
+  });
 
   const handleDeleteMemory = async (memory: Memory) => {
     Alert.alert(
@@ -51,8 +60,7 @@ export function MemoryScreen() {
           style: "destructive",
           onPress: async () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-            await deleteMemory(memory.id);
-            await loadMemories();
+            deleteMemoryMutation.mutate(memory.id);
           },
         },
       ]
@@ -70,74 +78,91 @@ export function MemoryScreen() {
           style: "destructive",
           onPress: async () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-            await clearAllMemories();
-            await loadMemories();
+            clearAllMutation.mutate();
           },
         },
       ]
     );
   };
 
-  const getTypeIcon = (type: Memory["type"]): keyof typeof Feather.glyphMap => {
-    switch (type) {
+  const getCategoryIcon = (category: string | null): keyof typeof Feather.glyphMap => {
+    switch (category) {
+      case "user_preference":
+        return "heart";
       case "fact":
         return "info";
-      case "preference":
-        return "heart";
       case "context":
         return "message-circle";
-      case "conversation":
-        return "message-square";
       default:
         return "database";
     }
   };
 
-  const getTypeColor = (type: Memory["type"]) => {
-    switch (type) {
+  const getCategoryColor = (category: string | null) => {
+    switch (category) {
+      case "user_preference":
+        return theme.destructive;
       case "fact":
         return theme.infoText;
-      case "preference":
-        return theme.destructive;
       case "context":
         return theme.primaryAccent;
-      case "conversation":
-        return theme.localIndicator;
       default:
         return theme.textSecondary;
     }
   };
 
-  const formatDate = (timestamp: number) => {
-    const date = new Date(timestamp);
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
 
-    if (diffMins < 1) return "Just now";
+    if (diffMins < 1) return "just now";
     if (diffMins < 60) return `${diffMins}m ago`;
     if (diffHours < 24) return `${diffHours}h ago`;
     if (diffDays < 7) return `${diffDays}d ago`;
     return date.toLocaleDateString();
   };
 
+  const getCategoryLabel = (category: string | null) => {
+    switch (category) {
+      case "user_preference":
+        return "preference";
+      case "fact":
+        return "fact";
+      case "context":
+        return "context";
+      default:
+        return category || "general";
+    }
+  };
+
+  const stats = {
+    total: memories.length,
+    byCategory: memories.reduce((acc, m) => {
+      const cat = m.category || "general";
+      acc[cat] = (acc[cat] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>),
+  };
+
   const renderMemory = ({ item }: { item: Memory }) => {
-    const typeColor = getTypeColor(item.type);
+    const categoryColor = getCategoryColor(item.category);
     
     return (
       <Card elevation={1} style={styles.memoryCard}>
         <View style={styles.memoryHeader}>
-          <View style={[styles.typeIcon, { backgroundColor: typeColor + "20" }]}>
-            <Feather name={getTypeIcon(item.type)} size={14} color={typeColor} />
+          <View style={[styles.typeIcon, { backgroundColor: categoryColor + "20" }]}>
+            <Feather name={getCategoryIcon(item.category)} size={14} color={categoryColor} />
           </View>
           <View style={styles.memoryMeta}>
-            <ThemedText type="small" style={{ color: typeColor, fontWeight: "600", textTransform: "capitalize" }}>
-              {item.type}
+            <ThemedText type="small" style={{ color: categoryColor, fontWeight: "600" }}>
+              {getCategoryLabel(item.category)}
             </ThemedText>
             <ThemedText type="small" style={{ color: theme.textTertiary }}>
-              {formatDate(item.timestamp)}
+              {formatDate(item.createdAt)}
             </ThemedText>
           </View>
           <Pressable
@@ -154,17 +179,6 @@ export function MemoryScreen() {
         <ThemedText type="body" style={{ marginTop: Spacing.sm }} numberOfLines={3}>
           {item.content}
         </ThemedText>
-        <View style={styles.importanceBar}>
-          <View 
-            style={[
-              styles.importanceFill, 
-              { 
-                width: `${item.importance * 100}%`,
-                backgroundColor: typeColor + "60",
-              }
-            ]} 
-          />
-        </View>
       </Card>
     );
   };
@@ -173,7 +187,7 @@ export function MemoryScreen() {
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
       <FlatList
         data={memories}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => String(item.id)}
         renderItem={renderMemory}
         contentContainerStyle={[
           styles.content,
@@ -186,14 +200,14 @@ export function MemoryScreen() {
           <>
             <View style={styles.header}>
               <ThemedText type="h2">
-                Memory
+                memory
               </ThemedText>
               <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
-                Jarvis automatically remembers important information
+                things i remember about you
               </ThemedText>
             </View>
 
-            {stats ? (
+            {memories.length > 0 ? (
               <Card elevation={1} style={styles.statsCard}>
                 <View style={styles.statsRow}>
                   <View style={styles.statItem}>
@@ -201,25 +215,25 @@ export function MemoryScreen() {
                       {stats.total}
                     </ThemedText>
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      Total
+                      total
                     </ThemedText>
                   </View>
                   <View style={[styles.statDivider, { backgroundColor: theme.divider }]} />
                   <View style={styles.statItem}>
                     <ThemedText type="h3" style={{ color: theme.destructive }}>
-                      {stats.byType.preference}
+                      {stats.byCategory.user_preference || 0}
                     </ThemedText>
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      Preferences
+                      preferences
                     </ThemedText>
                   </View>
                   <View style={[styles.statDivider, { backgroundColor: theme.divider }]} />
                   <View style={styles.statItem}>
                     <ThemedText type="h3" style={{ color: theme.primaryAccent }}>
-                      {stats.byType.context}
+                      {stats.byCategory.general || 0}
                     </ThemedText>
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      Context
+                      general
                     </ThemedText>
                   </View>
                 </View>
@@ -234,7 +248,7 @@ export function MemoryScreen() {
                 >
                   <Feather name="trash-2" size={18} color="#FFFFFF" />
                   <ThemedText type="body" style={{ color: "#FFFFFF", fontWeight: "600", marginLeft: Spacing.sm }}>
-                    Clear All Memories
+                    clear all
                   </ThemedText>
                 </Pressable>
               </View>
@@ -242,26 +256,26 @@ export function MemoryScreen() {
 
             {memories.length > 0 ? (
               <ThemedText type="small" style={[styles.listLabel, { color: theme.textSecondary }]}>
-                RECENT MEMORIES
+                all memories
               </ThemedText>
             ) : null}
           </>
         }
         ListEmptyComponent={
-          loading ? (
+          isLoading ? (
             <Card elevation={1} style={styles.emptyCard}>
               <ThemedText type="body" style={{ color: theme.textSecondary }}>
-                Loading memories...
+                loading...
               </ThemedText>
             </Card>
           ) : (
             <Card elevation={1} style={styles.emptyCard}>
               <Feather name="database" size={48} color={theme.textTertiary} />
               <ThemedText type="h4" style={{ marginTop: Spacing.lg, textAlign: "center" }}>
-                No Memories Yet
+                no memories yet
               </ThemedText>
               <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center", marginTop: Spacing.sm }}>
-                As you chat with Jarvis, important information will be automatically remembered here.
+                as you chat, important information will be automatically remembered here
               </ThemedText>
             </Card>
           )
@@ -338,17 +352,6 @@ const styles = StyleSheet.create({
   deleteButton: {
     padding: Spacing.xs,
     borderRadius: BorderRadius.xs,
-  },
-  importanceBar: {
-    height: 3,
-    backgroundColor: "rgba(128,128,128,0.2)",
-    borderRadius: 1.5,
-    marginTop: Spacing.md,
-    overflow: "hidden",
-  },
-  importanceFill: {
-    height: "100%",
-    borderRadius: 1.5,
   },
   emptyCard: {
     padding: Spacing.xl,
