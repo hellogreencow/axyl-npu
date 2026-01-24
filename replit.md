@@ -47,6 +47,29 @@ The app uses username/password authentication with a text-based interface design
 - `client/screens/OnboardingScreen.tsx` - 6-step introduction flow
 - `client/navigation/AuthStackNavigator.tsx` - Auth navigation stack
 
+## Context Management
+
+The app includes intelligent context management to ensure accurate AI responses:
+
+### Context Meter
+- **Visual Indicator**: Shows token usage as a percentage of the model's context limit
+- **Appears at 50%**: Meter becomes visible when context reaches 50% capacity
+- **Color Coding**: Green (normal), amber (75%+), red (90%+)
+
+### Context Summarization
+- **Automatic Suggestion**: When context exceeds 75%, a "Summarize" button appears
+- **Smart Summary**: Uses AI to condense older messages into a brief narrative
+- **Preserves Recent Messages**: Keeps the last 6 messages intact while summarizing earlier ones
+- **Token Estimation**: Uses ~4 characters per token approximation
+
+### API Endpoints
+- `POST /api/conversations/:id/summarize` - Summarize older messages in a conversation
+
+### Key Files
+- `client/lib/tokenCounter.ts` - Token counting utilities
+- `client/components/ContextMeter.tsx` - Context meter UI component
+- `server/routes.ts` - Summarization endpoint
+
 ## Memory System
 
 The AI remembers important information about the user:
