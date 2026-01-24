@@ -18,6 +18,35 @@ The application uses a monorepo structure with client code (Expo/React Native), 
 - **Export Chat**: Share button in header to copy or share entire conversation
 - **Inline Images**: Generated images display directly in chat with proper sizing
 
+## Authentication System
+
+The app uses username/password authentication with a text-based interface design:
+
+### User Flow
+1. **Onboarding**: New users see 6 introduction screens covering app features
+2. **Login/Register**: Text-based screens with minimal styling (no boxes)
+3. **Main App**: After authentication, users access the full chat interface
+
+### Key Features
+- Password hashing with SHA-256
+- Password reset tokens (1-hour expiry)
+- 50 free credits on registration
+- Persistent login via AsyncStorage
+
+### API Endpoints
+- `POST /api/auth/register` - Create account with username/email/password
+- `POST /api/auth/login` - Authenticate and return user
+- `POST /api/auth/forgot-password` - Send reset token (logged to console for testing)
+- `POST /api/auth/reset-password` - Set new password with token
+- `GET /api/user/:userId/credits` - Get user's credit balance
+
+### Key Files
+- `client/contexts/AuthContext.tsx` - Auth state management
+- `client/screens/LoginScreen.tsx` - Login interface
+- `client/screens/RegisterScreen.tsx` - Registration interface
+- `client/screens/OnboardingScreen.tsx` - 6-step introduction flow
+- `client/navigation/AuthStackNavigator.tsx` - Auth navigation stack
+
 ## Memory System
 
 The AI remembers important information about the user:
