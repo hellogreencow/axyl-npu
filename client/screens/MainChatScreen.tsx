@@ -560,7 +560,6 @@ function SwipeableRow({ children, onDelete }: { children: React.ReactNode; onDel
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#000000",
   },
   keyboardView: {
     flex: 1,
