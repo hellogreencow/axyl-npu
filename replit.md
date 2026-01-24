@@ -14,6 +14,9 @@ The application uses a monorepo structure with client code (Expo/React Native), 
 - **Settings in Drawer**: Settings row in drawer footer navigates to Settings screen
 - **Clean Text Design**: NO boxes or bubbles - all messages displayed as clean text with minimal separators
 - **Model Picker**: Searchable modal with all 300+ OpenRouter models, hot models marked with star
+- **Long-press to Copy**: Long-press any message to copy its content
+- **Export Chat**: Share button in header to copy or share entire conversation
+- **Inline Images**: Generated images display directly in chat with proper sizing
 
 ## Memory System
 

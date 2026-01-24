@@ -10,6 +10,8 @@ import {
   Alert,
   PanResponder,
   Platform,
+  Share,
+  ActionSheetIOS,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -19,6 +21,9 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as DocumentPicker from "expo-document-picker";
+import * as Clipboard from "expo-clipboard";
+import * as Sharing from "expo-sharing";
+import * as FileSystem from "expo-file-system";
 import { runOnJS } from "react-native-reanimated";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -220,6 +225,61 @@ export default function MainChatScreen() {
     setUseChainOfThought(false);
   }, []);
 
+  const handleCopyMessage = useCallback(async (content: string) => {
+    await Clipboard.setStringAsync(content);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  }, []);
+
+  const handleMessageLongPress = useCallback((content: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: ["Cancel", "Copy"],
+          cancelButtonIndex: 0,
+        },
+        (buttonIndex) => {
+          if (buttonIndex === 1) {
+            handleCopyMessage(content);
+          }
+        }
+      );
+    } else {
+      handleCopyMessage(content);
+    }
+  }, [handleCopyMessage]);
+
+  const handleExportChat = useCallback(async () => {
+    if (!currentConversation) return;
+    
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    
+    const chatText = currentConversation.messages
+      .map((m) => `${m.role === "user" ? "You" : "Assistant"}: ${m.content}`)
+      .join("\n\n---\n\n");
+    
+    const fullText = `# ${currentConversation.title}\n\n${chatText}`;
+    
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: ["Cancel", "Copy All", "Share"],
+          cancelButtonIndex: 0,
+        },
+        async (buttonIndex) => {
+          if (buttonIndex === 1) {
+            await Clipboard.setStringAsync(fullText);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          } else if (buttonIndex === 2) {
+            await Share.share({ message: fullText });
+          }
+        }
+      );
+    } else {
+      await Share.share({ message: fullText });
+    }
+  }, [currentConversation]);
+
   const messages = currentConversation?.messages || [];
 
   const renderMessage = ({ item }: { item: Message }) => {
@@ -227,20 +287,28 @@ export default function MainChatScreen() {
     
     if (isUser) {
       return (
-        <View style={styles.userMessage}>
+        <Pressable 
+          style={styles.userMessage}
+          onLongPress={() => handleMessageLongPress(item.content)}
+          delayLongPress={400}
+        >
           <ThemedText style={[styles.messageText, { color: theme.textSecondary }]}>
             {item.content}
           </ThemedText>
-        </View>
+        </Pressable>
       );
     }
 
     return (
-      <View style={styles.assistantMessage}>
+      <Pressable 
+        style={styles.assistantMessage}
+        onLongPress={() => handleMessageLongPress(item.content)}
+        delayLongPress={400}
+      >
         <MarkdownText style={{ ...styles.messageText, color: theme.text }}>
           {item.content}
         </MarkdownText>
-      </View>
+      </Pressable>
     );
   };
 
@@ -286,9 +354,16 @@ export default function MainChatScreen() {
             </ThemedText>
             <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
           </View>
-          <Pressable onPress={handleNewChat} hitSlop={12}>
-            <Feather name="plus" size={24} color={theme.text} />
-          </Pressable>
+          <View style={styles.headerRight}>
+            {currentConversation ? (
+              <Pressable onPress={handleExportChat} hitSlop={12} style={styles.headerButton}>
+                <Feather name="share" size={20} color={theme.textSecondary} />
+              </Pressable>
+            ) : null}
+            <Pressable onPress={handleNewChat} hitSlop={12}>
+              <Feather name="plus" size={24} color={theme.text} />
+            </Pressable>
+          </View>
         </View>
 
         <KeyboardAvoidingView 
@@ -510,6 +585,14 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     marginHorizontal: Spacing.sm,
+  },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  headerButton: {
+    padding: 2,
   },
   headerTitle: {
     textAlign: "center",
