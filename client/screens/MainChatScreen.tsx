@@ -369,7 +369,7 @@ export default function MainChatScreen() {
         <Reanimated.View
           style={[
             styles.inputArea, 
-            { backgroundColor: theme.backgroundRoot },
+            { backgroundColor: theme.backgroundRoot, paddingBottom: insets.bottom + Spacing.sm },
             inputAnimatedStyle,
           ]}
         >
@@ -398,7 +398,7 @@ export default function MainChatScreen() {
               maxLength={10000}
             />
             <Pressable
-              onPress={handleSend}
+              onPress={() => handleSend()}
               style={styles.sendButton}
               disabled={!message.trim() || isLoading}
             >
