@@ -1,0 +1,167 @@
+import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getApiUrl } from "@/lib/queryClient";
+
+interface User {
+  id: string;
+  username: string;
+  email?: string;
+}
+
+interface UserCredits {
+  credits: string;
+  subscriptionTier: string;
+  subscriptionExpiresAt?: string;
+}
+
+interface AuthContextType {
+  user: User | null;
+  credits: UserCredits | null;
+  isLoading: boolean;
+  isOnboarded: boolean;
+  login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  register: (username: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  logout: () => Promise<void>;
+  refreshCredits: () => Promise<void>;
+  completeOnboarding: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const AUTH_STORAGE_KEY = "@axyl_auth";
+const ONBOARDING_KEY = "@axyl_onboarded";
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [credits, setCredits] = useState<UserCredits | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isOnboarded, setIsOnboarded] = useState(false);
+
+  useEffect(() => {
+    loadStoredAuth();
+  }, []);
+
+  const loadStoredAuth = async () => {
+    try {
+      const [authData, onboardedData] = await Promise.all([
+        AsyncStorage.getItem(AUTH_STORAGE_KEY),
+        AsyncStorage.getItem(ONBOARDING_KEY),
+      ]);
+      
+      if (authData) {
+        const parsed = JSON.parse(authData);
+        setUser(parsed.user);
+        await refreshCreditsForUser(parsed.user.id);
+      }
+      
+      setIsOnboarded(onboardedData === "true");
+    } catch (error) {
+      console.error("Failed to load auth:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const refreshCreditsForUser = async (userId: string) => {
+    try {
+      const response = await fetch(new URL(`/api/user/${userId}/credits`, getApiUrl()).toString());
+      if (response.ok) {
+        const data = await response.json();
+        setCredits(data);
+      }
+    } catch (error) {
+      console.error("Failed to refresh credits:", error);
+    }
+  };
+
+  const refreshCredits = async () => {
+    if (user) {
+      await refreshCreditsForUser(user.id);
+    }
+  };
+
+  const login = async (username: string, password: string): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const response = await fetch(new URL("/api/auth/login", getApiUrl()).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        return { success: false, error: data.error || "Login failed" };
+      }
+
+      setUser(data.user);
+      await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user: data.user }));
+      await refreshCreditsForUser(data.user.id);
+      
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: "Connection failed" };
+    }
+  };
+
+  const register = async (username: string, email: string, password: string): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const response = await fetch(new URL("/api/auth/register", getApiUrl()).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, email, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        return { success: false, error: data.error || "Registration failed" };
+      }
+
+      setUser(data.user);
+      await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user: data.user }));
+      await refreshCreditsForUser(data.user.id);
+      
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: "Connection failed" };
+    }
+  };
+
+  const logout = async () => {
+    setUser(null);
+    setCredits(null);
+    await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
+  };
+
+  const completeOnboarding = async () => {
+    setIsOnboarded(true);
+    await AsyncStorage.setItem(ONBOARDING_KEY, "true");
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        credits,
+        isLoading,
+        isOnboarded,
+        login,
+        register,
+        logout,
+        refreshCredits,
+        completeOnboarding,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
+}

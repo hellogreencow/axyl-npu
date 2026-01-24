@@ -1,0 +1,311 @@
+import React, { useState, useEffect } from "react";
+import { View, StyleSheet, Pressable, ScrollView, ActivityIndicator, Linking, Platform } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Haptics from "expo-haptics";
+import { ThemedText } from "@/components/ThemedText";
+import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
+import { Spacing } from "@/constants/theme";
+import { getApiUrl } from "@/lib/queryClient";
+
+const TIERS = [
+  { name: "free", displayName: "free", price: 0, credits: 50, features: ["50 credits/month", "all chat models", "basic images"] },
+  { name: "pro", displayName: "pro", price: 9.99, credits: 1000, features: ["1,000 credits/month", "all image models", "priority support"] },
+  { name: "power", displayName: "power", price: 19.99, credits: 3000, features: ["3,000 credits/month", "mcp servers", "unlimited chats"] },
+  { name: "creator", displayName: "creator", price: 49.99, credits: 10000, features: ["10,000 credits/month", "video generation", "commercial license"] },
+];
+
+const CREDIT_PACKS = [
+  { credits: 100, price: 1.99 },
+  { credits: 500, price: 7.99 },
+  { credits: 1000, price: 14.99 },
+  { credits: 5000, price: 49.99 },
+];
+
+export default function SubscriptionScreen() {
+  const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
+  const { credits, refreshCredits } = useAuth();
+  const [isLoading, setIsLoading] = useState<string | null>(null);
+  const [visitorId, setVisitorId] = useState<string>("");
+
+  useEffect(() => {
+    const id = `visitor_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    setVisitorId(id);
+  }, []);
+
+  const handleSubscribe = async (tierName: string) => {
+    if (tierName === "free") return;
+    
+    setIsLoading(tierName);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    try {
+      const response = await fetch(new URL("/api/stripe/create-checkout-session", getApiUrl()).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          tier: tierName,
+          visitorId,
+          successUrl: `${getApiUrl()}/subscription/success`,
+          cancelUrl: `${getApiUrl()}/subscription/cancel`,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.url) {
+        if (Platform.OS === "web") {
+          window.location.href = data.url;
+        } else {
+          await Linking.openURL(data.url);
+        }
+      }
+    } catch (error) {
+      console.error("Subscription error:", error);
+    } finally {
+      setIsLoading(null);
+    }
+  };
+
+  const handleBuyCredits = async (credits: number) => {
+    setIsLoading(`credits_${credits}`);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    try {
+      const response = await fetch(new URL("/api/stripe/buy-credits", getApiUrl()).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          credits,
+          visitorId,
+          successUrl: `${getApiUrl()}/credits/success`,
+          cancelUrl: `${getApiUrl()}/credits/cancel`,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.url) {
+        if (Platform.OS === "web") {
+          window.location.href = data.url;
+        } else {
+          await Linking.openURL(data.url);
+        }
+      }
+    } catch (error) {
+      console.error("Credits error:", error);
+    } finally {
+      setIsLoading(null);
+    }
+  };
+
+  const handleManageSubscription = async () => {
+    setIsLoading("manage");
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    try {
+      const response = await fetch(new URL("/api/stripe/create-portal-session", getApiUrl()).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          visitorId,
+          returnUrl: `${getApiUrl()}/settings`,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.url) {
+        if (Platform.OS === "web") {
+          window.location.href = data.url;
+        } else {
+          await Linking.openURL(data.url);
+        }
+      }
+    } catch (error) {
+      console.error("Portal error:", error);
+    } finally {
+      setIsLoading(null);
+    }
+  };
+
+  const currentTier = credits?.subscriptionTier || "free";
+  const currentCredits = credits ? parseFloat(credits.credits) : 0;
+
+  return (
+    <ScrollView 
+      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
+      contentContainerStyle={[styles.content, { paddingTop: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }]}
+    >
+      <View style={styles.balanceSection}>
+        <ThemedText style={[styles.balanceLabel, { color: theme.textTertiary }]}>current balance</ThemedText>
+        <ThemedText style={[styles.balance, { color: theme.text }]}>{currentCredits.toFixed(1)} credits</ThemedText>
+        <ThemedText style={[styles.tierLabel, { color: theme.textSecondary }]}>{currentTier} tier</ThemedText>
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+      <ThemedText style={[styles.sectionTitle, { color: theme.textTertiary }]}>plans</ThemedText>
+      
+      {TIERS.map((tier) => (
+        <View key={tier.name} style={styles.tierRow}>
+          <View style={styles.tierInfo}>
+            <View style={styles.tierHeader}>
+              <ThemedText style={[styles.tierName, { color: currentTier === tier.name ? theme.primaryAccent : theme.text }]}>
+                {tier.displayName}
+              </ThemedText>
+              {tier.price > 0 ? (
+                <ThemedText style={[styles.tierPrice, { color: theme.textSecondary }]}>
+                  ${tier.price}/mo
+                </ThemedText>
+              ) : null}
+            </View>
+            <ThemedText style={[styles.tierCredits, { color: theme.textTertiary }]}>
+              {tier.credits.toLocaleString()} credits/month
+            </ThemedText>
+          </View>
+          
+          {currentTier === tier.name ? (
+            <ThemedText style={[styles.currentLabel, { color: theme.primaryAccent }]}>current</ThemedText>
+          ) : tier.price > 0 ? (
+            <Pressable onPress={() => handleSubscribe(tier.name)} disabled={isLoading !== null}>
+              {isLoading === tier.name ? (
+                <ActivityIndicator size="small" color={theme.text} />
+              ) : (
+                <ThemedText style={[styles.upgradeText, { color: theme.text }]}>
+                  {TIERS.findIndex(t => t.name === currentTier) < TIERS.findIndex(t => t.name === tier.name) ? "upgrade" : "switch"}
+                </ThemedText>
+              )}
+            </Pressable>
+          ) : null}
+        </View>
+      ))}
+
+      {currentTier !== "free" ? (
+        <Pressable style={styles.manageButton} onPress={handleManageSubscription} disabled={isLoading !== null}>
+          {isLoading === "manage" ? (
+            <ActivityIndicator size="small" color={theme.textSecondary} />
+          ) : (
+            <ThemedText style={[styles.manageText, { color: theme.textSecondary }]}>manage subscription</ThemedText>
+          )}
+        </Pressable>
+      ) : null}
+
+      <View style={[styles.divider, { backgroundColor: theme.border, marginTop: Spacing.xxl }]} />
+
+      <ThemedText style={[styles.sectionTitle, { color: theme.textTertiary }]}>buy more credits</ThemedText>
+      <ThemedText style={[styles.subtitle, { color: theme.textTertiary }]}>one-time purchase, never expires</ThemedText>
+
+      {CREDIT_PACKS.map((pack) => (
+        <Pressable
+          key={pack.credits}
+          style={styles.packRow}
+          onPress={() => handleBuyCredits(pack.credits)}
+          disabled={isLoading !== null}
+        >
+          <ThemedText style={[styles.packCredits, { color: theme.text }]}>
+            {pack.credits.toLocaleString()} credits
+          </ThemedText>
+          {isLoading === `credits_${pack.credits}` ? (
+            <ActivityIndicator size="small" color={theme.text} />
+          ) : (
+            <ThemedText style={[styles.packPrice, { color: theme.textSecondary }]}>
+              ${pack.price}
+            </ThemedText>
+          )}
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: Spacing.xl,
+  },
+  balanceSection: {
+    alignItems: "center",
+    paddingVertical: Spacing.xl,
+  },
+  balanceLabel: {
+    fontSize: 12,
+    marginBottom: Spacing.xs,
+  },
+  balance: {
+    fontSize: 48,
+    fontWeight: "200",
+    letterSpacing: -1,
+  },
+  tierLabel: {
+    fontSize: 14,
+    marginTop: Spacing.xs,
+  },
+  divider: {
+    height: 1,
+    marginVertical: Spacing.lg,
+  },
+  sectionTitle: {
+    fontSize: 12,
+    marginBottom: Spacing.lg,
+  },
+  subtitle: {
+    fontSize: 12,
+    marginTop: -Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  tierRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+  },
+  tierInfo: {
+    flex: 1,
+  },
+  tierHeader: {
+    flexDirection: "row",
+    alignItems: "baseline",
+  },
+  tierName: {
+    fontSize: 16,
+    fontWeight: "500",
+    marginRight: Spacing.sm,
+  },
+  tierPrice: {
+    fontSize: 14,
+  },
+  tierCredits: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  currentLabel: {
+    fontSize: 12,
+  },
+  upgradeText: {
+    fontSize: 14,
+  },
+  manageButton: {
+    marginTop: Spacing.lg,
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+  },
+  manageText: {
+    fontSize: 14,
+  },
+  packRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+  },
+  packCredits: {
+    fontSize: 16,
+  },
+  packPrice: {
+    fontSize: 14,
+  },
+});
