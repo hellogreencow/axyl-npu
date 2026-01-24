@@ -11,7 +11,6 @@ import {
   PanResponder,
   Platform,
 } from "react-native";
-import { BlurView } from "expo-blur";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -276,14 +275,12 @@ export default function MainChatScreen() {
   return (
     <GestureDetector gesture={edgeSwipeGesture}>
       <ThemedView style={styles.container}>
-        <BlurView
-          intensity={80}
-          tint={theme.backgroundRoot === "#000000" ? "dark" : "light"}
+        <View
           style={[
             styles.header, 
             { 
               paddingTop: insets.top + Spacing.sm, 
-              backgroundColor: theme.backgroundRoot === "#000000" ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.5)" 
+              backgroundColor: theme.backgroundRoot
             }
           ]}
         >
@@ -299,7 +296,7 @@ export default function MainChatScreen() {
           <Pressable onPress={handleNewChat} hitSlop={12}>
             <Feather name="plus" size={24} color={theme.text} />
           </Pressable>
-        </BlurView>
+        </View>
 
         <KeyboardAvoidingView 
         style={styles.keyboardView} 
@@ -342,14 +339,12 @@ export default function MainChatScreen() {
           </View>
         )}
 
-        <BlurView
-          intensity={80}
-          tint={theme.backgroundRoot === "#000000" ? "dark" : "light"}
+        <View
           style={[
             styles.inputArea, 
             { 
               paddingBottom: insets.bottom + Spacing.sm, 
-              backgroundColor: theme.backgroundRoot === "#000000" ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.5)" 
+              backgroundColor: theme.backgroundRoot
             }
           ]}
         >
@@ -385,7 +380,7 @@ export default function MainChatScreen() {
               <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
             </Pressable>
           </View>
-        </BlurView>
+        </View>
       </KeyboardAvoidingView>
 
       {drawerOpen && (
