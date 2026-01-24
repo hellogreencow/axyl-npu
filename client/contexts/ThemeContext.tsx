@@ -16,7 +16,7 @@ const ACCENT_COLORS: Record<AccentColor, string> = {
   yellow: "#EAB308",
 };
 
-export type ThemePreset = "default" | "midnight" | "oled" | "cream" | "ocean" | "forest";
+export type ThemePreset = "default" | "midnight" | "oled" | "cream" | "ocean" | "forest" | "watchfuleye";
 
 interface ThemeColors {
   text: string;
@@ -370,6 +370,60 @@ const THEME_PRESETS: Record<ThemePreset, { light: ThemeColors; dark: ThemeColors
       infoText: "#6EE7B7",
     },
   },
+  watchfuleye: {
+    light: {
+      text: "#1A1A1A",
+      textPrimary: "#1A1A1A",
+      textSecondary: "#4A4A4A",
+      textTertiary: "#7A7A7A",
+      buttonText: "#FFFFFF",
+      tabIconDefault: "#4A4A4A",
+      tabIconSelected: "#1A1A1A",
+      link: "#10A37F",
+      primaryAccent: "#10A37F",
+      backgroundRoot: "#F5F5F5",
+      backgroundDefault: "#ECECEC",
+      backgroundPrimary: "#F5F5F5",
+      backgroundSecondary: "#E0E0E0",
+      backgroundTertiary: "#D0D0D0",
+      border: "#D0D0D0",
+      divider: "#D0D0D0",
+      localIndicator: "#10A37F",
+      cloudIndicator: "#10A37F",
+      destructive: "#EF4444",
+      userBubble: "#E0E0E0",
+      assistantBubble: "#F5F5F5",
+      inputBackground: "#F5F5F5",
+      infoBackground: "#E8F5E9",
+      infoText: "#2E7D32",
+    },
+    dark: {
+      text: "#E8E8E8",
+      textPrimary: "#E8E8E8",
+      textSecondary: "#A0A0A0",
+      textTertiary: "#606060",
+      buttonText: "#FFFFFF",
+      tabIconDefault: "#A0A0A0",
+      tabIconSelected: "#E8E8E8",
+      link: "#10A37F",
+      primaryAccent: "#10A37F",
+      backgroundRoot: "#0A0A0A",
+      backgroundDefault: "#121212",
+      backgroundPrimary: "#121212",
+      backgroundSecondary: "#1E1E1E",
+      backgroundTertiary: "#2A2A2A",
+      border: "#2A2A2A",
+      divider: "#2A2A2A",
+      localIndicator: "#10A37F",
+      cloudIndicator: "#10A37F",
+      destructive: "#EF4444",
+      userBubble: "#1E1E1E",
+      assistantBubble: "#0A0A0A",
+      inputBackground: "#1E1E1E",
+      infoBackground: "#1A3D2E",
+      infoText: "#6EE7B7",
+    },
+  },
 };
 
 interface ThemeSettings {
@@ -378,6 +432,8 @@ interface ThemeSettings {
   accentColor: AccentColor;
   customAccent?: string;
   customText?: string;
+  backgroundImage?: string;
+  backgroundBlur?: number;
 }
 
 interface ThemeContextValue {
@@ -389,6 +445,8 @@ interface ThemeContextValue {
   setAccentColor: (color: AccentColor) => void;
   setCustomAccent: (color: string | undefined) => void;
   setCustomText: (color: string | undefined) => void;
+  setBackgroundImage: (uri: string | undefined) => void;
+  setBackgroundBlur: (blur: number) => void;
   accentColors: typeof ACCENT_COLORS;
   presets: ThemePreset[];
 }
@@ -454,6 +512,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setSettings((s) => ({ ...s, customAccent }));
   const setCustomText = (customText: string | undefined) =>
     setSettings((s) => ({ ...s, customText }));
+  const setBackgroundImage = (backgroundImage: string | undefined) =>
+    setSettings((s) => ({ ...s, backgroundImage }));
+  const setBackgroundBlur = (backgroundBlur: number) =>
+    setSettings((s) => ({ ...s, backgroundBlur }));
 
   return (
     <ThemeContext.Provider
@@ -466,6 +528,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setAccentColor,
         setCustomAccent,
         setCustomText,
+        setBackgroundImage,
+        setBackgroundBlur,
         accentColors: ACCENT_COLORS,
         presets: Object.keys(THEME_PRESETS) as ThemePreset[],
       }}
