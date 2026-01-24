@@ -14,6 +14,7 @@ import {
   ActionSheetIOS,
   Image,
 } from "react-native";
+import { BlurView } from "expo-blur";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { KeyboardAvoidingView, useKeyboardHandler } from "react-native-keyboard-controller";
 import Reanimated, { useSharedValue, useAnimatedStyle } from "react-native-reanimated";
@@ -355,14 +356,32 @@ export default function MainChatScreen() {
     ? require("../../assets/images/logo-white.png")
     : require("../../assets/images/logo-dark.png");
 
+  const hasCustomBackground = !!settings.backgroundImage;
+  const blurIntensity = settings.backgroundBlur ?? 20;
+
   return (
     <GestureDetector gesture={edgeSwipeGesture}>
       <ThemedView style={styles.container}>
-        <Image 
-          source={logoSource} 
-          style={styles.backgroundLogo}
-          resizeMode="contain"
-        />
+        {hasCustomBackground ? (
+          <>
+            <Image 
+              source={{ uri: settings.backgroundImage }} 
+              style={styles.customBackgroundImage}
+              resizeMode="cover"
+            />
+            <BlurView
+              intensity={blurIntensity}
+              tint={isDark ? "dark" : "light"}
+              style={styles.customBackgroundBlur}
+            />
+          </>
+        ) : (
+          <Image 
+            source={logoSource} 
+            style={styles.backgroundLogo}
+            resizeMode="contain"
+          />
+        )}
         <View
           style={[
             styles.header, 
@@ -598,6 +617,16 @@ const styles = StyleSheet.create({
     marginLeft: -100,
     opacity: 0.04,
     zIndex: 0,
+  },
+  customBackgroundImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+    zIndex: 0,
+  },
+  customBackgroundBlur: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 1,
   },
   keyboardView: {
     flex: 1,

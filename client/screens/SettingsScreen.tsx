@@ -1,11 +1,13 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, Pressable, Alert, ScrollView, Modal, ActivityIndicator, FlatList } from "react-native";
+import { View, StyleSheet, Pressable, Alert, ScrollView, Modal, ActivityIndicator, FlatList, Image, Dimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BlurView } from "expo-blur";
 import Slider from "@react-native-community/slider";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
+import * as ImagePicker from "expo-image-picker";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation } from "@react-navigation/native";
 
@@ -32,7 +34,12 @@ const PRESET_OPTIONS: { value: ThemePreset; label: string }[] = [
   { value: "cream", label: "cream" },
   { value: "ocean", label: "ocean" },
   { value: "forest", label: "forest" },
+  { value: "watchfuleye", label: "watchfuleye" },
 ];
+
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+const PREVIEW_WIDTH = SCREEN_WIDTH - Spacing.lg * 2;
+const PREVIEW_HEIGHT = 180;
 
 function hslToHex(h: number, s: number, l: number): string {
   s /= 100;
@@ -49,7 +56,7 @@ function hslToHex(h: number, s: number, l: number): string {
 export default function SettingsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
-  const { theme, settings, setMode, setPreset, setCustomAccent, setCustomText } = useTheme();
+  const { theme, settings, setMode, setPreset, setCustomAccent, setCustomText, setBackgroundImage, setBackgroundBlur } = useTheme();
   const [isImporting, setIsImporting] = useState(false);
   const [importStatus, setImportStatus] = useState("");
   const [showResultsModal, setShowResultsModal] = useState(false);
@@ -58,6 +65,7 @@ export default function SettingsScreen() {
   const [accentHue, setAccentHue] = useState(160);
   const [textHue, setTextHue] = useState(0);
   const [textLightness, setTextLightness] = useState(90);
+  const [blurAmount, setBlurAmount] = useState(settings.backgroundBlur ?? 20);
 
   const importChatGPT = useImportChatGPT();
   const { downloadedModels, selectedModel, serviceStatus } = useLocalModels();
@@ -135,6 +143,33 @@ export default function SettingsScreen() {
     setCustomText(undefined);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, [setCustomAccent, setCustomText]);
+
+  const handlePickBackgroundImage = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets?.[0]) {
+        setBackgroundImage(result.assets[0].uri);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+    } catch (error) {
+      console.error("Image picker error:", error);
+    }
+  };
+
+  const handleClearBackgroundImage = useCallback(() => {
+    setBackgroundImage(undefined);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, [setBackgroundImage]);
+
+  const handleBlurChange = useCallback((value: number) => {
+    setBlurAmount(value);
+    setBackgroundBlur(value);
+  }, [setBackgroundBlur]);
 
   const currentAccentColor = hslToHex(accentHue, 70, 50);
   const currentTextColor = hslToHex(textHue, 10, textLightness);
@@ -229,6 +264,75 @@ export default function SettingsScreen() {
       <Pressable onPress={handleResetColors} style={styles.resetRow}>
         <ThemedText style={{ color: theme.textTertiary }}>reset colors</ThemedText>
       </Pressable>
+
+      <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary, marginTop: Spacing.xl }]}>
+        background image
+      </ThemedText>
+      
+      <View style={styles.backgroundPreviewContainer}>
+        <View style={[styles.backgroundPreview, { backgroundColor: theme.backgroundDefault }]}>
+          {settings.backgroundImage ? (
+            <>
+              <Image
+                source={{ uri: settings.backgroundImage }}
+                style={styles.backgroundPreviewImage}
+                resizeMode="cover"
+              />
+              <BlurView
+                intensity={blurAmount}
+                tint={theme.backgroundRoot === "#000000" || theme.backgroundRoot.toLowerCase().includes("0a0a0a") ? "dark" : "light"}
+                style={styles.blurOverlay}
+              />
+              <View style={styles.previewContent}>
+                <ThemedText style={[styles.previewText, { color: theme.text }]}>
+                  hello, this is a preview
+                </ThemedText>
+                <ThemedText style={[styles.previewSubtext, { color: theme.textSecondary }]}>
+                  blur: {Math.round(blurAmount)}
+                </ThemedText>
+              </View>
+            </>
+          ) : (
+            <View style={styles.previewContent}>
+              <Feather name="image" size={32} color={theme.textTertiary} />
+              <ThemedText style={[styles.previewSubtext, { color: theme.textTertiary, marginTop: Spacing.sm }]}>
+                no image selected
+              </ThemedText>
+            </View>
+          )}
+        </View>
+      </View>
+
+      {settings.backgroundImage ? (
+        <>
+          <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+            blur amount
+          </ThemedText>
+          <Slider
+            style={styles.fullSlider}
+            minimumValue={0}
+            maximumValue={100}
+            value={blurAmount}
+            onValueChange={handleBlurChange}
+            minimumTrackTintColor={theme.primaryAccent}
+            maximumTrackTintColor={theme.backgroundSecondary}
+            thumbTintColor={theme.primaryAccent}
+          />
+          
+          <View style={styles.backgroundButtonRow}>
+            <Pressable onPress={handlePickBackgroundImage} style={styles.backgroundButton}>
+              <ThemedText style={{ color: theme.textSecondary }}>change image</ThemedText>
+            </Pressable>
+            <Pressable onPress={handleClearBackgroundImage} style={styles.backgroundButton}>
+              <ThemedText style={{ color: theme.destructive }}>remove</ThemedText>
+            </Pressable>
+          </View>
+        </>
+      ) : (
+        <Pressable onPress={handlePickBackgroundImage} style={styles.selectImageButton}>
+          <ThemedText style={{ color: theme.textSecondary }}>select image</ThemedText>
+        </Pressable>
+      )}
 
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
@@ -417,5 +521,51 @@ const styles = StyleSheet.create({
     marginTop: Spacing.lg,
     paddingVertical: Spacing.sm,
     alignItems: "center",
+  },
+  backgroundPreviewContainer: {
+    marginTop: Spacing.sm,
+  },
+  backgroundPreview: {
+    width: PREVIEW_WIDTH,
+    height: PREVIEW_HEIGHT,
+    borderRadius: BorderRadius.md,
+    overflow: "hidden",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  backgroundPreviewImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+  },
+  blurOverlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  previewContent: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  previewText: {
+    fontSize: 16,
+    fontFamily: "Manrope_600SemiBold",
+  },
+  previewSubtext: {
+    fontSize: 12,
+  },
+  fullSlider: {
+    width: "100%",
+    height: 40,
+  },
+  backgroundButtonRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: Spacing.sm,
+  },
+  backgroundButton: {
+    paddingVertical: Spacing.sm,
+  },
+  selectImageButton: {
+    marginTop: Spacing.sm,
+    paddingVertical: Spacing.sm,
   },
 });
