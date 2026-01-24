@@ -44,7 +44,6 @@ export async function sendPasswordResetEmail(toEmail: string, resetToken: string
     
     const appUrl = process.env.APP_URL || 'https://axyl.app';
     const resetUrl = `${appUrl}/reset-password?token=${resetToken}`;
-    const logoUrl = `${appUrl}/assets/images/logo-dark.png`;
     
     const result = await client.emails.send({
       from: 'Axyl <noreply@watchfuleye.us>',
@@ -52,9 +51,6 @@ export async function sendPasswordResetEmail(toEmail: string, resetToken: string
       subject: 'Reset your Axyl password',
       html: `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 480px; margin: 0 auto; padding: 40px 20px;">
-          <div style="text-align: center; margin-bottom: 24px;">
-            <img src="${logoUrl}" alt="Axyl" style="width: 80px; height: 80px; border-radius: 16px;" />
-          </div>
           <h1 style="font-size: 28px; font-weight: 200; letter-spacing: 4px; text-align: center; margin-bottom: 8px; color: #0D0D0D;">axyl</h1>
           <p style="font-size: 14px; color: #666; text-align: center; margin-bottom: 32px;">AI Chat Assistant</p>
           
