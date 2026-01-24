@@ -759,6 +759,163 @@ ${context}`;
     }
   });
 
+  app.post("/api/mcp-setup-assist", async (req: Request, res: Response) => {
+    try {
+      const { query, history = [] } = req.body;
+
+      if (!query) {
+        return res.status(400).json({ error: "Query is required" });
+      }
+
+      const searchQuery = `MCP server ${query} model context protocol setup configuration`;
+      const searchData = await searchAndScrape(searchQuery, 3, 2);
+      const context = searchData.results.length > 0 ? buildSearchContext(searchData) : "";
+
+      const mcpServerDatabase = `
+Known MCP Servers and their configurations:
+- Filesystem Server: Access local files. URL: npx -y @anthropics/mcp-filesystem-server (run locally)
+- GitHub Server: Access GitHub repos. URL: npx -y @anthropics/mcp-github (needs GITHUB_TOKEN)
+- Brave Search: Web search. URL: npx -y @anthropics/mcp-brave-search (needs BRAVE_API_KEY)
+- Puppeteer: Browser automation. URL: npx -y @anthropics/mcp-puppeteer
+- SQLite: Query databases. URL: npx -y @anthropics/mcp-sqlite
+- Memory: Knowledge graph. URL: npx -y @anthropics/mcp-memory
+- Postgres: PostgreSQL access. URL: npx -y @anthropics/mcp-postgres (needs DATABASE_URL)
+- Slack: Slack integration. URL: npx -y @anthropics/mcp-slack (needs SLACK_TOKEN)
+- Google Drive: Drive access. URL: npx -y @anthropics/mcp-google-drive
+- Fetch: HTTP requests. URL: npx -y @anthropics/mcp-fetch
+
+WebSocket URL format for local servers: ws://localhost:PORT/mcp
+Default ports: 3001-3010 (increment for each server)`;
+
+      const systemPrompt = `You are an MCP (Model Context Protocol) setup assistant. Help users find and configure MCP servers for their needs.
+
+${mcpServerDatabase}
+
+${context ? `Web search results:\n${context}` : ""}
+
+When suggesting a server, provide a JSON object with this structure:
+{"name": "Server Name", "url": "ws://localhost:PORT/mcp", "description": "What it does"}
+
+Keep responses short and helpful. Focus on practical setup steps.
+If the user describes a capability they need, suggest the most appropriate MCP server.
+Always include realistic WebSocket URLs for local servers.`;
+
+      const messages = [
+        { role: "system" as const, content: systemPrompt },
+        ...history.map((m: { role: string; content: string }) => ({
+          role: m.role as "user" | "assistant",
+          content: m.content,
+        })),
+        { role: "user" as const, content: query },
+      ];
+
+      const completion = await openrouter.chat.completions.create({
+        model: "meta-llama/llama-3.3-70b-instruct",
+        messages,
+        max_tokens: 500,
+      });
+
+      const response = completion.choices[0]?.message?.content || "I couldn't help with that.";
+
+      const jsonMatch = response.match(/\{[^}]*"name"[^}]*"url"[^}]*"description"[^}]*\}/);
+      let suggestedServer = null;
+
+      if (jsonMatch) {
+        try {
+          suggestedServer = JSON.parse(jsonMatch[0]);
+        } catch {
+        }
+      }
+
+      const cleanMessage = response.replace(/\{[^}]*"name"[^}]*"url"[^}]*"description"[^}]*\}/g, "").trim();
+
+      res.json({
+        message: cleanMessage || response,
+        suggestedServer,
+        searchedSources: searchData.results.length,
+      });
+    } catch (error) {
+      console.error("MCP setup assist error:", error);
+      res.status(500).json({ error: "Failed to assist with MCP setup" });
+    }
+  });
+
+  app.post("/api/mcp-test-connection", async (req: Request, res: Response) => {
+    try {
+      const { url } = req.body;
+
+      if (!url) {
+        return res.status(400).json({ success: false, error: "URL is required" });
+      }
+
+      const WebSocket = (await import("ws")).default;
+      
+      const testConnection = (): Promise<{ success: boolean; tools?: string[]; error?: string }> => {
+        return new Promise((resolve) => {
+          const timeout = setTimeout(() => {
+            resolve({ success: false, error: "Connection timeout (10s)" });
+          }, 10000);
+
+          try {
+            const ws = new WebSocket(url);
+            
+            ws.on("open", () => {
+              const initRequest = {
+                jsonrpc: "2.0",
+                id: 1,
+                method: "initialize",
+                params: {
+                  protocolVersion: "2024-11-05",
+                  capabilities: {},
+                  clientInfo: { name: "TestClient", version: "1.0" },
+                },
+              };
+              ws.send(JSON.stringify(initRequest));
+            });
+
+            ws.on("message", (data: Buffer) => {
+              try {
+                const response = JSON.parse(data.toString());
+                if (response.id === 1 && response.result) {
+                  const toolsRequest = {
+                    jsonrpc: "2.0",
+                    id: 2,
+                    method: "tools/list",
+                    params: {},
+                  };
+                  ws.send(JSON.stringify(toolsRequest));
+                } else if (response.id === 2) {
+                  clearTimeout(timeout);
+                  const tools = (response.result?.tools || []).map((t: { name: string }) => t.name);
+                  ws.close();
+                  resolve({ success: true, tools });
+                }
+              } catch {
+              }
+            });
+
+            ws.on("error", (err: Error) => {
+              clearTimeout(timeout);
+              resolve({ success: false, error: err.message });
+            });
+
+            ws.on("close", () => {
+            });
+          } catch (err) {
+            clearTimeout(timeout);
+            resolve({ success: false, error: String(err) });
+          }
+        });
+      };
+
+      const result = await testConnection();
+      res.json(result);
+    } catch (error) {
+      console.error("MCP test connection error:", error);
+      res.status(500).json({ success: false, error: "Failed to test connection" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

@@ -27,6 +27,7 @@ import {
   disconnectFromServer,
   POPULAR_MCP_SERVERS 
 } from "@/lib/mcpClient";
+import { MCPSetupAssistant } from "@/components/MCPSetupAssistant";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -82,6 +83,7 @@ export default function SettingsScreen() {
   const [newServerName, setNewServerName] = useState("");
   const [newServerUrl, setNewServerUrl] = useState("");
   const [mcpConnecting, setMcpConnecting] = useState<string | null>(null);
+  const [mcpViewMode, setMcpViewMode] = useState<"servers" | "assistant">("assistant");
 
   useEffect(() => {
     loadMCPServers();
@@ -583,108 +585,125 @@ export default function SettingsScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.mcpModal, { backgroundColor: theme.backgroundSecondary }]}>
-            <View style={styles.mcpModalHeader}>
-              <ThemedText style={{ fontSize: 18, fontWeight: "600" }}>mcp servers</ThemedText>
-              <Pressable onPress={() => setShowMCPModal(false)} hitSlop={8}>
-                <Feather name="x" size={24} color={theme.text} />
+            <View style={styles.mcpTabs}>
+              <Pressable
+                style={[
+                  styles.mcpTab,
+                  mcpViewMode === "assistant" && { borderBottomColor: theme.primaryAccent, borderBottomWidth: 2 },
+                ]}
+                onPress={() => setMcpViewMode("assistant")}
+              >
+                <Feather name="cpu" size={14} color={mcpViewMode === "assistant" ? theme.primaryAccent : theme.textSecondary} />
+                <ThemedText style={{ color: mcpViewMode === "assistant" ? theme.text : theme.textSecondary, fontSize: 13 }}>
+                  ai setup
+                </ThemedText>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.mcpTab,
+                  mcpViewMode === "servers" && { borderBottomColor: theme.primaryAccent, borderBottomWidth: 2 },
+                ]}
+                onPress={() => setMcpViewMode("servers")}
+              >
+                <Feather name="server" size={14} color={mcpViewMode === "servers" ? theme.primaryAccent : theme.textSecondary} />
+                <ThemedText style={{ color: mcpViewMode === "servers" ? theme.text : theme.textSecondary, fontSize: 13 }}>
+                  servers ({mcpServers.length})
+                </ThemedText>
               </Pressable>
             </View>
 
-            <ThemedText style={{ color: theme.textSecondary, fontSize: 12, marginBottom: Spacing.md }}>
-              connect to model context protocol servers
-            </ThemedText>
-
-            {mcpServers.length > 0 ? (
-              <View style={styles.mcpServersList}>
-                {mcpServers.map((server) => (
-                  <View key={server.id} style={[styles.mcpServerRow, { backgroundColor: theme.backgroundDefault }]}>
-                    <View style={{ flex: 1 }}>
-                      <ThemedText style={{ fontWeight: "500" }}>{server.name}</ThemedText>
-                      <ThemedText style={{ color: theme.textTertiary, fontSize: 11 }} numberOfLines={1}>
-                        {server.url}
-                      </ThemedText>
-                    </View>
-                    <View style={styles.mcpServerActions}>
-                      <Pressable 
-                        onPress={() => handleConnectMCP(server)}
-                        style={[styles.mcpActionBtn, { backgroundColor: server.status === "connected" ? theme.localIndicator + "20" : theme.backgroundSecondary }]}
-                      >
-                        <Feather 
-                          name={server.status === "connected" ? "link-2" : "link"} 
-                          size={14} 
-                          color={server.status === "connected" ? theme.localIndicator : theme.textSecondary} 
-                        />
-                      </Pressable>
-                      <Pressable 
-                        onPress={() => handleRemoveMCP(server)}
-                        style={[styles.mcpActionBtn, { backgroundColor: theme.backgroundSecondary }]}
-                      >
-                        <Feather name="trash-2" size={14} color={theme.destructive} />
-                      </Pressable>
-                    </View>
-                  </View>
-                ))}
-              </View>
+            {mcpViewMode === "assistant" ? (
+              <MCPSetupAssistant
+                onServerAdded={async () => {
+                  await loadMCPServers();
+                }}
+                onClose={() => setShowMCPModal(false)}
+              />
             ) : (
-              <ThemedText style={{ color: theme.textTertiary, textAlign: "center", paddingVertical: Spacing.lg }}>
-                no servers configured
-              </ThemedText>
-            )}
+              <ScrollView style={styles.mcpServersView} showsVerticalScrollIndicator={false}>
+                {mcpServers.length > 0 ? (
+                  <View style={styles.mcpServersList}>
+                    {mcpServers.map((server) => (
+                      <View key={server.id} style={[styles.mcpServerRow, { backgroundColor: theme.backgroundDefault }]}>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.xs }}>
+                            <ThemedText style={{ fontWeight: "500" }}>{server.name}</ThemedText>
+                            {server.status === "connected" ? (
+                              <View style={[styles.statusDot, { backgroundColor: theme.localIndicator }]} />
+                            ) : null}
+                          </View>
+                          <ThemedText style={{ color: theme.textTertiary, fontSize: 11 }} numberOfLines={1}>
+                            {server.url}
+                          </ThemedText>
+                          {server.tools && server.tools.length > 0 ? (
+                            <ThemedText style={{ color: theme.primaryAccent, fontSize: 10, marginTop: 2 }}>
+                              {server.tools.length} tools available
+                            </ThemedText>
+                          ) : null}
+                        </View>
+                        <View style={styles.mcpServerActions}>
+                          <Pressable 
+                            onPress={() => handleConnectMCP(server)}
+                            style={[styles.mcpActionBtn, { backgroundColor: server.status === "connected" ? theme.localIndicator + "20" : theme.backgroundSecondary }]}
+                          >
+                            <Feather 
+                              name={server.status === "connected" ? "link-2" : "link"} 
+                              size={14} 
+                              color={server.status === "connected" ? theme.localIndicator : theme.textSecondary} 
+                            />
+                          </Pressable>
+                          <Pressable 
+                            onPress={() => handleRemoveMCP(server)}
+                            style={[styles.mcpActionBtn, { backgroundColor: theme.backgroundSecondary }]}
+                          >
+                            <Feather name="trash-2" size={14} color={theme.destructive} />
+                          </Pressable>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                ) : (
+                  <View style={{ alignItems: "center", paddingVertical: Spacing.xl }}>
+                    <Feather name="server" size={32} color={theme.textTertiary} />
+                    <ThemedText style={{ color: theme.textTertiary, marginTop: Spacing.sm }}>
+                      no servers configured
+                    </ThemedText>
+                    <ThemedText style={{ color: theme.textTertiary, fontSize: 12 }}>
+                      use ai setup to add servers
+                    </ThemedText>
+                  </View>
+                )}
 
-            <View style={[styles.mcpDivider, { backgroundColor: theme.border }]} />
-
-            <ThemedText style={{ color: theme.textSecondary, fontSize: 11, marginBottom: Spacing.sm }}>
-              add new server
-            </ThemedText>
-            <TextInput
-              value={newServerName}
-              onChangeText={setNewServerName}
-              placeholder="server name"
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.mcpInput, { backgroundColor: theme.backgroundDefault, color: theme.text }]}
-            />
-            <TextInput
-              value={newServerUrl}
-              onChangeText={setNewServerUrl}
-              placeholder="ws://localhost:3001/mcp"
-              placeholderTextColor={theme.textTertiary}
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={[styles.mcpInput, { backgroundColor: theme.backgroundDefault, color: theme.text }]}
-            />
-            <Pressable 
-              onPress={handleAddMCPServer}
-              style={[styles.mcpAddBtn, { backgroundColor: theme.primaryAccent }]}
-            >
-              <Feather name="plus" size={16} color="#FFFFFF" />
-              <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", marginLeft: Spacing.xs }}>add server</ThemedText>
-            </Pressable>
-
-            {POPULAR_MCP_SERVERS.length > 0 ? (
-              <>
                 <View style={[styles.mcpDivider, { backgroundColor: theme.border }]} />
+
                 <ThemedText style={{ color: theme.textSecondary, fontSize: 11, marginBottom: Spacing.sm }}>
-                  popular servers
+                  add manually
                 </ThemedText>
-                {POPULAR_MCP_SERVERS.slice(0, 3).map((server) => (
-                  <Pressable
-                    key={server.name}
-                    style={[styles.mcpPopularRow, { backgroundColor: theme.backgroundDefault }]}
-                    onPress={async () => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      await addMCPServer(server.name, server.url, server.description);
-                      await loadMCPServers();
-                    }}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <ThemedText style={{ fontWeight: "500", fontSize: 13 }}>{server.name}</ThemedText>
-                      <ThemedText style={{ color: theme.textTertiary, fontSize: 11 }}>{server.description}</ThemedText>
-                    </View>
-                    <Feather name="plus" size={16} color={theme.primaryAccent} />
-                  </Pressable>
-                ))}
-              </>
-            ) : null}
+                <TextInput
+                  value={newServerName}
+                  onChangeText={setNewServerName}
+                  placeholder="server name"
+                  placeholderTextColor={theme.textTertiary}
+                  style={[styles.mcpInput, { backgroundColor: theme.backgroundDefault, color: theme.text }]}
+                />
+                <TextInput
+                  value={newServerUrl}
+                  onChangeText={setNewServerUrl}
+                  placeholder="ws://localhost:3001/mcp"
+                  placeholderTextColor={theme.textTertiary}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={[styles.mcpInput, { backgroundColor: theme.backgroundDefault, color: theme.text }]}
+                />
+                <Pressable 
+                  onPress={handleAddMCPServer}
+                  style={[styles.mcpAddBtn, { backgroundColor: theme.primaryAccent }]}
+                >
+                  <Feather name="plus" size={16} color="#FFFFFF" />
+                  <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", marginLeft: Spacing.xs }}>add server</ThemedText>
+                </Pressable>
+              </ScrollView>
+            )}
           </View>
         </View>
       </Modal>
@@ -880,5 +899,27 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     borderRadius: BorderRadius.sm,
     marginBottom: Spacing.xs,
+  },
+  mcpTabs: {
+    flexDirection: "row",
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(128,128,128,0.2)",
+    marginBottom: Spacing.md,
+  },
+  mcpTab: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm,
+  },
+  mcpServersView: {
+    flex: 1,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
 });
