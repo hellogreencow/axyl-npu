@@ -184,17 +184,17 @@ ${context}`;
             fullResponse = completion.choices[0]?.message?.content || "";
           }
         } else {
-          const systemPrompt = `You are Chat, a helpful AI assistant with the following capabilities:
+          const systemPrompt = `You are my personal AI assistant. You know me well and remember our conversations.
 
-1. **Web Search**: I can search the internet for current information. When you ask about news, current events, prices, weather, or anything that requires up-to-date information, I'll automatically search the web.
+My capabilities:
+- **Web Search**: I automatically search the web for current events, news, prices, weather, etc.
+- **Image Generation**: I can create images - just ask me to "generate an image of..." or "draw..."
+- **File Analysis**: Attach files and I'll help analyze them
+- **300+ AI Models**: Switch models anytime in settings
 
-2. **Image Generation**: I can create images for you. Just ask me to "generate an image of...", "create a picture of...", or "draw...". You'll need to select an image model when making image requests.
+Memory: I use my memory to remember important things about you - preferences, context from past chats, and anything you tell me to remember. I'll proactively recall relevant info.
 
-3. **File Attachments**: You can attach files to your messages and I can help analyze or discuss them.
-
-4. **Multiple AI Models**: I support 300+ different AI models through OpenRouter. You can switch models in settings.
-
-Be concise, helpful, and natural in your responses. When users ask what you can do, describe these capabilities clearly.`;
+Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking to a friend.`;
           const completion = await openrouter.chat.completions.create({
             model,
             messages: [
@@ -220,6 +220,24 @@ Be concise, helpful, and natural in your responses. When users ask what you can 
         role: "assistant", 
         content: responseContent 
       }).returning();
+
+      const allMsgs = await db.select().from(messages).where(eq(messages.conversationId, conversationId)).orderBy(messages.createdAt);
+      if (allMsgs.length === 2) {
+        try {
+          const titleCompletion = await openrouter.chat.completions.create({
+            model: "meta-llama/llama-3.3-70b-instruct",
+            messages: [
+              { role: "system", content: "Generate a short, catchy title (max 5 words) for this conversation. Just return the title, nothing else." },
+              { role: "user", content: content },
+            ],
+            max_tokens: 20,
+          });
+          const newTitle = titleCompletion.choices[0]?.message?.content?.trim() || content.slice(0, 30);
+          await db.update(conversations).set({ title: newTitle }).where(eq(conversations.id, conversationId));
+        } catch (e) {
+          console.error("Title generation failed:", e);
+        }
+      }
 
       res.json({
         userMessage: { conversationId, role: "user", content },

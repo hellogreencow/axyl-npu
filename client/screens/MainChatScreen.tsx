@@ -25,6 +25,7 @@ import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { MarkdownText } from "@/components/MarkdownText";
+import { ModelPicker } from "@/components/ModelPicker";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing } from "@/constants/theme";
 import {
@@ -50,6 +51,7 @@ export default function MainChatScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | null>(null);
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
+  const [selectedModel, setSelectedModel] = useState("meta-llama/llama-3.3-70b-instruct");
 
   const drawerAnim = useRef(new Animated.Value(-getDrawerWidth())).current;
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -180,7 +182,7 @@ export default function MainChatScreen() {
       if (!convId) {
         const newConv = await createConversation.mutateAsync({
           title: userMessage.slice(0, 50) + (userMessage.length > 50 ? "..." : ""),
-          model: "meta-llama/llama-3.3-70b-instruct",
+          model: selectedModel,
         });
         convId = newConv.id;
         setCurrentConversationId(convId);
@@ -192,7 +194,7 @@ export default function MainChatScreen() {
       await sendMessage.mutateAsync({
         conversationId: convId!,
         content: messageContent,
-        model: "meta-llama/llama-3.3-70b-instruct",
+        model: selectedModel,
       });
 
       refetchConversation();
@@ -234,8 +236,8 @@ export default function MainChatScreen() {
     
     if (isUser) {
       return (
-        <View style={[styles.messageBubble, styles.userBubble, { backgroundColor: theme.primaryAccent }]}>
-          <ThemedText style={[styles.messageText, { color: "#fff" }]}>
+        <View style={styles.userMessage}>
+          <ThemedText style={[styles.messageText, { color: theme.textSecondary }]}>
             {item.content}
           </ThemedText>
         </View>
@@ -254,14 +256,16 @@ export default function MainChatScreen() {
   const renderConversationItem = ({ item }: { item: Conversation }) => (
     <SwipeableRow onDelete={() => handleDeleteConversation(item.id)}>
       <Pressable
-        style={[
-          styles.conversationItem,
-          { backgroundColor: theme.backgroundSecondary },
-          currentConversationId === item.id && { backgroundColor: theme.primaryAccent + "20" },
-        ]}
+        style={styles.conversationItem}
         onPress={() => handleSelectConversation(item.id)}
       >
-        <ThemedText numberOfLines={1} style={styles.conversationTitle}>
+        <ThemedText 
+          numberOfLines={1} 
+          style={[
+            styles.conversationTitle,
+            currentConversationId === item.id && { color: theme.primaryAccent }
+          ]}
+        >
           {item.title}
         </ThemedText>
       </Pressable>
@@ -275,9 +279,12 @@ export default function MainChatScreen() {
           <Pressable onPress={openDrawer} hitSlop={12}>
             <Feather name="menu" size={24} color={theme.text} />
           </Pressable>
-          <ThemedText type="h3" style={styles.headerTitle}>
-            {currentConversation?.title || "New Chat"}
-          </ThemedText>
+          <View style={styles.headerCenter}>
+            <ThemedText type="h3" style={styles.headerTitle} numberOfLines={1}>
+              {currentConversation?.title || "New Chat"}
+            </ThemedText>
+            <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
+          </View>
           <Pressable onPress={handleNewChat} hitSlop={12}>
             <Feather name="plus" size={24} color={theme.text} />
           </Pressable>
@@ -333,7 +340,7 @@ export default function MainChatScreen() {
               </Pressable>
             </View>
           ) : null}
-          <View style={[styles.inputRow, { backgroundColor: theme.backgroundSecondary }]}>
+          <View style={[styles.inputRow, { borderBottomColor: theme.border }]}>
             <Pressable onPress={handlePickFile} style={styles.attachButton}>
               <Feather name="plus" size={20} color={theme.textSecondary} />
             </Pressable>
@@ -348,13 +355,10 @@ export default function MainChatScreen() {
             />
             <Pressable
               onPress={handleSend}
-              style={[
-                styles.sendButton,
-                { backgroundColor: message.trim() ? theme.primaryAccent : theme.backgroundTertiary },
-              ]}
+              style={styles.sendButton}
               disabled={!message.trim() || isLoading}
             >
-              <Feather name="arrow-up" size={18} color={message.trim() ? "#fff" : theme.textSecondary} />
+              <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
             </Pressable>
           </View>
         </View>
@@ -473,28 +477,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.md,
   },
-  headerTitle: {
+  headerCenter: {
     flex: 1,
+    alignItems: "center",
+    marginHorizontal: Spacing.sm,
+  },
+  headerTitle: {
     textAlign: "center",
-    marginHorizontal: Spacing.md,
+    marginBottom: 2,
   },
   messagesList: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
   },
-  messageBubble: {
-    maxWidth: "85%",
-    padding: Spacing.md,
-    borderRadius: 18,
-    marginBottom: Spacing.sm,
-  },
-  userBubble: {
+  userMessage: {
     alignSelf: "flex-end",
-    borderBottomRightRadius: 4,
-  },
-  assistantBubble: {
-    alignSelf: "flex-start",
-    borderBottomLeftRadius: 4,
+    maxWidth: "90%",
+    marginBottom: Spacing.md,
   },
   messageText: {
     fontSize: 16,
@@ -529,9 +528,7 @@ const styles = StyleSheet.create({
   inputRow: {
     flexDirection: "row",
     alignItems: "flex-end",
-    borderRadius: 24,
-    paddingLeft: Spacing.xs,
-    paddingRight: Spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     paddingVertical: Spacing.xs,
   },
   attachButton: {
@@ -544,11 +541,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   sendButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
+    padding: Spacing.sm,
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,
@@ -577,10 +570,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   conversationItem: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    borderRadius: 12,
-    marginBottom: Spacing.xs,
+    paddingVertical: Spacing.sm,
   },
   conversationTitle: {
     fontSize: 15,
