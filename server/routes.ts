@@ -647,7 +647,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       try {
         // Get memories for context
-        const allMemories = await db.select().from(memories).orderBy(desc(memories.createdAt)).limit(20);
+        const allMemories = userId 
+          ? await db.select().from(memories).where(eq(memories.userId, userId)).orderBy(desc(memories.createdAt)).limit(20)
+          : await db.select().from(memories).orderBy(desc(memories.createdAt)).limit(20);
         const memoryContext = allMemories.length > 0 
           ? `\n\nThings I remember about you:\n${allMemories.map(m => `- ${m.content}`).join('\n')}`
           : "";
@@ -817,7 +819,7 @@ ${context}`;
         if (match) {
           const memoryContent = match[1].trim().replace(/[.!?]+$/, '');
           if (memoryContent.length > 3) {
-            await db.insert(memories).values({ content: memoryContent, category: "user_preference" });
+            await db.insert(memories).values({ content: memoryContent, category: "user_preference", userId });
             break;
           }
         }
@@ -912,7 +914,7 @@ ${context}`;
 
   app.post("/api/import-chatgpt", async (req: Request, res: Response) => {
     try {
-      const { data, extractMemories = true } = req.body;
+      const { data, extractMemories = true, userId } = req.body;
       
       if (!Array.isArray(data)) {
         return res.status(400).json({ error: "Invalid data format" });
@@ -1017,6 +1019,7 @@ ${messages.join("\n---\n")}`;
             await db.insert(memories).values({
               content: fact,
               category: "imported_insight",
+              userId,
             });
             extractedMemories.push(fact);
           }
