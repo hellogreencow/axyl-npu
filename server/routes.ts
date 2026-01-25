@@ -9,7 +9,7 @@ import { db } from "./db";
 import { conversations, messages, memories, userCredits, creditTransactions, users, passwordResetTokens, mcpServers } from "@shared/schema";
 import { eq, desc, sql, inArray } from "drizzle-orm";
 import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./webSearch";
-import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS } from "./pricing";
+import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS, calculateCreditsFromTokens } from "./pricing";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 
@@ -51,6 +51,81 @@ const openrouter = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY,
 });
 
+// Check if user has enough credits (pre-check before API call)
+async function checkCredits(userId: string, minCredits: number = 0.1): Promise<{ success: boolean; error?: string; currentCredits?: number }> {
+  try {
+    let [userCredit] = await db.select().from(userCredits).where(eq(userCredits.visitorId, userId));
+    
+    if (!userCredit) {
+      await db.insert(userCredits).values({
+        visitorId: userId,
+        credits: "50",
+        subscriptionTier: "free",
+      });
+      return { success: true, currentCredits: 50 };
+    }
+    
+    const currentCredits = parseFloat(userCredit.credits);
+    
+    if (userCredit.subscriptionTier === "unlimited") {
+      return { success: true, currentCredits: 999999 };
+    }
+    
+    if (currentCredits < minCredits) {
+      return { success: false, error: "insufficient credits" };
+    }
+    
+    return { success: true, currentCredits };
+  } catch (error) {
+    console.error("Credit check error:", error);
+    return { success: false, error: "failed to check credits" };
+  }
+}
+
+// Deduct credits based on actual token usage (for chat)
+async function deductCreditsFromUsage(
+  userId: string, 
+  modelId: string, 
+  promptTokens: number, 
+  completionTokens: number
+): Promise<{ success: boolean; error?: string; creditsUsed?: number }> {
+  try {
+    const creditsToDeduct = calculateCreditsFromTokens(modelId, promptTokens, completionTokens);
+    
+    const [userCredit] = await db.select().from(userCredits).where(eq(userCredits.visitorId, userId));
+    
+    if (!userCredit) {
+      return { success: false, error: "user not found" };
+    }
+    
+    if (userCredit.subscriptionTier === "unlimited") {
+      return { success: true, creditsUsed: 0 };
+    }
+    
+    const currentCredits = parseFloat(userCredit.credits);
+    const newCredits = Math.max(0, currentCredits - creditsToDeduct).toFixed(2);
+    
+    await db.update(userCredits)
+      .set({ credits: newCredits, updatedAt: new Date() })
+      .where(eq(userCredits.visitorId, userId));
+    
+    const modelPrice = getModelPrice(modelId);
+    await db.insert(creditTransactions).values({
+      visitorId: userId,
+      amount: (-creditsToDeduct).toString(),
+      action: "chat",
+      model: modelId,
+      description: `${promptTokens + completionTokens} tokens using ${modelPrice?.modelName || modelId}`,
+    });
+    
+    return { success: true, creditsUsed: creditsToDeduct };
+  } catch (error) {
+    console.error("Credit deduction error:", error);
+    return { success: false, error: "failed to process credits" };
+  }
+}
+
+// Deduct flat-rate credits for images/video
 async function deductCredits(userId: string, modelId: string, action: "chat" | "image" | "video"): Promise<{ success: boolean; error?: string; creditsUsed?: number }> {
   try {
     const modelPrice = getModelPrice(modelId);
@@ -490,14 +565,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const conversationId = parseInt(req.params.id as string);
       const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, userId, attachments } = req.body;
 
+      // Pre-check credits before making API calls
       if (userId) {
-        const actionType = imageModel ? "image" : "chat";
-        const modelToCharge = imageModel || model;
-        const creditResult = await deductCredits(userId, modelToCharge, actionType);
-        if (!creditResult.success) {
-          return res.status(402).json({ error: creditResult.error || "insufficient credits" });
+        const isImageGeneration = !!imageModel;
+        
+        if (isImageGeneration) {
+          // For images, deduct flat rate upfront
+          const creditResult = await deductCredits(userId, imageModel, "image");
+          if (!creditResult.success) {
+            return res.status(402).json({ error: creditResult.error || "insufficient credits" });
+          }
+        } else {
+          // For chat, just check they have some credits (we'll bill after based on usage)
+          const creditCheck = await checkCredits(userId, 0.01);
+          if (!creditCheck.success) {
+            return res.status(402).json({ error: creditCheck.error || "insufficient credits" });
+          }
         }
       }
+      
+      // Track token usage for post-billing
+      let tokenUsage = { promptTokens: 0, completionTokens: 0 };
 
       await db.insert(messages).values({ conversationId, role: "user", content, attachments });
       await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, conversationId));
@@ -603,6 +691,12 @@ ${context}`;
             });
 
             fullResponse = completion.choices[0]?.message?.content || "";
+            
+            // Capture token usage
+            if (completion.usage) {
+              tokenUsage.promptTokens = completion.usage.prompt_tokens || 0;
+              tokenUsage.completionTokens = completion.usage.completion_tokens || 0;
+            }
           } else {
             actionType = "text";
             progressSteps.push("search unavailable, using knowledge");
@@ -619,6 +713,12 @@ ${context}`;
             });
 
             fullResponse = completion.choices[0]?.message?.content || "";
+            
+            // Capture token usage
+            if (completion.usage) {
+              tokenUsage.promptTokens = completion.usage.prompt_tokens || 0;
+              tokenUsage.completionTokens = completion.usage.completion_tokens || 0;
+            }
           }
         } else {
           const allMemories = await db.select().from(memories).orderBy(desc(memories.createdAt)).limit(20);
@@ -665,10 +765,29 @@ Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking t
           });
 
           fullResponse = completion.choices[0]?.message?.content || "";
+          
+          // Capture token usage for billing
+          if (completion.usage) {
+            tokenUsage.promptTokens = completion.usage.prompt_tokens || 0;
+            tokenUsage.completionTokens = completion.usage.completion_tokens || 0;
+          }
         }
       } catch (aiError) {
         console.error("AI API error:", aiError);
         fullResponse = "I apologize, but I encountered an error processing your request. Please try again.";
+      }
+      
+      // Bill for actual token usage (chat only - images are flat rate)
+      if (userId && tokenUsage.promptTokens + tokenUsage.completionTokens > 0 && !imageModel) {
+        const billingResult = await deductCreditsFromUsage(
+          userId, 
+          model, 
+          tokenUsage.promptTokens, 
+          tokenUsage.completionTokens
+        );
+        if (billingResult.creditsUsed) {
+          console.log(`Billed ${billingResult.creditsUsed} credits for ${tokenUsage.promptTokens + tokenUsage.completionTokens} tokens`);
+        }
       }
 
       const rememberPatterns = [

@@ -450,13 +450,13 @@ export default function MainChatScreen() {
       </KeyboardAvoidingView>
 
       <BlurView
-        intensity={60}
+        intensity={80}
         tint={isDark ? "dark" : "light"}
-        style={[styles.topBlur, { height: insets.top + 60 }]}
+        style={[styles.topBlur, { height: insets.top + 56 }]}
       />
 
       <View style={[styles.floatingControls, { top: insets.top + Spacing.sm }]}>
-        <Pressable onPress={handleOpenDrawer} hitSlop={12} style={[styles.floatingButton, { backgroundColor: theme.backgroundSecondary }]}>
+        <Pressable onPress={handleOpenDrawer} hitSlop={12} style={styles.floatingButton}>
           <Feather name="menu" size={22} color={theme.text} />
         </Pressable>
         <View style={styles.floatingCenter}>
@@ -464,11 +464,11 @@ export default function MainChatScreen() {
         </View>
         <View style={styles.floatingRight}>
           {currentConversation ? (
-            <Pressable onPress={handleExportChat} hitSlop={12} style={[styles.floatingButton, { backgroundColor: theme.backgroundSecondary, marginRight: Spacing.xs }]}>
-              <Feather name="share" size={18} color={theme.textSecondary} />
+            <Pressable onPress={handleExportChat} hitSlop={12} style={[styles.floatingButton, { marginRight: Spacing.xs }]}>
+              <Feather name="share" size={18} color={theme.text} />
             </Pressable>
           ) : null}
-          <Pressable onPress={handleNewChat} hitSlop={12} style={[styles.floatingButton, { backgroundColor: theme.backgroundSecondary }]}>
+          <Pressable onPress={handleNewChat} hitSlop={12} style={styles.floatingButton}>
             <Feather name="plus" size={22} color={theme.text} />
           </Pressable>
         </View>

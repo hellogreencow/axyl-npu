@@ -5,8 +5,10 @@ export interface ModelPrice {
   modelId: string;
   modelName: string;
   category: "chat" | "image" | "video";
-  apiCostPerUse: number; // What we pay
-  creditsPerUse: number; // What user pays (apiCost / 0.6 for 40% margin)
+  apiCostPerUse: number; // What we pay (for images/video)
+  creditsPerUse: number; // What user pays for images/video
+  promptPricePerMillion?: number; // $/1M input tokens
+  completionPricePerMillion?: number; // $/1M output tokens
   provider: string;
 }
 
@@ -19,25 +21,48 @@ export const COST_RATIO = 1 - MARGIN; // 0.6
 
 // Calculate credits needed for a given API cost (with 40% margin)
 export function calculateCredits(apiCost: number): number {
-  return Math.ceil((apiCost / CREDIT_VALUE) / COST_RATIO * 10) / 10;
+  return Math.ceil((apiCost / CREDIT_VALUE) / COST_RATIO * 100) / 100;
 }
 
-// Chat models - priced per 1K tokens average usage
+// Calculate credits from actual token usage
+export function calculateCreditsFromTokens(
+  modelId: string,
+  promptTokens: number,
+  completionTokens: number
+): number {
+  const model = getModelPrice(modelId);
+  
+  // Default pricing if model not found (based on GPT-4o-mini pricing)
+  const promptPrice = model?.promptPricePerMillion ?? 0.15;
+  const completionPrice = model?.completionPricePerMillion ?? 0.6;
+  
+  // Calculate actual API cost
+  const promptCost = (promptTokens / 1_000_000) * promptPrice;
+  const completionCost = (completionTokens / 1_000_000) * completionPrice;
+  const totalApiCost = promptCost + completionCost;
+  
+  // Apply margin and convert to credits (minimum 0.01 credit)
+  return Math.max(0.01, calculateCredits(totalApiCost));
+}
+
+// Chat models - priced per 1M tokens (OpenRouter pricing)
 export const CHAT_MODELS: ModelPrice[] = [
   // Free/cheap models
-  { modelId: "meta-llama/llama-3.3-70b-instruct", modelName: "Llama 3.3 70B", category: "chat", apiCostPerUse: 0.001, creditsPerUse: 0.2, provider: "Meta" },
-  { modelId: "google/gemini-2.0-flash-001", modelName: "Gemini 2.0 Flash", category: "chat", apiCostPerUse: 0.0005, creditsPerUse: 0.1, provider: "Google" },
-  { modelId: "deepseek/deepseek-chat-v3-0324", modelName: "DeepSeek V3", category: "chat", apiCostPerUse: 0.0003, creditsPerUse: 0.1, provider: "DeepSeek" },
+  { modelId: "meta-llama/llama-3.3-70b-instruct", modelName: "Llama 3.3 70B", category: "chat", apiCostPerUse: 0.001, creditsPerUse: 0.2, promptPricePerMillion: 0.4, completionPricePerMillion: 0.4, provider: "Meta" },
+  { modelId: "google/gemini-2.0-flash-001", modelName: "Gemini 2.0 Flash", category: "chat", apiCostPerUse: 0.0005, creditsPerUse: 0.1, promptPricePerMillion: 0.1, completionPricePerMillion: 0.4, provider: "Google" },
+  { modelId: "deepseek/deepseek-chat-v3-0324", modelName: "DeepSeek V3", category: "chat", apiCostPerUse: 0.0003, creditsPerUse: 0.1, promptPricePerMillion: 0.27, completionPricePerMillion: 1.1, provider: "DeepSeek" },
   
   // Mid-tier models
-  { modelId: "anthropic/claude-3.5-sonnet", modelName: "Claude 3.5 Sonnet", category: "chat", apiCostPerUse: 0.006, creditsPerUse: 1, provider: "Anthropic" },
-  { modelId: "openai/gpt-4o", modelName: "GPT-4o", category: "chat", apiCostPerUse: 0.005, creditsPerUse: 0.9, provider: "OpenAI" },
-  { modelId: "openai/gpt-4o-mini", modelName: "GPT-4o Mini", category: "chat", apiCostPerUse: 0.0003, creditsPerUse: 0.1, provider: "OpenAI" },
+  { modelId: "anthropic/claude-3.5-sonnet", modelName: "Claude 3.5 Sonnet", category: "chat", apiCostPerUse: 0.006, creditsPerUse: 1, promptPricePerMillion: 3, completionPricePerMillion: 15, provider: "Anthropic" },
+  { modelId: "anthropic/claude-sonnet-4", modelName: "Claude Sonnet 4", category: "chat", apiCostPerUse: 0.006, creditsPerUse: 1, promptPricePerMillion: 3, completionPricePerMillion: 15, provider: "Anthropic" },
+  { modelId: "openai/gpt-4o", modelName: "GPT-4o", category: "chat", apiCostPerUse: 0.005, creditsPerUse: 0.9, promptPricePerMillion: 2.5, completionPricePerMillion: 10, provider: "OpenAI" },
+  { modelId: "openai/gpt-4o-mini", modelName: "GPT-4o Mini", category: "chat", apiCostPerUse: 0.0003, creditsPerUse: 0.1, promptPricePerMillion: 0.15, completionPricePerMillion: 0.6, provider: "OpenAI" },
   
   // Premium models
-  { modelId: "anthropic/claude-3.5-opus", modelName: "Claude 3.5 Opus", category: "chat", apiCostPerUse: 0.03, creditsPerUse: 5, provider: "Anthropic" },
-  { modelId: "openai/gpt-4-turbo", modelName: "GPT-4 Turbo", category: "chat", apiCostPerUse: 0.02, creditsPerUse: 3.5, provider: "OpenAI" },
-  { modelId: "openai/o1", modelName: "o1 Reasoning", category: "chat", apiCostPerUse: 0.03, creditsPerUse: 5, provider: "OpenAI" },
+  { modelId: "anthropic/claude-opus-4", modelName: "Claude Opus 4", category: "chat", apiCostPerUse: 0.03, creditsPerUse: 5, promptPricePerMillion: 15, completionPricePerMillion: 75, provider: "Anthropic" },
+  { modelId: "openai/gpt-4-turbo", modelName: "GPT-4 Turbo", category: "chat", apiCostPerUse: 0.02, creditsPerUse: 3.5, promptPricePerMillion: 10, completionPricePerMillion: 30, provider: "OpenAI" },
+  { modelId: "openai/o1", modelName: "o1 Reasoning", category: "chat", apiCostPerUse: 0.03, creditsPerUse: 5, promptPricePerMillion: 15, completionPricePerMillion: 60, provider: "OpenAI" },
+  { modelId: "openai/o3-mini", modelName: "o3 Mini", category: "chat", apiCostPerUse: 0.02, creditsPerUse: 3, promptPricePerMillion: 1.1, completionPricePerMillion: 4.4, provider: "OpenAI" },
 ];
 
 // Image models - priced per image
