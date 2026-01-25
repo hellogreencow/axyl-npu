@@ -48,29 +48,31 @@ export default function LoginScreen({ navigation }: Props) {
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <View style={[styles.content, { paddingTop: insets.top + 80, paddingBottom: insets.bottom + Spacing.xl }]}>
-        <ThemedText style={[styles.title, { color: theme.text }]}>axyl</ThemedText>
-        
-        <View style={styles.form}>
-          <ThemedText style={[styles.label, { color: theme.textTertiary }]}>username</ThemedText>
+      <View style={[styles.content, { paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.xl }]}>
+        <View style={styles.center}>
+          <ThemedText style={[styles.title, { color: theme.text }]}>axyl</ThemedText>
+          
           <TextInput
             style={[styles.input, { color: theme.text }]}
             value={username}
             onChangeText={setUsername}
+            placeholder="user"
             autoCapitalize="none"
             autoCorrect={false}
             placeholderTextColor={theme.textTertiary}
             editable={!isLoading}
+            textAlign="center"
           />
 
-          <ThemedText style={[styles.label, { color: theme.textTertiary, marginTop: Spacing.xl }]}>password</ThemedText>
           <TextInput
             style={[styles.input, { color: theme.text }]}
             value={password}
             onChangeText={setPassword}
+            placeholder="pass"
             secureTextEntry
             placeholderTextColor={theme.textTertiary}
             editable={!isLoading}
+            textAlign="center"
           />
 
           {error ? (
@@ -88,7 +90,9 @@ export default function LoginScreen({ navigation }: Props) {
               <ThemedText style={[styles.buttonText, { color: theme.text }]}>enter</ThemedText>
             )}
           </Pressable>
+        </View>
 
+        <View style={styles.footer}>
           <Pressable
             style={styles.link}
             onPress={() => navigation.navigate("ForgotPassword")}
@@ -116,30 +120,32 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.xl,
   },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
   title: {
-    fontSize: 48,
+    fontSize: 42,
     fontWeight: "200",
     letterSpacing: 8,
     textAlign: "center",
-    marginBottom: 60,
-  },
-  form: {
-    flex: 1,
-  },
-  label: {
-    fontSize: 14,
-    marginBottom: Spacing.xs,
+    marginBottom: Spacing["2xl"],
+    lineHeight: 56,
   },
   input: {
-    fontSize: 18,
-    paddingVertical: Spacing.md,
+    fontSize: 20,
+    fontWeight: "300",
+    paddingVertical: Spacing.lg,
+    width: "100%",
   },
   error: {
     fontSize: 14,
     marginTop: Spacing.lg,
+    textAlign: "center",
   },
   button: {
-    marginTop: Spacing.xxl,
+    marginTop: Spacing["2xl"],
     paddingVertical: Spacing.lg,
     alignItems: "center",
   },
@@ -147,8 +153,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "500",
   },
+  footer: {
+    paddingBottom: Spacing.xl,
+  },
   link: {
-    marginTop: Spacing.xl,
     alignItems: "center",
   },
   linkText: {
@@ -157,6 +165,6 @@ const styles = StyleSheet.create({
   registerRow: {
     flexDirection: "row",
     justifyContent: "center",
-    marginTop: Spacing.xxl,
+    marginTop: Spacing.lg,
   },
 });

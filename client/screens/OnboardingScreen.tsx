@@ -120,10 +120,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   title: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: "300",
     textAlign: "center",
     marginBottom: Spacing.lg,
+    lineHeight: 40,
   },
   description: {
     fontSize: 16,
@@ -137,7 +138,7 @@ const styles = StyleSheet.create({
   },
   dots: {
     flexDirection: "row",
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing["2xl"],
   },
   dot: {
     width: 6,
@@ -147,7 +148,7 @@ const styles = StyleSheet.create({
   },
   nextButton: {
     paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.xxl,
+    paddingHorizontal: Spacing["2xl"],
   },
   nextText: {
     fontSize: 18,
