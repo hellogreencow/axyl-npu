@@ -145,21 +145,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/login", async (req: Request, res: Response) => {
     try {
       const { username, password } = req.body;
+      console.log("Login attempt:", { username, hasPassword: !!password });
       
       if (!username || !password) {
         return res.status(400).json({ error: "username and password required" });
       }
 
       const [user] = await db.select().from(users).where(eq(users.username, username.toLowerCase()));
+      console.log("User lookup for:", username.toLowerCase(), "Found:", !!user);
+      
       if (!user) {
         return res.status(401).json({ error: "invalid credentials" });
       }
 
       const hashedPassword = hashPassword(password);
-      if (user.password !== hashedPassword) {
+      const passwordMatches = user.password === hashedPassword;
+      console.log("Password check:", { matches: passwordMatches });
+      
+      if (!passwordMatches) {
         return res.status(401).json({ error: "invalid credentials" });
       }
 
+      console.log("Login success for:", user.username);
       res.json({ 
         user: { id: user.id, username: user.username, email: user.email }
       });

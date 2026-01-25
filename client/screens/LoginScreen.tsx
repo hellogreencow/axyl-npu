@@ -33,7 +33,7 @@ export default function LoginScreen({ navigation }: Props) {
     setError("");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    const result = await login(username.trim(), password);
+    const result = await login(username.trim(), password.trim());
     
     setIsLoading(false);
     
