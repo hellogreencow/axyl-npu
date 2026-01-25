@@ -927,6 +927,7 @@ ${context}`;
         if (!chat.title || !chat.mapping) continue;
 
         const [conversation] = await db.insert(conversations).values({
+          userId,
           title: chat.title,
           model: "imported"
         }).returning();
