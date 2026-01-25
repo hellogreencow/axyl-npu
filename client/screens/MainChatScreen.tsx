@@ -50,10 +50,10 @@ import { ScrollView } from "react-native";
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const IMAGE_MODELS = [
-  { id: "google/gemini-2.5-flash-preview-image-generation", name: "Gemini Flash", icon: "zap" as const },
+  { id: "google/gemini-2.5-flash-image", name: "Nano Banana", icon: "zap" as const },
+  { id: "openai/gpt-image-1", name: "GPT Image", icon: "image" as const },
   { id: "black-forest-labs/flux-1.1-pro", name: "FLUX Pro", icon: "star" as const },
   { id: "black-forest-labs/flux-schnell", name: "FLUX Fast", icon: "fast-forward" as const },
-  { id: "openai/gpt-image-1", name: "GPT Image", icon: "image" as const },
 ];
 
 export default function MainChatScreen() {

@@ -746,15 +746,22 @@ ${memoryContext}`;
 
               if (imageResponse.ok) {
                 const data = await imageResponse.json() as {
-                  output?: Array<{ content?: Array<{ type: string; image_url?: { url: string }; text?: string }> }>;
+                  output?: Array<{ 
+                    type?: string;
+                    result?: string;
+                    content?: Array<{ type: string; text?: string }>;
+                  }>;
                 };
                 if (data.output) {
                   for (const item of data.output) {
+                    // Check for image_generation_call with result (base64 data URL)
+                    if (item.type === "image_generation_call" && item.result) {
+                      imageUrl = item.result;
+                    }
+                    // Check for text content
                     if (item.content) {
                       for (const part of item.content) {
-                        if (part.type === "image_url" && part.image_url?.url) {
-                          imageUrl = part.image_url.url;
-                        } else if (part.type === "text" && part.text) {
+                        if (part.type === "output_text" && part.text) {
                           fullResponse = part.text;
                         }
                       }
@@ -1106,19 +1113,27 @@ ${messages.join("\n---\n")}`;
       }
 
       const data = await response.json() as {
-        output?: Array<{ content?: Array<{ type: string; image_url?: { url: string }; text?: string }> }>;
+        output?: Array<{ 
+          type?: string;
+          result?: string;
+          content?: Array<{ type: string; text?: string }>;
+        }>;
+        output_text?: string;
       };
 
       let imageUrl = "";
-      let textResponse = "";
+      let textResponse = data.output_text || "";
 
       if (data.output) {
         for (const item of data.output) {
+          // Check for image_generation_call with result (base64 data URL)
+          if (item.type === "image_generation_call" && item.result) {
+            imageUrl = item.result;
+          }
+          // Check for text content
           if (item.content) {
             for (const part of item.content) {
-              if (part.type === "image_url" && part.image_url?.url) {
-                imageUrl = part.image_url.url;
-              } else if (part.type === "text" && part.text) {
+              if (part.type === "output_text" && part.text) {
                 textResponse = part.text;
               }
             }
