@@ -20,96 +20,171 @@ export interface WebSearchResponse {
   summary?: string;
 }
 
-interface SearXNGResult {
-  title: string;
-  url: string;
-  content?: string;
-  engine?: string;
-  parsed_url?: string[];
-  img_src?: string;
-}
-
-interface SearXNGResponse {
-  query: string;
-  results: SearXNGResult[];
-  number_of_results?: number;
-}
-
-const SEARXNG_INSTANCES = [
-  "https://search.sapti.me",
-  "https://searx.be",
-  "https://search.bus-hit.me",
-  "https://searx.tiekoetter.com",
-  "https://search.ononoki.org",
-];
-
 function delay(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-async function tryInstance(instance: string, query: string, maxResults: number): Promise<SearchResult[] | null> {
+// Simple cache to avoid repeated searches
+const searchCache = new Map<string, { results: SearchResult[]; timestamp: number }>();
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+// Rate limiting
+let lastSearchTime = 0;
+const MIN_SEARCH_INTERVAL = 2000; // 2 seconds between searches
+
+const USER_AGENTS = [
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0",
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15",
+];
+
+function getRandomUserAgent(): string {
+  return USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)];
+}
+
+async function searchDuckDuckGoHTML(query: string, maxResults: number): Promise<SearchResult[]> {
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-
-    const params = new URLSearchParams({
-      q: query,
-      format: "json",
-      categories: "general",
-    });
-
-    const response = await fetch(`${instance}/search?${params}`, {
-      signal: controller.signal,
+    const encodedQuery = encodeURIComponent(query);
+    const url = `https://html.duckduckgo.com/html/?q=${encodedQuery}`;
+    
+    const response = await fetch(url, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; ChatAgent/1.0)",
-        "Accept": "application/json",
+        "User-Agent": getRandomUserAgent(),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.5",
+        "Cache-Control": "no-cache",
       },
     });
-
-    clearTimeout(timeout);
 
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
 
-    const data = await response.json() as SearXNGResponse;
+    const html = await response.text();
+    
+    // Check for rate limit response
+    if (html.includes("detected unusual traffic") || html.includes("captcha")) {
+      console.log("DuckDuckGo rate limit detected");
+      return [];
+    }
+    
+    const $ = cheerio.load(html);
+    const results: SearchResult[] = [];
 
-    if (!data.results || data.results.length === 0) {
-      return null;
+    $(".result").each((i, elem) => {
+      if (results.length >= maxResults) return false;
+      
+      const titleElem = $(elem).find(".result__a");
+      const snippetElem = $(elem).find(".result__snippet");
+      
+      const title = titleElem.text().trim();
+      let resultUrl = titleElem.attr("href") || "";
+      const snippet = snippetElem.text().trim();
+      
+      // Extract actual URL from DuckDuckGo redirect
+      if (resultUrl.includes("uddg=")) {
+        const match = resultUrl.match(/uddg=([^&]+)/);
+        if (match) {
+          resultUrl = decodeURIComponent(match[1]);
+        }
+      }
+      
+      if (title && resultUrl && !resultUrl.includes("duckduckgo.com")) {
+        results.push({ title, url: resultUrl, snippet });
+      }
+    });
+
+    return results;
+  } catch (error) {
+    console.error("DuckDuckGo HTML search failed:", error);
+    return [];
+  }
+}
+
+async function searchBrave(query: string, maxResults: number): Promise<SearchResult[]> {
+  try {
+    const encodedQuery = encodeURIComponent(query);
+    const url = `https://search.brave.com/search?q=${encodedQuery}&source=web`;
+    
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.5",
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
     }
 
-    return data.results.slice(0, maxResults).map((result) => ({
-      title: result.title || "",
-      url: result.url || "",
-      snippet: result.content || "",
-    }));
+    const html = await response.text();
+    const $ = cheerio.load(html);
+    const results: SearchResult[] = [];
+
+    $(".snippet").each((i, elem) => {
+      if (results.length >= maxResults) return false;
+      
+      const titleElem = $(elem).find(".title");
+      const snippetElem = $(elem).find(".snippet-description");
+      const urlElem = $(elem).find("a.result-header");
+      
+      const title = titleElem.text().trim();
+      const resultUrl = urlElem.attr("href") || "";
+      const snippet = snippetElem.text().trim();
+      
+      if (title && resultUrl) {
+        results.push({ title, url: resultUrl, snippet });
+      }
+    });
+
+    return results;
   } catch (error) {
-    console.error(`SearXNG instance ${instance} failed:`, error instanceof Error ? error.message : String(error));
-    return null;
+    console.error("Brave search failed:", error);
+    return [];
   }
 }
 
 export async function webSearch(query: string, maxResults = 5, retries = 2): Promise<SearchResult[]> {
-  const customInstance = process.env.SEARXNG_URL;
+  const cacheKey = query.toLowerCase().trim();
   
-  if (customInstance) {
-    for (let attempt = 0; attempt <= retries; attempt++) {
-      if (attempt > 0) await delay(1000 * attempt);
-      const results = await tryInstance(customInstance, query, maxResults);
-      if (results && results.length > 0) return results;
-    }
+  // Check cache first
+  const cached = searchCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+    console.log(`Web search (cached): "${query}" - ${cached.results.length} results`);
+    return cached.results;
+  }
+  
+  // Rate limiting - wait if needed
+  const now = Date.now();
+  const timeSinceLastSearch = now - lastSearchTime;
+  if (timeSinceLastSearch < MIN_SEARCH_INTERVAL) {
+    await delay(MIN_SEARCH_INTERVAL - timeSinceLastSearch);
+  }
+  lastSearchTime = Date.now();
+  
+  console.log(`Web search: "${query}"`);
+  
+  // Try DuckDuckGo HTML first
+  let results = await searchDuckDuckGoHTML(query, maxResults);
+  if (results.length > 0) {
+    console.log(`DuckDuckGo HTML search successful: ${results.length} results`);
+    searchCache.set(cacheKey, { results, timestamp: Date.now() });
+    return results;
+  }
+  
+  await delay(1500);
+  
+  // Try Brave as fallback
+  results = await searchBrave(query, maxResults);
+  if (results.length > 0) {
+    console.log(`Brave search successful: ${results.length} results`);
+    searchCache.set(cacheKey, { results, timestamp: Date.now() });
+    return results;
   }
 
-  for (const instance of SEARXNG_INSTANCES) {
-    const results = await tryInstance(instance, query, maxResults);
-    if (results && results.length > 0) {
-      console.log(`SearXNG search successful via ${instance}`);
-      return results;
-    }
-    await delay(500);
-  }
-
-  console.error("All SearXNG instances failed");
+  console.error("All search engines failed");
   return [];
 }
 

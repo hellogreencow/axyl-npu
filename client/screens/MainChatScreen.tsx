@@ -130,7 +130,10 @@ export default function MainChatScreen() {
     
     const isImageRequest = /\b(generate|create|make|draw|design|imagine|picture of|image of|photo of|illustration of)\b.*\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b/i.test(userMessage);
     const isVideoRequest = /\b(generate|create|make)\b.*\b(video|animation|clip|movie)\b/i.test(userMessage) || /\b(video|animation|clip)\b.*\b(of|showing|with|featuring)\b/i.test(userMessage);
-    const needsWebSearch = /\b(search|look up|find|latest|current|today|news|what is|who is|how to|when did|where is|weather|price|stock)\b/i.test(lowerMessage);
+    // Only show search indicator for time-sensitive queries
+    const explicitSearch = /\b(search for|search the web|look up online|google)\b/i.test(lowerMessage);
+    const timeSensitive = /\b(latest|current|today|yesterday|this week|news|price|weather|stock|score|results|happening now|right now|2024|2025|2026)\b/i.test(lowerMessage);
+    const needsWebSearch = explicitSearch || timeSensitive;
 
     if (isVideoRequest) {
       setLoadingAction("generating_video");

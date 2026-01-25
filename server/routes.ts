@@ -518,7 +518,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const isImageRequest = /\b(generate|create|make|draw|design|imagine|picture of|image of|photo of|illustration of)\b.*\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b/i.test(content) ||
         /\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b.*\b(of|showing|with|featuring)\b/i.test(content);
       
-      const needsWebSearch = webSearchEnabled || /\b(search|look up|find|latest|current|today|news|what is|who is|how to|when did|where is)\b/i.test(lowerContent);
+      // Only trigger web search for queries that need real-time/current information
+      // Explicit triggers: "search for", "look up", "search the web"
+      // Time-sensitive triggers: "latest", "current", "today", "news", "price", "weather", "stock"
+      const explicitSearchRequest = /\b(search for|search the web|look up online|google)\b/i.test(lowerContent);
+      const timeSensitiveQuery = /\b(latest|current|today|yesterday|this week|news|price|weather|stock|score|results|happening now|right now|2024|2025|2026)\b/i.test(lowerContent);
+      const needsWebSearch = webSearchEnabled || explicitSearchRequest || timeSensitiveQuery;
 
       try {
         if (imageModel && isImageRequest) {
