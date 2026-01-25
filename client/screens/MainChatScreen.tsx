@@ -226,7 +226,7 @@ export default function MainChatScreen() {
         userId: user?.id,
       });
 
-      if (response.actionType === "image_offer") {
+      if (response.actionType === "image_offer" && !isVideoRequest) {
         setPendingImagePrompt(messageContent);
         setShowImagePicker(true);
       }

@@ -726,20 +726,23 @@ ${memoryContext}`;
               actionType = "image_offer";
               fullResponse = `I'd love to create "${toolArgs.prompt}" for you! Please select an image model first.`;
             } else {
-              // Generate the image
-              const baseUrl = process.env.AI_INTEGRATIONS_OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1";
-              const imageResponse = await fetch(`${baseUrl.replace("/v1", "")}/v1/responses`, {
-                method: "POST",
-                headers: {
-                  "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY}`,
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                  model: imageModel,
-                  input: toolArgs.prompt,
-                  modalities: ["text", "image"],
-                }),
-              });
+              // Generate the image using user's own OpenRouter API key
+              const userApiKey = process.env.OPENROUTER_API_KEY;
+              if (!userApiKey) {
+                fullResponse = "Image generation requires an OpenRouter API key. Please add one in Settings.";
+              } else {
+                const imageResponse = await fetch("https://openrouter.ai/api/v1/responses", {
+                  method: "POST",
+                  headers: {
+                    "Authorization": `Bearer ${userApiKey}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({
+                    model: imageModel,
+                    input: toolArgs.prompt,
+                    modalities: ["text", "image"],
+                  }),
+                });
 
               if (imageResponse.ok) {
                 const data = await imageResponse.json() as {
@@ -761,6 +764,7 @@ ${memoryContext}`;
                 if (!fullResponse) fullResponse = "Here's the image I created for you.";
               } else {
                 fullResponse = "I couldn't generate the image. Please try again.";
+              }
               }
             }
           } else if (toolName === "web_search") {
@@ -1064,62 +1068,67 @@ ${messages.join("\n---\n")}`;
     }
   });
 
-  // Image generation endpoint using OpenRouter Chat Completions with image models
+  // Image generation endpoint using OpenRouter Responses API
   app.post("/api/generate-image", async (req: Request, res: Response) => {
     try {
-      const { prompt, model = "google/gemini-2.5-flash-preview-image-generation" } = req.body;
+      const { prompt, model = "google/gemini-2.5-flash-image" } = req.body;
 
       if (!prompt) {
         return res.status(400).json({ error: "Prompt is required" });
       }
 
-      // Use chat completions with an image-capable model
-      const completion = await openrouter.chat.completions.create({
-        model,
-        messages: [
-          { 
-            role: "user", 
-            content: `Generate an image: ${prompt}. Only respond with the image, no text.`
-          }
-        ],
+      // Use user's own OpenRouter API key for direct access to Responses API
+      const apiKey = process.env.OPENROUTER_API_KEY;
+      if (!apiKey) {
+        return res.status(400).json({ 
+          error: "Image generation requires an OpenRouter API key. Please add OPENROUTER_API_KEY to your secrets." 
+        });
+      }
+
+      // Call OpenRouter Responses API directly
+      const response = await fetch("https://openrouter.ai/api/v1/responses", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          input: prompt,
+          modalities: ["text", "image"],
+        }),
       });
 
-      const message = completion.choices[0]?.message;
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Image generation error:", errorText);
+        return res.status(response.status).json({ error: `Image generation failed: ${errorText}` });
+      }
+
+      const data = await response.json() as {
+        output?: Array<{ content?: Array<{ type: string; image_url?: { url: string }; text?: string }> }>;
+      };
+
       let imageUrl = "";
       let textResponse = "";
 
-      // Check for image in content (various formats)
-      const content = message?.content;
-      
-      if (typeof content === "string") {
-        // Check if it's a base64 image or URL
-        if (content.startsWith("data:image") || content.startsWith("http")) {
-          imageUrl = content;
-        } else {
-          textResponse = content;
-        }
-      } else if (Array.isArray(content)) {
-        for (const part of content as Array<{ type: string; image_url?: { url: string }; text?: string }>) {
-          if (part.type === "image_url" && part.image_url?.url) {
-            imageUrl = part.image_url.url;
-          } else if (part.type === "text" && part.text) {
-            textResponse = part.text;
+      if (data.output) {
+        for (const item of data.output) {
+          if (item.content) {
+            for (const part of item.content) {
+              if (part.type === "image_url" && part.image_url?.url) {
+                imageUrl = part.image_url.url;
+              } else if (part.type === "text" && part.text) {
+                textResponse = part.text;
+              }
+            }
           }
         }
       }
 
-      // Check for images in the message object directly (some models return this way)
-      const messageAny = message as { images?: Array<{ image_url: { url: string } }> };
-      if (!imageUrl && messageAny?.images?.[0]?.image_url?.url) {
-        imageUrl = messageAny.images[0].image_url.url;
-      }
-
       if (!imageUrl) {
-        console.log("No image generated. Model response:", JSON.stringify(completion, null, 2));
-        return res.status(400).json({ 
-          error: "Image generation not supported for this model via chat completions. Please try a different model or contact support.",
-          textResponse 
-        });
+        console.log("No image in response:", JSON.stringify(data, null, 2));
+        return res.status(400).json({ error: "No image generated", textResponse });
       }
 
       res.json({ imageUrl, textResponse });
@@ -1132,11 +1141,10 @@ ${messages.join("\n---\n")}`;
   // Image models endpoint
   app.get("/api/image-models", async (req: Request, res: Response) => {
     const imageModels = [
-      { id: "google/gemini-2.5-flash-preview-image-generation", name: "Gemini 2.5 Flash Image", provider: "Google", description: "Fast, high-quality image generation" },
-      { id: "black-forest-labs/flux-1.1-pro", name: "FLUX 1.1 Pro", provider: "Black Forest Labs", description: "High-quality artistic images" },
-      { id: "black-forest-labs/flux-schnell", name: "FLUX Schnell", provider: "Black Forest Labs", description: "Fast image generation" },
-      { id: "openai/gpt-image-1", name: "GPT Image 1", provider: "OpenAI", description: "OpenAI's latest image model" },
-      { id: "bytedance/seedream-4.5", name: "Seedream 4.5", provider: "ByteDance", description: "Enhanced editing and portraits" },
+      { id: "google/gemini-2.5-flash-image", name: "Nano Banana", provider: "Google", description: "Ultra-fast image generation", hot: true },
+      { id: "openai/gpt-image-1", name: "GPT Image", provider: "OpenAI", description: "OpenAI's image model", hot: true },
+      { id: "black-forest-labs/flux-1.1-pro", name: "FLUX Pro", provider: "Black Forest Labs", description: "High-quality artistic images" },
+      { id: "black-forest-labs/flux-schnell", name: "FLUX Fast", provider: "Black Forest Labs", description: "Fast image generation" },
       { id: "stability/stable-diffusion-3", name: "Stable Diffusion 3", provider: "Stability AI", description: "Open-source image generation" },
     ];
     res.json(imageModels);
