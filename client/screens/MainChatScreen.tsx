@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
   View,
   StyleSheet,
@@ -11,6 +11,7 @@ import {
   ActionSheetIOS,
   Image,
   Keyboard,
+  Dimensions,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
@@ -22,12 +23,16 @@ import * as Haptics from "expo-haptics";
 import * as DocumentPicker from "expo-document-picker";
 import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 import { ThemedText } from "@/components/ThemedText";
 import { MarkdownText } from "@/components/MarkdownText";
 import { ModelPicker } from "@/components/ModelPicker";
 import { ThinkingIndicator } from "@/components/ThinkingIndicator";
+import { CreditsModal } from "@/components/CreditsModal";
+import { SwipeableDrawer } from "@/components/SwipeableDrawer";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { Spacing } from "@/constants/theme";
@@ -56,8 +61,13 @@ export default function MainChatScreen() {
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
   const [selectedModel, setSelectedModel] = useState("meta-llama/llama-3.3-70b-instruct");
   const [pendingMessage, setPendingMessage] = useState("");
-  const [useChainOfThought, setUseChainOfThought] = useState(true);
+  const [creditsModalVisible, setCreditsModalVisible] = useState(false);
+  const [creditsModalType, setCreditsModalType] = useState<"out_of_credits" | "welcome_offer">("out_of_credits");
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  const WELCOME_OFFER_KEY = "@axyl_welcome_shown";
+  const SCREEN_WIDTH = Dimensions.get("window").width;
 
 
   const { data: conversations = [], refetch: refetchConversations } = useConversations();
@@ -67,6 +77,22 @@ export default function MainChatScreen() {
   const deleteConversation = useDeleteConversation();
 
   const flatListRef = useRef<FlatList>(null);
+
+  useEffect(() => {
+    const checkWelcomeOffer = async () => {
+      if (user) {
+        const hasSeenWelcome = await AsyncStorage.getItem(WELCOME_OFFER_KEY);
+        if (!hasSeenWelcome) {
+          setTimeout(() => {
+            setCreditsModalType("welcome_offer");
+            setCreditsModalVisible(true);
+            AsyncStorage.setItem(WELCOME_OFFER_KEY, "true");
+          }, 1000);
+        }
+      }
+    };
+    checkWelcomeOffer();
+  }, [user]);
   
   const handleNewChat = useCallback(() => {
     Keyboard.dismiss();
@@ -74,6 +100,25 @@ export default function MainChatScreen() {
     setMessage("");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }, []);
+
+  const handleOpenDrawer = useCallback(() => {
+    Keyboard.dismiss();
+    setDrawerOpen(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
+
+  const edgeSwipeGesture = Gesture.Pan()
+    .activeOffsetX(20)
+    .onStart((event) => {
+      if (event.x < 30 && !drawerOpen) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+    })
+    .onEnd((event) => {
+      if (event.x < 50 && event.translationX > 50 && !drawerOpen) {
+        setDrawerOpen(true);
+      }
+    });
 
   const handleSelectConversation = useCallback((id: number) => {
     Keyboard.dismiss();
@@ -118,7 +163,7 @@ export default function MainChatScreen() {
     }
   };
 
-  const handleSend = async (skipChainOfThought = false) => {
+  const handleSend = async () => {
     if (!message.trim() || isLoading) return;
 
     setIsLoading(true);
@@ -130,7 +175,6 @@ export default function MainChatScreen() {
     
     const isImageRequest = /\b(generate|create|make|draw|design|imagine|picture of|image of|photo of|illustration of)\b.*\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b/i.test(userMessage);
     const isVideoRequest = /\b(generate|create|make)\b.*\b(video|animation|clip|movie)\b/i.test(userMessage) || /\b(video|animation|clip)\b.*\b(of|showing|with|featuring)\b/i.test(userMessage);
-    // Only show search indicator for time-sensitive queries
     const explicitSearch = /\b(search for|search the web|look up online|google)\b/i.test(lowerMessage);
     const timeSensitive = /\b(latest|current|today|yesterday|this week|news|price|weather|stock|score|results|happening now|right now|2024|2025|2026)\b/i.test(lowerMessage);
     const needsWebSearch = explicitSearch || timeSensitive;
@@ -168,14 +212,20 @@ export default function MainChatScreen() {
         conversationId: convId!,
         content: messageContent,
         model: selectedModel,
-        chainOfThought: skipChainOfThought ? false : useChainOfThought,
         userId: user?.id,
       });
 
       refetchConversation();
       refetchConversations();
-    } catch (error) {
-      Alert.alert("Error", "Failed to send message. Please try again.");
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      if (errorMessage.includes("402") || errorMessage.includes("insufficient credits")) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        setCreditsModalType("out_of_credits");
+        setCreditsModalVisible(true);
+      } else {
+        Alert.alert("Error", "Failed to send message. Please try again.");
+      }
     } finally {
       setIsLoading(false);
       setLoadingAction(null);
@@ -183,10 +233,6 @@ export default function MainChatScreen() {
     }
   };
 
-  const handleSkipToFastAnswer = useCallback(() => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setUseChainOfThought(false);
-  }, []);
 
   const handleCopyMessage = useCallback(async (content: string) => {
     await Clipboard.setStringAsync(content);
@@ -333,7 +379,6 @@ export default function MainChatScreen() {
                 <ThinkingIndicator 
                   action={loadingAction} 
                   message={pendingMessage}
-                  onSkip={loadingAction === "thinking" ? handleSkipToFastAnswer : undefined}
                 />
               ) : null
             }
@@ -344,7 +389,6 @@ export default function MainChatScreen() {
               <ThinkingIndicator 
                 action={loadingAction} 
                 message={pendingMessage}
-                onSkip={loadingAction === "thinking" ? handleSkipToFastAnswer : undefined}
               />
             ) : (
               <>
@@ -412,7 +456,7 @@ export default function MainChatScreen() {
       />
 
       <View style={[styles.floatingControls, { top: insets.top + Spacing.sm }]}>
-        <Pressable onPress={() => navigation.navigate("ChatHistory")} hitSlop={12} style={[styles.floatingButton, { backgroundColor: theme.backgroundSecondary }]}>
+        <Pressable onPress={handleOpenDrawer} hitSlop={12} style={[styles.floatingButton, { backgroundColor: theme.backgroundSecondary }]}>
           <Feather name="menu" size={22} color={theme.text} />
         </Pressable>
         <View style={styles.floatingCenter}>
@@ -429,6 +473,21 @@ export default function MainChatScreen() {
           </Pressable>
         </View>
       </View>
+
+      <CreditsModal
+        visible={creditsModalVisible}
+        onClose={() => setCreditsModalVisible(false)}
+        type={creditsModalType}
+      />
+
+      <SwipeableDrawer
+        isOpen={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        conversations={conversations}
+        onSelectConversation={handleSelectConversation}
+        onNewChat={handleNewChat}
+        onDeleteConversation={handleDeleteConversation}
+      />
     </View>
   );
 }
