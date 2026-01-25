@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Text, View, StyleSheet, Linking, TextStyle, Dimensions, Pressable, ScrollView } from "react-native";
+import { Text, View, StyleSheet, Linking, TextStyle, Pressable, ScrollView } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
@@ -12,8 +12,7 @@ interface MarkdownTextProps {
   style?: TextStyle;
 }
 
-const { width: screenWidth } = Dimensions.get("window");
-const imageWidth = screenWidth - Spacing.lg * 4;
+const THUMBNAIL_SIZE = 80;
 
 function extractThinkingAndAnswer(text: string): { thinking: string | null; answer: string } {
   const thinkingMatch = text.match(/<thinking>([\s\S]*?)<\/thinking>/);
@@ -347,12 +346,12 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   imageContainer: {
-    marginVertical: Spacing.md,
-    alignItems: "center",
+    marginVertical: Spacing.sm,
+    alignItems: "flex-start",
   },
   image: {
-    width: imageWidth,
-    height: imageWidth,
+    width: THUMBNAIL_SIZE,
+    height: THUMBNAIL_SIZE,
     borderRadius: BorderRadius.md,
   },
   thinkingToggle: {
