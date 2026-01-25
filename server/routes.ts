@@ -563,7 +563,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
     try {
       const conversationId = parseInt(req.params.id as string);
-      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, userId, attachments } = req.body;
+      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, userId, attachments, skipAI, role } = req.body;
+
+      // Direct message insertion (used for adding assistant messages without AI)
+      if (skipAI) {
+        const [newMessage] = await db.insert(messages).values({
+          conversationId,
+          role: role || "assistant",
+          content,
+        }).returning();
+
+        await db.update(conversations)
+          .set({ updatedAt: new Date() })
+          .where(eq(conversations.id, conversationId));
+
+        return res.json({
+          userMessage: null,
+          assistantMessage: newMessage,
+        });
+      }
 
       // Pre-check credits before making API calls
       if (userId) {
@@ -709,7 +727,8 @@ ${memoryContext}`;
               fullResponse = `I'd love to create "${toolArgs.prompt}" for you! Please select an image model first.`;
             } else {
               // Generate the image
-              const imageResponse = await fetch("https://openrouter.ai/api/v1/responses", {
+              const baseUrl = process.env.AI_INTEGRATIONS_OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1";
+              const imageResponse = await fetch(`${baseUrl.replace("/v1", "")}/v1/responses`, {
                 method: "POST",
                 headers: {
                   "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY}`,
@@ -1045,91 +1064,62 @@ ${messages.join("\n---\n")}`;
     }
   });
 
-  // Image generation endpoint using OpenRouter Responses API
+  // Image generation endpoint using OpenRouter Chat Completions with image models
   app.post("/api/generate-image", async (req: Request, res: Response) => {
     try {
-      const { prompt, model = "google/gemini-2.5-flash-preview-image-generation", aspectRatio = "1:1" } = req.body;
+      const { prompt, model = "google/gemini-2.5-flash-preview-image-generation" } = req.body;
 
       if (!prompt) {
         return res.status(400).json({ error: "Prompt is required" });
       }
 
-      // Use OpenRouter's Responses API for image generation
-      const response = await fetch("https://openrouter.ai/api/v1/responses", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model,
-          input: prompt,
-          modalities: ["text", "image"],
-          image_config: {
-            aspect_ratio: aspectRatio,
-          },
-        }),
+      // Use chat completions with an image-capable model
+      const completion = await openrouter.chat.completions.create({
+        model,
+        messages: [
+          { 
+            role: "user", 
+            content: `Generate an image: ${prompt}. Only respond with the image, no text.`
+          }
+        ],
       });
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("Image generation error:", errorText);
-        throw new Error(`Image generation failed: ${response.status}`);
-      }
-
-      const data = await response.json() as {
-        output?: Array<{
-          type: string;
-          content?: Array<{ type: string; image_url?: { url: string }; text?: string }>;
-        }>;
-        choices?: Array<{
-          message: {
-            content: string | Array<{ type: string; image_url?: { url: string }; text?: string }>;
-            images?: Array<{ image_url: { url: string } }>;
-          };
-        }>;
-      };
-
+      const message = completion.choices[0]?.message;
       let imageUrl = "";
       let textResponse = "";
 
-      // Handle Responses API format
-      if (data.output) {
-        for (const item of data.output) {
-          if (item.content) {
-            for (const part of item.content) {
-              if (part.type === "image_url" && part.image_url?.url) {
-                imageUrl = part.image_url.url;
-              } else if (part.type === "text" && part.text) {
-                textResponse = part.text;
-              }
-            }
+      // Check for image in content (various formats)
+      const content = message?.content;
+      
+      if (typeof content === "string") {
+        // Check if it's a base64 image or URL
+        if (content.startsWith("data:image") || content.startsWith("http")) {
+          imageUrl = content;
+        } else {
+          textResponse = content;
+        }
+      } else if (Array.isArray(content)) {
+        for (const part of content as Array<{ type: string; image_url?: { url: string }; text?: string }>) {
+          if (part.type === "image_url" && part.image_url?.url) {
+            imageUrl = part.image_url.url;
+          } else if (part.type === "text" && part.text) {
+            textResponse = part.text;
           }
         }
       }
-      
-      // Handle chat completions format (fallback)
-      if (!imageUrl && data.choices) {
-        const message = data.choices[0]?.message;
-        if (message?.images?.[0]?.image_url?.url) {
-          imageUrl = message.images[0].image_url.url;
-        }
-        const content = message?.content;
-        if (Array.isArray(content)) {
-          for (const part of content) {
-            if (part.type === "image_url" && part.image_url?.url) {
-              imageUrl = part.image_url.url;
-            } else if (part.type === "text" && part.text) {
-              textResponse = part.text;
-            }
-          }
-        } else if (typeof content === "string") {
-          if (content.startsWith("data:image")) {
-            imageUrl = content;
-          } else {
-            textResponse = content;
-          }
-        }
+
+      // Check for images in the message object directly (some models return this way)
+      const messageAny = message as { images?: Array<{ image_url: { url: string } }> };
+      if (!imageUrl && messageAny?.images?.[0]?.image_url?.url) {
+        imageUrl = messageAny.images[0].image_url.url;
+      }
+
+      if (!imageUrl) {
+        console.log("No image generated. Model response:", JSON.stringify(completion, null, 2));
+        return res.status(400).json({ 
+          error: "Image generation not supported for this model via chat completions. Please try a different model or contact support.",
+          textResponse 
+        });
       }
 
       res.json({ imageUrl, textResponse });
@@ -1164,7 +1154,8 @@ ${messages.join("\n---\n")}`;
         return res.json(cachedModels);
       }
 
-      const response = await fetch("https://openrouter.ai/api/v1/models", {
+      const baseUrl = process.env.AI_INTEGRATIONS_OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1";
+      const response = await fetch(`${baseUrl}/models`, {
         headers: {
           "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY}`,
         },

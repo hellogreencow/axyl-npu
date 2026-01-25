@@ -24,6 +24,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getApiUrl } from "@/lib/query-client";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -252,19 +253,39 @@ export default function MainChatScreen() {
     if (!pendingImagePrompt || !currentConversationId) return;
     
     setShowImagePicker(false);
-    setPendingMessage(pendingImagePrompt);
+    setPendingMessage("generating image...");
     setIsLoading(true);
     setLoadingAction("generating");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      await sendMessage.mutateAsync({
-        conversationId: currentConversationId,
-        content: pendingImagePrompt,
-        model: selectedModel,
-        imageModel: modelId,
-        userId: user?.id,
+      const response = await fetch(`${getApiUrl()}/api/generate-image`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: pendingImagePrompt,
+          model: modelId,
+        }),
       });
+
+      if (!response.ok) {
+        throw new Error("Failed to generate image");
+      }
+
+      const data = await response.json();
+      
+      if (data.imageUrl) {
+        await fetch(`${getApiUrl()}/api/conversations/${currentConversationId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: `Here's the image I created for you.\n\n![Generated Image](${data.imageUrl})`,
+            role: "assistant",
+            skipAI: true,
+          }),
+        });
+      }
+
       refetchConversation();
       refetchConversations();
     } catch (error) {

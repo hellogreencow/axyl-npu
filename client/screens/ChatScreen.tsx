@@ -202,17 +202,37 @@ export default function ChatScreen() {
     if (!pendingImagePrompt) return;
     
     setShowImagePicker(false);
-    setPendingMessage(pendingImagePrompt);
+    setPendingMessage("generating image...");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      await sendMessage.mutateAsync({
-        conversationId,
-        content: pendingImagePrompt,
-        model: conversation?.model || undefined,
-        imageModel: modelId,
-        userId: user?.id,
+      const response = await fetch(`${getApiUrl()}/api/generate-image`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: pendingImagePrompt,
+          model: modelId,
+        }),
       });
+
+      if (!response.ok) {
+        throw new Error("Failed to generate image");
+      }
+
+      const data = await response.json();
+      
+      if (data.imageUrl) {
+        await fetch(`${getApiUrl()}/api/conversations/${conversationId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: `Here's the image I created for you.\n\n![Generated Image](${data.imageUrl})`,
+            role: "assistant",
+            skipAI: true,
+          }),
+        });
+      }
+
       await refetch();
     } catch (error) {
       Alert.alert("Error", "Failed to generate image. Please try again.");
