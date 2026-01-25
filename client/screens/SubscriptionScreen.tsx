@@ -192,7 +192,7 @@ export default function SubscriptionScreen() {
         </Pressable>
       ) : null}
 
-      <View style={[styles.divider, { backgroundColor: theme.border, marginTop: Spacing.xxl }]} />
+      <View style={[styles.divider, { backgroundColor: theme.border, marginTop: Spacing['2xl'] }]} />
 
       <ThemedText style={[styles.sectionTitle, { color: theme.textTertiary }]}>buy more credits</ThemedText>
       <ThemedText style={[styles.subtitle, { color: theme.textTertiary }]}>one-time purchase, never expires</ThemedText>

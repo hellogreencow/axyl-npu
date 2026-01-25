@@ -350,6 +350,10 @@ export default function SettingsScreen() {
         { paddingTop: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl },
       ]}
     >
+      <CreditsSection />
+
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
       <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
         mode
       </ThemedText>
@@ -590,10 +594,6 @@ export default function SettingsScreen() {
           {isImporting ? importStatus : "conversations.json"}
         </ThemedText>
       </Pressable>
-
-      <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-      <CreditsSection />
 
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
 

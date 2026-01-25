@@ -1691,10 +1691,24 @@ Always include realistic WebSocket URLs for local servers.`;
   // Create checkout session for subscription
   app.post("/api/stripe/create-checkout-session", async (req: Request, res: Response) => {
     try {
-      const { priceId, visitorId, email } = req.body;
+      const { tier, priceId, visitorId, email } = req.body;
       
-      if (!priceId || !visitorId) {
-        return res.status(400).json({ error: "priceId and visitorId are required" });
+      if (!visitorId) {
+        return res.status(400).json({ error: "visitorId is required" });
+      }
+
+      // Look up priceId from tier name if not provided directly
+      let finalPriceId = priceId;
+      if (!finalPriceId && tier) {
+        const priceInfo = await stripeService.getPriceByTierName(tier);
+        if (!priceInfo) {
+          return res.status(404).json({ error: `No price found for tier: ${tier}` });
+        }
+        finalPriceId = priceInfo.priceId;
+      }
+
+      if (!finalPriceId) {
+        return res.status(400).json({ error: "tier or priceId is required" });
       }
 
       // Get or create user credits record
@@ -1725,7 +1739,7 @@ Always include realistic WebSocket URLs for local servers.`;
       // Create checkout session
       const session = await stripeService.createCheckoutSession(
         customerId,
-        priceId,
+        finalPriceId,
         `${baseUrl}/settings?success=true`,
         `${baseUrl}/settings?canceled=true`
       );
@@ -1800,10 +1814,24 @@ Always include realistic WebSocket URLs for local servers.`;
   // Create checkout session for credit pack (one-time purchase)
   app.post("/api/stripe/buy-credits", async (req: Request, res: Response) => {
     try {
-      const { priceId, visitorId, email } = req.body;
+      const { credits, priceId, visitorId, email } = req.body;
       
-      if (!priceId || !visitorId) {
-        return res.status(400).json({ error: "priceId and visitorId are required" });
+      if (!visitorId) {
+        return res.status(400).json({ error: "visitorId is required" });
+      }
+
+      // Look up priceId from credits amount if not provided directly
+      let finalPriceId = priceId;
+      if (!finalPriceId && credits) {
+        const priceInfo = await stripeService.getPriceByCreditAmount(credits);
+        if (!priceInfo) {
+          return res.status(404).json({ error: `No price found for ${credits} credits` });
+        }
+        finalPriceId = priceInfo.priceId;
+      }
+
+      if (!finalPriceId) {
+        return res.status(400).json({ error: "credits or priceId is required" });
       }
 
       let [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
@@ -1830,7 +1858,7 @@ Always include realistic WebSocket URLs for local servers.`;
 
       const session = await stripeService.createCheckoutSession(
         customerId,
-        priceId,
+        finalPriceId,
         `${baseUrl}/settings?credits_success=true`,
         `${baseUrl}/settings?canceled=true`,
         "payment"

@@ -94,6 +94,47 @@ export class StripeService {
     );
     return result.rows;
   }
+
+  async getPriceByTierName(tierName: string): Promise<{ priceId: string; productId: string } | null> {
+    const result = await db.execute(
+      sql`
+        SELECT 
+          pr.id as price_id,
+          p.id as product_id
+        FROM stripe.products p
+        JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true
+        WHERE p.active = true
+          AND p.metadata->>'tier' = ${tierName}
+        LIMIT 1
+      `
+    );
+    if (result.rows.length === 0) return null;
+    return { 
+      priceId: result.rows[0].price_id as string, 
+      productId: result.rows[0].product_id as string 
+    };
+  }
+
+  async getPriceByCreditAmount(credits: number): Promise<{ priceId: string; productId: string } | null> {
+    const result = await db.execute(
+      sql`
+        SELECT 
+          pr.id as price_id,
+          p.id as product_id
+        FROM stripe.products p
+        JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true
+        WHERE p.active = true
+          AND p.metadata->>'type' = 'credit_pack'
+          AND p.metadata->>'credits' = ${credits.toString()}
+        LIMIT 1
+      `
+    );
+    if (result.rows.length === 0) return null;
+    return { 
+      priceId: result.rows[0].price_id as string, 
+      productId: result.rows[0].product_id as string 
+    };
+  }
 }
 
 export const stripeService = new StripeService();
