@@ -51,7 +51,7 @@ import { ScrollView } from "react-native";
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const IMAGE_MODELS = [
-  { id: "google/gemini-2.5-flash-image", name: "Gemini Flash", icon: "zap" as const },
+  { id: "google/gemini-2.5-flash-image", name: "Nano Banana", icon: "zap" as const },
   { id: "openai/gpt-5-image-mini", name: "GPT-5 Image", icon: "image" as const },
   { id: "black-forest-labs/flux.2-pro", name: "FLUX.2 Pro", icon: "star" as const },
   { id: "black-forest-labs/flux.2-klein-4b", name: "FLUX.2 Klein", icon: "fast-forward" as const },
