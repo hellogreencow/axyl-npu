@@ -385,21 +385,22 @@ export default function MainChatScreen() {
           />
         ) : (
           <Pressable style={styles.emptyState} onPress={Keyboard.dismiss}>
+            <View style={styles.emptyStateContent}>
+              <ThemedText type="h2" style={styles.greeting}>
+                hi there
+              </ThemedText>
+              <ThemedText type="body" style={{ color: theme.textSecondary }}>
+                where should we start?
+              </ThemedText>
+            </View>
             {isLoading && loadingAction ? (
-              <ThinkingIndicator 
-                action={loadingAction} 
-                message={pendingMessage}
-              />
-            ) : (
-              <>
-                <ThemedText type="h2" style={styles.greeting}>
-                  hi there
-                </ThemedText>
-                <ThemedText type="body" style={{ color: theme.textSecondary }}>
-                  where should we start?
-                </ThemedText>
-              </>
-            )}
+              <View style={styles.emptyStateThinking}>
+                <ThinkingIndicator 
+                  action={loadingAction} 
+                  message={pendingMessage}
+                />
+              </View>
+            ) : null}
           </Pressable>
         )}
 
@@ -610,9 +611,17 @@ const styles = StyleSheet.create({
   },
   emptyState: {
     flex: 1,
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.xl,
+  },
+  emptyStateContent: {
+    flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: Spacing.xl,
+  },
+  emptyStateThinking: {
+    alignSelf: "flex-start",
+    marginBottom: Spacing.md,
   },
   greeting: {
     marginBottom: Spacing.xs,
