@@ -488,7 +488,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
     try {
       const conversationId = parseInt(req.params.id as string);
-      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, chainOfThought = true, userId, attachments } = req.body;
+      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, userId, attachments } = req.body;
 
       if (userId) {
         const actionType = imageModel ? "image" : "chat";
@@ -641,17 +641,6 @@ ${context}`;
             progressSteps.push("considering different angles");
           }
 
-          const chainOfThoughtInstructions = chainOfThought 
-            ? `\n\nIMPORTANT: Show your reasoning process. Structure your response like this:
-<thinking>
-Your step-by-step reasoning here. Break down the problem, consider different angles, and work through your thought process. Be genuine and show how you're arriving at your answer.
-</thinking>
-
-<answer>
-Your final, polished response here. This is what the user primarily wants to see.
-</answer>`
-            : "";
-
           progressSteps.push("forming response");
 
           const systemPrompt = `You are my personal AI assistant. You know me well and remember our conversations.
@@ -665,7 +654,7 @@ My capabilities:
 Memory: When the user tells you to remember something, acknowledge it naturally. The system will save it automatically.
 ${memoryContext}
 
-Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking to a friend.${chainOfThoughtInstructions}`;
+Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking to a friend.`;
           const completion = await openrouter.chat.completions.create({
             model,
             messages: [
@@ -728,16 +717,6 @@ Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking t
         }
       }
 
-      const thinkingMatch = fullResponse.match(/<thinking>([\s\S]*?)<\/thinking>/);
-      const thinkingContent = thinkingMatch ? thinkingMatch[1].trim() : null;
-      
-      if (thinkingContent) {
-        const thinkingLines = thinkingContent.split(/[.\n]/).filter(line => line.trim().length > 10 && line.trim().length < 80);
-        thinkingLines.slice(0, 5).forEach(line => {
-          progressSteps.push(line.trim().toLowerCase().replace(/^[-•*]\s*/, ''));
-        });
-      }
-
       res.json({
         userMessage: { conversationId, role: "user", content },
         assistantMessage,
@@ -745,7 +724,6 @@ Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking t
         imageUrl,
         sources,
         progressSteps,
-        thinking: thinkingContent,
       });
     } catch (error) {
       console.error("Error sending message:", error);
