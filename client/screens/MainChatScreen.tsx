@@ -10,8 +10,8 @@ import {
   Share,
   ActionSheetIOS,
   Image,
-  KeyboardAvoidingView,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -303,10 +303,10 @@ export default function MainChatScreen() {
         />
       ) : null}
 
-        <KeyboardAvoidingView 
+      <KeyboardAvoidingView 
         style={styles.keyboardView} 
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+        behavior="padding"
+        keyboardVerticalOffset={0}
       >
         {messages.length > 0 ? (
           <FlatList
@@ -316,7 +316,7 @@ export default function MainChatScreen() {
             keyExtractor={(item) => item.id.toString()}
             contentContainerStyle={[
               styles.messagesList,
-              { paddingTop: insets.top + 80, paddingBottom: insets.bottom + 80 }
+              { paddingTop: insets.top + 80, paddingBottom: Spacing.md }
             ]}
             inverted={false}
             keyboardDismissMode="on-drag"
@@ -452,6 +452,7 @@ const styles = StyleSheet.create({
   },
   keyboardView: {
     flex: 1,
+    zIndex: 5,
   },
   header: {
     position: "absolute",
@@ -550,13 +551,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   inputArea: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,
-    zIndex: 10,
   },
   attachmentBadge: {
     flexDirection: "row",
