@@ -44,8 +44,16 @@ import {
   useDeleteConversation,
 } from "@/hooks/useConversations";
 import type { Message, Conversation } from "@/types/chat";
+import { ScrollView } from "react-native";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+const IMAGE_MODELS = [
+  { id: "google/gemini-2.5-flash-preview-image-generation", name: "Gemini Flash", icon: "zap" as const },
+  { id: "black-forest-labs/flux-1.1-pro", name: "FLUX Pro", icon: "star" as const },
+  { id: "black-forest-labs/flux-schnell", name: "FLUX Fast", icon: "fast-forward" as const },
+  { id: "openai/gpt-image-1", name: "GPT Image", icon: "image" as const },
+];
 
 export default function MainChatScreen() {
   const { theme, settings, isDark } = useTheme();
@@ -64,6 +72,8 @@ export default function MainChatScreen() {
   const [creditsModalVisible, setCreditsModalVisible] = useState(false);
   const [creditsModalType, setCreditsModalType] = useState<"out_of_credits" | "welcome_offer">("out_of_credits");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [showImagePicker, setShowImagePicker] = useState(false);
+  const [pendingImagePrompt, setPendingImagePrompt] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const WELCOME_OFFER_KEY = "@axyl_welcome_shown";
@@ -208,12 +218,17 @@ export default function MainChatScreen() {
       setMessage("");
       setAttachedFile(null);
 
-      await sendMessage.mutateAsync({
+      const response = await sendMessage.mutateAsync({
         conversationId: convId!,
         content: messageContent,
         model: selectedModel,
         userId: user?.id,
       });
+
+      if (response.actionType === "image_offer") {
+        setPendingImagePrompt(messageContent);
+        setShowImagePicker(true);
+      }
 
       refetchConversation();
       refetchConversations();
@@ -233,6 +248,34 @@ export default function MainChatScreen() {
     }
   };
 
+  const handleSelectImageModel = async (modelId: string) => {
+    if (!pendingImagePrompt || !currentConversationId) return;
+    
+    setShowImagePicker(false);
+    setPendingMessage(pendingImagePrompt);
+    setIsLoading(true);
+    setLoadingAction("generating");
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    try {
+      await sendMessage.mutateAsync({
+        conversationId: currentConversationId,
+        content: pendingImagePrompt,
+        model: selectedModel,
+        imageModel: modelId,
+        userId: user?.id,
+      });
+      refetchConversation();
+      refetchConversations();
+    } catch (error) {
+      Alert.alert("Error", "Failed to generate image. Please try again.");
+    } finally {
+      setPendingImagePrompt(null);
+      setIsLoading(false);
+      setLoadingAction(null);
+      setPendingMessage("");
+    }
+  };
 
   const handleCopyMessage = useCallback(async (content: string) => {
     await Clipboard.setStringAsync(content);
@@ -404,24 +447,49 @@ export default function MainChatScreen() {
           </Pressable>
         )}
 
-        <View
-          style={[
-            styles.inputArea, 
-            { backgroundColor: theme.backgroundRoot, paddingBottom: insets.bottom + Spacing.sm },
-          ]}
-        >
-          {attachedFile ? (
-            <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary }]}>
-              <Feather name="file" size={14} color={theme.textSecondary} />
-              <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
-                {attachedFile.name}
-              </ThemedText>
-              <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
-                <Feather name="x" size={14} color={theme.textSecondary} />
-              </Pressable>
-            </View>
-          ) : null}
-          <View style={styles.inputRow}>
+        {showImagePicker ? (
+          <View style={[styles.imagePickerContainer, { backgroundColor: theme.backgroundDefault, borderTopColor: theme.border, paddingBottom: insets.bottom + Spacing.sm }]}>
+            <ThemedText type="body" style={styles.imagePickerTitle}>
+              Choose an image model:
+            </ThemedText>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.imagePickerScroll}>
+              {IMAGE_MODELS.map((model) => (
+                <Pressable
+                  key={model.id}
+                  onPress={() => handleSelectImageModel(model.id)}
+                  style={[styles.imageModelOption, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+                >
+                  <Feather name={model.icon} size={20} color={theme.primaryAccent} />
+                  <ThemedText type="small" style={styles.imageModelName}>{model.name}</ThemedText>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Pressable 
+              onPress={() => { setShowImagePicker(false); setPendingImagePrompt(null); }}
+              style={styles.cancelButton}
+            >
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>Cancel</ThemedText>
+            </Pressable>
+          </View>
+        ) : (
+          <View
+            style={[
+              styles.inputArea, 
+              { backgroundColor: theme.backgroundRoot, paddingBottom: insets.bottom + Spacing.sm },
+            ]}
+          >
+            {attachedFile ? (
+              <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="file" size={14} color={theme.textSecondary} />
+                <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
+                  {attachedFile.name}
+                </ThemedText>
+                <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
+                  <Feather name="x" size={14} color={theme.textSecondary} />
+                </Pressable>
+              </View>
+            ) : null}
+            <View style={styles.inputRow}>
             <Pressable onPress={handlePickFile} style={styles.attachButton} testID="button-attach">
               <Feather name="plus" size={20} color={theme.textSecondary} />
             </Pressable>
@@ -446,8 +514,9 @@ export default function MainChatScreen() {
             >
               <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
             </Pressable>
+            </View>
           </View>
-        </View>
+        )}
       </KeyboardAvoidingView>
 
       <BlurView
@@ -663,5 +732,34 @@ const styles = StyleSheet.create({
     maxWidth: "90%",
     paddingVertical: Spacing.sm,
     marginBottom: Spacing.md,
+  },
+  imagePickerContainer: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+  },
+  imagePickerTitle: {
+    marginBottom: Spacing.sm,
+    fontWeight: "500",
+  },
+  imagePickerScroll: {
+    marginBottom: Spacing.sm,
+  },
+  imageModelOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginRight: Spacing.sm,
+    gap: Spacing.xs,
+  },
+  imageModelName: {
+    fontWeight: "500",
+  },
+  cancelButton: {
+    alignSelf: "center",
+    paddingVertical: Spacing.sm,
   },
 });
