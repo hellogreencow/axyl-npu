@@ -136,8 +136,8 @@ Preferred communication style: Simple, everyday language.
 ## System Architecture
 
 ### Frontend Architecture
-- **Framework**: React Native with Expo SDK 54
-- **Navigation**: React Navigation v7 with bottom tabs and native stack navigators
+- **Framework**: React Native 0.81.5 with Expo SDK 54 (React 19.1.0)
+- **Navigation**: React Navigation v7 with native stack navigators
 - **State Management**: TanStack React Query for server state
 - **Styling**: Custom theme system with dark/light mode support
 - **Animations**: React Native Reanimated for smooth UI transitions
