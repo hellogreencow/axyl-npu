@@ -161,6 +161,7 @@ const styles = StyleSheet.create({
   },
   linkText: {
     fontSize: 14,
+    lineHeight: 20,
   },
   registerRow: {
     flexDirection: "row",

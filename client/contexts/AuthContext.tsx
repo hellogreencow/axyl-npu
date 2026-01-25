@@ -83,13 +83,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (username: string, password: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      const response = await fetch(new URL("/api/auth/login", getApiUrl()).toString(), {
+      const apiUrl = getApiUrl();
+      const loginUrl = new URL("/api/auth/login", apiUrl).toString();
+      console.log("Login request to:", loginUrl);
+      
+      const response = await fetch(loginUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username: username.toLowerCase(), password }),
       });
 
       const data = await response.json();
+      console.log("Login response:", response.status, data);
 
       if (!response.ok) {
         return { success: false, error: data.error || "Login failed" };
@@ -101,7 +106,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       
       return { success: true };
     } catch (error) {
-      return { success: false, error: "Connection failed" };
+      console.error("Login error:", error);
+      return { success: false, error: "Connection failed - check network" };
     }
   };
 
