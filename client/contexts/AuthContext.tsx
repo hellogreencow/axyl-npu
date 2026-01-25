@@ -51,7 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (authData) {
         const parsed = JSON.parse(authData);
         setUser(parsed.user);
-        await refreshCreditsForUser(parsed.user.id);
+        // Refresh credits in background - don't block login
+        refreshCreditsForUser(parsed.user.id).catch(() => {});
       }
       
       setIsOnboarded(onboardedData === "true");
