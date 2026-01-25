@@ -2,6 +2,11 @@ import { db } from './db';
 import { sql } from 'drizzle-orm';
 import { getUncachableStripeClient } from './stripeClient';
 
+// Cache for products/prices to avoid repeated API calls
+let productsCache: any[] | null = null;
+let productsCacheTime: number = 0;
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
 export class StripeService {
   async createCustomer(email: string, visitorId: string) {
     const stripe = await getUncachableStripeClient();
@@ -95,44 +100,56 @@ export class StripeService {
     return result.rows;
   }
 
+  async getProductsWithPricesFromStripe(): Promise<any[]> {
+    // Return cached data if still valid
+    if (productsCache && Date.now() - productsCacheTime < CACHE_TTL) {
+      return productsCache;
+    }
+
+    const stripe = await getUncachableStripeClient();
+    
+    // Fetch all active products
+    const products = await stripe.products.list({ active: true, limit: 100 });
+    
+    // Fetch all active prices
+    const prices = await stripe.prices.list({ active: true, limit: 100 });
+    
+    // Combine products with their prices
+    const productsWithPrices = products.data.map(product => ({
+      ...product,
+      prices: prices.data.filter(price => price.product === product.id)
+    }));
+    
+    productsCache = productsWithPrices;
+    productsCacheTime = Date.now();
+    
+    return productsWithPrices;
+  }
+
   async getPriceByTierName(tierName: string): Promise<{ priceId: string; productId: string } | null> {
-    const result = await db.execute(
-      sql`
-        SELECT 
-          pr.id as price_id,
-          p.id as product_id
-        FROM stripe.products p
-        JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true
-        WHERE p.active = true
-          AND p.metadata->>'tier' = ${tierName}
-        LIMIT 1
-      `
-    );
-    if (result.rows.length === 0) return null;
+    const products = await this.getProductsWithPricesFromStripe();
+    
+    const product = products.find(p => p.metadata?.tier === tierName);
+    if (!product || product.prices.length === 0) return null;
+    
     return { 
-      priceId: result.rows[0].price_id as string, 
-      productId: result.rows[0].product_id as string 
+      priceId: product.prices[0].id, 
+      productId: product.id 
     };
   }
 
   async getPriceByCreditAmount(credits: number): Promise<{ priceId: string; productId: string } | null> {
-    const result = await db.execute(
-      sql`
-        SELECT 
-          pr.id as price_id,
-          p.id as product_id
-        FROM stripe.products p
-        JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true
-        WHERE p.active = true
-          AND p.metadata->>'type' = 'credit_pack'
-          AND p.metadata->>'credits' = ${credits.toString()}
-        LIMIT 1
-      `
+    const products = await this.getProductsWithPricesFromStripe();
+    
+    const product = products.find(p => 
+      p.metadata?.type === 'credit_pack' && 
+      p.metadata?.credits === credits.toString()
     );
-    if (result.rows.length === 0) return null;
+    if (!product || product.prices.length === 0) return null;
+    
     return { 
-      priceId: result.rows[0].price_id as string, 
-      productId: result.rows[0].product_id as string 
+      priceId: product.prices[0].id, 
+      productId: product.id 
     };
   }
 }
