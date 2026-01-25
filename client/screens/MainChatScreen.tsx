@@ -10,6 +10,7 @@ import {
   Share,
   ActionSheetIOS,
   Image,
+  Keyboard,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
@@ -68,12 +69,14 @@ export default function MainChatScreen() {
   const flatListRef = useRef<FlatList>(null);
   
   const handleNewChat = useCallback(() => {
+    Keyboard.dismiss();
     setCurrentConversationId(null);
     setMessage("");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }, []);
 
   const handleSelectConversation = useCallback((id: number) => {
+    Keyboard.dismiss();
     setCurrentConversationId(id);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, []);
@@ -333,7 +336,7 @@ export default function MainChatScreen() {
             }
           />
         ) : (
-          <View style={styles.emptyState}>
+          <Pressable style={styles.emptyState} onPress={Keyboard.dismiss}>
             {isLoading && loadingAction ? (
               <ThinkingIndicator 
                 action={loadingAction} 
@@ -350,7 +353,7 @@ export default function MainChatScreen() {
                 </ThemedText>
               </>
             )}
-          </View>
+          </Pressable>
         )}
 
         <View
@@ -383,6 +386,8 @@ export default function MainChatScreen() {
               multiline
               maxLength={10000}
               testID="input-message"
+              autoFocus={false}
+              blurOnSubmit={false}
               onSubmitEditing={() => handleSend()}
             />
             <Pressable
