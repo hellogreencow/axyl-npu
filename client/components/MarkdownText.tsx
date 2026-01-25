@@ -10,6 +10,7 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 interface MarkdownTextProps {
   children: string;
   style?: TextStyle;
+  onImagePress?: (imageUrl: string) => void;
 }
 
 const THUMBNAIL_SIZE = 80;
@@ -30,7 +31,7 @@ function extractThinkingAndAnswer(text: string): { thinking: string | null; answ
   return { thinking, answer };
 }
 
-export function MarkdownText({ children, style }: MarkdownTextProps) {
+export function MarkdownText({ children, style, onImagePress }: MarkdownTextProps) {
   const { theme, isDark } = useTheme();
   const [showThinking, setShowThinking] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
@@ -123,7 +124,7 @@ export function MarkdownText({ children, style }: MarkdownTextProps) {
       if (currentPos < block.start) {
         const segment = text.slice(currentPos, block.start);
         if (segment.trim()) {
-          elements.push(...parseTextSegment(segment, key, style, theme, imageRegex));
+          elements.push(...parseTextSegment(segment, key, style, theme, imageRegex, onImagePress));
           key += 10;
         }
       }
@@ -163,14 +164,14 @@ export function MarkdownText({ children, style }: MarkdownTextProps) {
     if (currentPos < text.length) {
       const segment = text.slice(currentPos);
       if (segment.trim()) {
-        elements.push(...parseTextSegment(segment, key, style, theme, imageRegex));
+        elements.push(...parseTextSegment(segment, key, style, theme, imageRegex, onImagePress));
       }
     }
 
     return elements.length > 0 ? elements : [<Text key={0} style={style}>{text}</Text>];
   };
   
-  const parseTextSegment = (segment: string, startKey: number, textStyle: TextStyle | undefined, themeColors: typeof theme, imageRegex: RegExp): React.ReactNode[] => {
+  const parseTextSegment = (segment: string, startKey: number, textStyle: TextStyle | undefined, themeColors: typeof theme, imageRegex: RegExp, imageHandler?: (url: string) => void): React.ReactNode[] => {
     const elements: React.ReactNode[] = [];
     let key = startKey;
     
@@ -190,13 +191,17 @@ export function MarkdownText({ children, style }: MarkdownTextProps) {
         const imageUrl = imageParts[i];
         if (imageUrl) {
           elements.push(
-            <View key={key++} style={styles.imageContainer}>
+            <Pressable 
+              key={key++} 
+              onPress={() => imageHandler?.(imageUrl)}
+              style={styles.imageContainer}
+            >
               <Image
                 source={{ uri: imageUrl }}
                 style={[styles.image, { backgroundColor: themeColors.backgroundSecondary }]}
                 contentFit="contain"
               />
-            </View>
+            </Pressable>
           );
         }
       }

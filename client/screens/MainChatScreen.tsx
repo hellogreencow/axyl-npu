@@ -12,6 +12,7 @@ import {
   Image,
   Keyboard,
   Dimensions,
+  Modal,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
@@ -22,7 +23,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as DocumentPicker from "expo-document-picker";
 import * as Clipboard from "expo-clipboard";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getApiUrl } from "@/lib/query-client";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -50,6 +51,7 @@ import { ScrollView } from "react-native";
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const IMAGE_MODELS = [
+  { id: "x-ai/grok-4.1", name: "Grok 4.1", icon: "star" as const },
   { id: "google/gemini-2.5-flash-image", name: "Nano Banana", icon: "zap" as const },
   { id: "openai/gpt-image-1", name: "GPT Image", icon: "image" as const },
   { id: "black-forest-labs/flux-1.1-pro", name: "FLUX Pro", icon: "star" as const },
@@ -75,6 +77,7 @@ export default function MainChatScreen() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showImagePicker, setShowImagePicker] = useState(false);
   const [pendingImagePrompt, setPendingImagePrompt] = useState<string | null>(null);
+  const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const WELCOME_OFFER_KEY = "@axyl_welcome_shown";
@@ -252,8 +255,11 @@ export default function MainChatScreen() {
   const handleSelectImageModel = async (modelId: string) => {
     if (!pendingImagePrompt || !currentConversationId) return;
     
+    const modelInfo = IMAGE_MODELS.find(m => m.id === modelId);
+    const modelName = modelInfo?.name || modelId.split('/').pop() || 'AI';
+    
     setShowImagePicker(false);
-    setPendingMessage("generating image...");
+    setPendingMessage(`generating image with ${modelName}...`);
     setIsLoading(true);
     setLoadingAction("generating");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -378,7 +384,10 @@ export default function MainChatScreen() {
         onLongPress={() => handleMessageLongPress(item.content)}
         delayLongPress={400}
       >
-        <MarkdownText style={{ ...styles.messageText, color: theme.text }}>
+        <MarkdownText 
+          style={{ ...styles.messageText, color: theme.text }}
+          onImagePress={(url) => setSelectedImageUrl(url)}
+        >
           {item.content}
         </MarkdownText>
       </Pressable>
@@ -575,6 +584,61 @@ export default function MainChatScreen() {
         onNewChat={handleNewChat}
         onDeleteConversation={handleDeleteConversation}
       />
+
+      <Modal
+        visible={!!selectedImageUrl}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedImageUrl(null)}
+      >
+        <Pressable 
+          style={styles.imageModalOverlay}
+          onPress={() => setSelectedImageUrl(null)}
+        >
+          <BlurView intensity={80} tint={isDark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
+          <View style={styles.imageModalContent}>
+            {selectedImageUrl ? (
+              <Image
+                source={{ uri: selectedImageUrl }}
+                style={styles.imageModalImage}
+                resizeMode="contain"
+              />
+            ) : null}
+            <View style={styles.imageModalActions}>
+              <Pressable
+                style={[styles.imageModalButton, { backgroundColor: theme.primaryAccent }]}
+                onPress={async () => {
+                  if (selectedImageUrl) {
+                    try {
+                      if (Platform.OS === "ios") {
+                        const filename = `axyl-image-${Date.now()}.png`;
+                        const fileUri = FileSystem.cacheDirectory + filename;
+                        const download = await FileSystem.downloadAsync(selectedImageUrl, fileUri);
+                        await Share.share({ url: download.uri });
+                      } else {
+                        await Share.share({ message: selectedImageUrl });
+                      }
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                    } catch (e) {
+                      Alert.alert("Error", "Could not save image");
+                    }
+                  }
+                }}
+              >
+                <Feather name="download" size={18} color="#fff" />
+                <ThemedText style={styles.imageModalButtonText}>Save</ThemedText>
+              </Pressable>
+              <Pressable
+                style={[styles.imageModalButton, { backgroundColor: theme.backgroundSecondary }]}
+                onPress={() => setSelectedImageUrl(null)}
+              >
+                <Feather name="x" size={18} color={theme.text} />
+                <ThemedText style={[styles.imageModalButtonText, { color: theme.text }]}>Close</ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -762,5 +826,37 @@ const styles = StyleSheet.create({
   cancelButton: {
     alignSelf: "center",
     paddingVertical: Spacing.xs,
+  },
+  imageModalOverlay: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  imageModalContent: {
+    width: "90%",
+    maxHeight: "80%",
+    alignItems: "center",
+  },
+  imageModalImage: {
+    width: "100%",
+    height: 400,
+    borderRadius: 12,
+  },
+  imageModalActions: {
+    flexDirection: "row",
+    gap: Spacing.md,
+    marginTop: Spacing.lg,
+  },
+  imageModalButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderRadius: 20,
+  },
+  imageModalButtonText: {
+    color: "#fff",
+    fontWeight: "600",
   },
 });
