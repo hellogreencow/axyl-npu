@@ -1,5 +1,7 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { HeaderButton } from "@react-navigation/elements";
+import { Feather } from "@expo/vector-icons";
 import MainChatScreen from "@/screens/MainChatScreen";
 import ChatHistoryScreen from "@/screens/ChatHistoryScreen";
 import LocalModelsScreen from "@/screens/LocalModelsScreen";
@@ -22,7 +24,7 @@ export type RootStackParamList = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootStackNavigator() {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
 
   return (
     <Stack.Navigator
@@ -39,6 +41,7 @@ export default function RootStackNavigator() {
         contentStyle: {
           backgroundColor: theme.backgroundRoot,
         },
+        headerBackVisible: true,
       }}
     >
       <Stack.Screen name="Main" component={MainChatScreen} />
@@ -46,27 +49,67 @@ export default function RootStackNavigator() {
       <Stack.Screen
         name="Settings"
         component={SettingsScreen}
-        options={{ headerShown: true, headerTitle: "Settings" }}
+        options={({ navigation }) => ({
+          headerShown: true,
+          headerTitle: "Settings",
+          headerLeft: () => (
+            <HeaderButton onPress={() => navigation.goBack()}>
+              <Feather name="arrow-left" size={22} color={theme.text} />
+            </HeaderButton>
+          ),
+        })}
       />
       <Stack.Screen
         name="LocalModels"
         component={LocalModelsScreen}
-        options={{ headerShown: true, headerTitle: "Local Models" }}
+        options={({ navigation }) => ({
+          headerShown: true,
+          headerTitle: "Local Models",
+          headerLeft: () => (
+            <HeaderButton onPress={() => navigation.goBack()}>
+              <Feather name="arrow-left" size={22} color={theme.text} />
+            </HeaderButton>
+          ),
+        })}
       />
       <Stack.Screen
         name="MCPServers"
         component={MCPServersScreen}
-        options={{ headerShown: true, headerTitle: "MCP Servers" }}
+        options={({ navigation }) => ({
+          headerShown: true,
+          headerTitle: "MCP Servers",
+          headerLeft: () => (
+            <HeaderButton onPress={() => navigation.goBack()}>
+              <Feather name="arrow-left" size={22} color={theme.text} />
+            </HeaderButton>
+          ),
+        })}
       />
       <Stack.Screen
         name="Memory"
         component={MemoryScreen}
-        options={{ headerShown: true, headerTitle: "Memory" }}
+        options={({ navigation }) => ({
+          headerShown: true,
+          headerTitle: "Memory",
+          headerLeft: () => (
+            <HeaderButton onPress={() => navigation.goBack()}>
+              <Feather name="arrow-left" size={22} color={theme.text} />
+            </HeaderButton>
+          ),
+        })}
       />
       <Stack.Screen
         name="Subscription"
         component={SubscriptionScreen}
-        options={{ headerShown: true, headerTitle: "Subscription" }}
+        options={({ navigation }) => ({
+          headerShown: true,
+          headerTitle: "Subscription",
+          headerLeft: () => (
+            <HeaderButton onPress={() => navigation.goBack()}>
+              <Feather name="arrow-left" size={22} color={theme.text} />
+            </HeaderButton>
+          ),
+        })}
       />
     </Stack.Navigator>
   );
