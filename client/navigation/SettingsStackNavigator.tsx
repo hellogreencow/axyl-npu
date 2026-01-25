@@ -3,7 +3,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import SettingsScreen from "@/screens/SettingsScreen";
 import LocalModelsScreen from "@/screens/LocalModelsScreen";
 import { PluginsScreen } from "@/screens/PluginsScreen";
-import { MCPServersScreen } from "@/screens/MCPServersScreen";
+import { AIToolsScreen } from "@/screens/AIToolsScreen";
 import { MemoryScreen } from "@/screens/MemoryScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 
@@ -11,7 +11,7 @@ export type SettingsStackParamList = {
   Settings: undefined;
   LocalModels: undefined;
   Plugins: undefined;
-  MCPServers: undefined;
+  AITools: undefined;
   Memory: undefined;
 };
 
@@ -44,10 +44,10 @@ export default function SettingsStackNavigator() {
         }}
       />
       <Stack.Screen
-        name="MCPServers"
-        component={MCPServersScreen}
+        name="AITools"
+        component={AIToolsScreen}
         options={{
-          headerTitle: "MCP Servers",
+          headerTitle: "AI Tools",
         }}
       />
       <Stack.Screen

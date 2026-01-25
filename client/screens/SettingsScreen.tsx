@@ -18,17 +18,14 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { useImportChatGPT } from "@/hooks/useConversations";
 import { useLocalModels } from "@/hooks/useLocalModels";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
+import type { SettingsStackParamList } from "@/navigation/SettingsStackNavigator";
 import type { ThemeMode, ThemePreset } from "@/contexts/ThemeContext";
-import { 
-  MCPServer, 
-  getSavedServers, 
-  addMCPServer, 
-  removeMCPServer, 
-  connectToServer, 
-  disconnectFromServer,
-  POPULAR_MCP_SERVERS 
-} from "@/lib/mcpClient";
-import { MCPSetupAssistant } from "@/components/MCPSetupAssistant";
+import type { CompositeNavigationProp } from "@react-navigation/native";
+
+type SettingsNavigationProp = CompositeNavigationProp<
+  NativeStackNavigationProp<SettingsStackParamList>,
+  NativeStackNavigationProp<RootStackParamList>
+>;
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -155,76 +152,6 @@ export default function SettingsScreen() {
   const [blurAmount, setBlurAmount] = useState(settings.backgroundBlur ?? 20);
   const [backgroundHue, setBackgroundHue] = useState(0);
   
-  const [showMCPModal, setShowMCPModal] = useState(false);
-  const [mcpServers, setMcpServers] = useState<MCPServer[]>([]);
-  const [newServerName, setNewServerName] = useState("");
-  const [newServerUrl, setNewServerUrl] = useState("");
-  const [mcpConnecting, setMcpConnecting] = useState<string | null>(null);
-  const [mcpViewMode, setMcpViewMode] = useState<"servers" | "assistant">("assistant");
-
-  useEffect(() => {
-    loadMCPServers();
-  }, []);
-
-  const loadMCPServers = async () => {
-    const servers = await getSavedServers();
-    setMcpServers(servers);
-  };
-
-  const handleAddMCPServer = async () => {
-    if (!newServerName.trim() || !newServerUrl.trim()) {
-      Alert.alert("Error", "Please enter both name and URL");
-      return;
-    }
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    try {
-      await addMCPServer(newServerName.trim(), newServerUrl.trim());
-      setNewServerName("");
-      setNewServerUrl("");
-      await loadMCPServers();
-    } catch (e) {
-      Alert.alert("Error", "Failed to add server");
-    }
-  };
-
-  const handleConnectMCP = async (server: MCPServer) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setMcpConnecting(server.id);
-    try {
-      if (server.status === "connected") {
-        await disconnectFromServer(server.id);
-      } else {
-        await connectToServer(server.id);
-      }
-      await loadMCPServers();
-    } catch (e) {
-      Alert.alert("Connection Failed", String(e));
-    } finally {
-      setMcpConnecting(null);
-    }
-  };
-
-  const handleRemoveMCP = async (server: MCPServer) => {
-    Alert.alert("Remove Server", `Remove "${server.name}"?`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Remove",
-        style: "destructive",
-        onPress: async () => {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-          await removeMCPServer(server.id);
-          await loadMCPServers();
-        },
-      },
-    ]);
-  };
-
-  const getMCPStatus = () => {
-    const connected = mcpServers.filter(s => s.status === "connected").length;
-    if (connected > 0) return `${connected} connected`;
-    if (mcpServers.length > 0) return `${mcpServers.length} configured`;
-    return "none";
-  };
 
   const handleBackgroundHueChange = (hue: number) => {
     setBackgroundHue(hue);
@@ -569,10 +496,10 @@ export default function SettingsScreen() {
 
       <Pressable 
         style={styles.textRow}
-        onPress={() => setShowMCPModal(true)}
+        onPress={() => (navigation as SettingsNavigationProp).navigate("AITools")}
       >
-        <ThemedText style={{ color: theme.text }}>mcp servers</ThemedText>
-        <ThemedText style={{ color: theme.textTertiary }}>{getMCPStatus()}</ThemedText>
+        <ThemedText style={{ color: theme.text }}>ai tools</ThemedText>
+        <ThemedText style={{ color: theme.textTertiary }}>2 active</ThemedText>
       </Pressable>
 
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
@@ -654,119 +581,6 @@ export default function SettingsScreen() {
             >
               <ThemedText style={{ color: theme.text }}>done</ThemedText>
             </Pressable>
-          </View>
-        </View>
-      </Modal>
-
-      <Modal
-        visible={showMCPModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowMCPModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.mcpModal, { backgroundColor: theme.backgroundRoot }]}>
-            <View style={styles.mcpTabs}>
-              <Pressable
-                style={styles.mcpTab}
-                onPress={() => setMcpViewMode("assistant")}
-              >
-                <ThemedText style={{ color: mcpViewMode === "assistant" ? theme.primaryAccent : theme.textTertiary, fontSize: 13 }}>
-                  {mcpViewMode === "assistant" ? "[ai setup]" : "ai setup"}
-                </ThemedText>
-              </Pressable>
-              <Pressable
-                style={styles.mcpTab}
-                onPress={() => setMcpViewMode("servers")}
-              >
-                <ThemedText style={{ color: mcpViewMode === "servers" ? theme.primaryAccent : theme.textTertiary, fontSize: 13 }}>
-                  {mcpViewMode === "servers" ? `[servers ${mcpServers.length}]` : `servers ${mcpServers.length}`}
-                </ThemedText>
-              </Pressable>
-            </View>
-
-            {mcpViewMode === "assistant" ? (
-              <MCPSetupAssistant
-                onServerAdded={async () => {
-                  await loadMCPServers();
-                }}
-                onClose={() => setShowMCPModal(false)}
-              />
-            ) : (
-              <ScrollView style={styles.mcpServersView} showsVerticalScrollIndicator={false}>
-                {mcpServers.length > 0 ? (
-                  <View style={styles.mcpServersList}>
-                    {mcpServers.map((server, index) => (
-                      <View key={server.id} style={styles.mcpServerRow}>
-                        <View style={{ flex: 1 }}>
-                          <ThemedText style={{ color: server.status === "connected" ? theme.localIndicator : theme.text }}>
-                            {server.status === "connected" ? "+" : "-"} {server.name}
-                          </ThemedText>
-                          <ThemedText style={{ color: theme.textTertiary, fontSize: 11, marginLeft: Spacing.md }}>
-                            {server.url}
-                          </ThemedText>
-                          {server.tools && server.tools.length > 0 ? (
-                            <ThemedText style={{ color: theme.textSecondary, fontSize: 10, marginLeft: Spacing.md }}>
-                              {server.tools.length} tools
-                            </ThemedText>
-                          ) : null}
-                        </View>
-                        <View style={styles.mcpServerActions}>
-                          <Pressable onPress={() => handleConnectMCP(server)}>
-                            <ThemedText style={{ color: server.status === "connected" ? theme.localIndicator : theme.textSecondary, fontSize: 12 }}>
-                              [{server.status === "connected" ? "on" : "off"}]
-                            </ThemedText>
-                          </Pressable>
-                          <Pressable onPress={() => handleRemoveMCP(server)}>
-                            <ThemedText style={{ color: theme.destructive, fontSize: 12 }}>[x]</ThemedText>
-                          </Pressable>
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                ) : (
-                  <View style={{ paddingVertical: Spacing.lg }}>
-                    <ThemedText style={{ color: theme.textTertiary }}>
-                      // no servers configured
-                    </ThemedText>
-                    <ThemedText style={{ color: theme.textTertiary, fontSize: 12, marginTop: Spacing.xs }}>
-                      // use ai setup tab to add
-                    </ThemedText>
-                  </View>
-                )}
-
-                <View style={[styles.mcpDivider, { backgroundColor: theme.divider }]} />
-
-                <ThemedText style={{ color: theme.textSecondary, fontSize: 11, marginBottom: Spacing.sm }}>
-                  // add manually
-                </ThemedText>
-                <View style={styles.mcpInputRow}>
-                  <ThemedText style={{ color: theme.textTertiary }}>name:</ThemedText>
-                  <TextInput
-                    value={newServerName}
-                    onChangeText={setNewServerName}
-                    placeholder="server name"
-                    placeholderTextColor={theme.textTertiary}
-                    style={[styles.mcpInput, { color: theme.text, borderBottomColor: theme.divider }]}
-                  />
-                </View>
-                <View style={styles.mcpInputRow}>
-                  <ThemedText style={{ color: theme.textTertiary }}>url:</ThemedText>
-                  <TextInput
-                    value={newServerUrl}
-                    onChangeText={setNewServerUrl}
-                    placeholder="ws://localhost:3001/mcp"
-                    placeholderTextColor={theme.textTertiary}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={[styles.mcpInput, { color: theme.text, borderBottomColor: theme.divider }]}
-                  />
-                </View>
-                <Pressable onPress={handleAddMCPServer} style={styles.mcpAddBtn}>
-                  <ThemedText style={{ color: theme.primaryAccent }}>[add server]</ThemedText>
-                </Pressable>
-              </ScrollView>
-            )}
           </View>
         </View>
       </Modal>
