@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.lg,
   },
   button: {
-    marginTop: Spacing.xxl,
+    marginTop: Spacing["2xl"],
     paddingVertical: Spacing.lg,
     alignItems: "center",
   },
