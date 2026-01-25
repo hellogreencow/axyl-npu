@@ -432,7 +432,7 @@ export default function MainChatScreen() {
             keyExtractor={(item) => item.id.toString()}
             contentContainerStyle={[
               styles.messagesList,
-              { paddingTop: insets.top + 80, paddingBottom: Spacing.md }
+              { paddingTop: insets.top + 50, paddingBottom: Spacing.lg }
             ]}
             inverted={false}
             keyboardDismissMode="on-drag"
@@ -469,19 +469,22 @@ export default function MainChatScreen() {
         )}
 
         {showImagePicker ? (
-          <View style={[styles.imagePickerContainer, { backgroundColor: theme.backgroundDefault, borderTopColor: theme.border, paddingBottom: insets.bottom + Spacing.sm }]}>
-            <ThemedText type="body" style={styles.imagePickerTitle}>
-              Choose an image model:
+          <BlurView
+            intensity={60}
+            tint={isDark ? "dark" : "light"}
+            style={[styles.inputBlur, { paddingBottom: insets.bottom + Spacing.sm }]}
+          >
+            <ThemedText type="small" style={[styles.imagePickerTitle, { color: theme.textSecondary }]}>
+              Pick a model:
             </ThemedText>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.imagePickerScroll}>
               {IMAGE_MODELS.map((model) => (
                 <Pressable
                   key={model.id}
                   onPress={() => handleSelectImageModel(model.id)}
-                  style={[styles.imageModelOption, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+                  style={[styles.imageModelChip, { backgroundColor: theme.backgroundSecondary + "80" }]}
                 >
-                  <Feather name={model.icon} size={20} color={theme.primaryAccent} />
-                  <ThemedText type="small" style={styles.imageModelName}>{model.name}</ThemedText>
+                  <ThemedText type="small">{model.name}</ThemedText>
                 </Pressable>
               ))}
             </ScrollView>
@@ -491,16 +494,15 @@ export default function MainChatScreen() {
             >
               <ThemedText type="small" style={{ color: theme.textSecondary }}>Cancel</ThemedText>
             </Pressable>
-          </View>
+          </BlurView>
         ) : (
-          <View
-            style={[
-              styles.inputArea, 
-              { backgroundColor: theme.backgroundRoot, paddingBottom: insets.bottom + Spacing.sm },
-            ]}
+          <BlurView
+            intensity={60}
+            tint={isDark ? "dark" : "light"}
+            style={[styles.inputBlur, { paddingBottom: insets.bottom + Spacing.sm }]}
           >
             {attachedFile ? (
-              <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary }]}>
+              <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
                 <Feather name="file" size={14} color={theme.textSecondary} />
                 <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
                   {attachedFile.name}
@@ -536,19 +538,13 @@ export default function MainChatScreen() {
               <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
             </Pressable>
             </View>
-          </View>
+          </BlurView>
         )}
       </KeyboardAvoidingView>
 
-      <BlurView
-        intensity={80}
-        tint={isDark ? "dark" : "light"}
-        style={[styles.topBlur, { height: insets.top + 56 }]}
-      />
-
-      <View style={[styles.floatingControls, { top: insets.top + Spacing.sm }]}>
+      <View style={[styles.floatingControls, { top: insets.top + Spacing.xs }]}>
         <Pressable onPress={handleOpenDrawer} hitSlop={12} style={styles.floatingButton}>
-          <Feather name="menu" size={22} color={theme.text} />
+          <Feather name="menu" size={20} color={theme.textSecondary} />
         </Pressable>
         <View style={styles.floatingCenter}>
           <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
@@ -556,11 +552,11 @@ export default function MainChatScreen() {
         <View style={styles.floatingRight}>
           {currentConversation ? (
             <Pressable onPress={handleExportChat} hitSlop={12} style={[styles.floatingButton, { marginRight: Spacing.xs }]}>
-              <Feather name="share" size={18} color={theme.text} />
+              <Feather name="share" size={16} color={theme.textSecondary} />
             </Pressable>
           ) : null}
           <Pressable onPress={handleNewChat} hitSlop={12} style={styles.floatingButton}>
-            <Feather name="plus" size={22} color={theme.text} />
+            <Feather name="plus" size={20} color={theme.textSecondary} />
           </Pressable>
         </View>
       </View>
@@ -623,13 +619,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.md,
     zIndex: 10,
-  },
-  topBlur: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 15,
   },
   floatingControls: {
     position: "absolute",
@@ -716,6 +705,10 @@ const styles = StyleSheet.create({
   greeting: {
     marginBottom: Spacing.xs,
   },
+  inputBlur: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+  },
   inputArea: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,
@@ -754,33 +747,20 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     marginBottom: Spacing.md,
   },
-  imagePickerContainer: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
-    borderTopWidth: 1,
-  },
   imagePickerTitle: {
-    marginBottom: Spacing.sm,
-    fontWeight: "500",
+    marginBottom: Spacing.xs,
   },
   imagePickerScroll: {
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
-  imageModelOption: {
-    flexDirection: "row",
-    alignItems: "center",
+  imageModelChip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: 16,
     marginRight: Spacing.sm,
-    gap: Spacing.xs,
-  },
-  imageModelName: {
-    fontWeight: "500",
   },
   cancelButton: {
     alignSelf: "center",
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.xs,
   },
 });
