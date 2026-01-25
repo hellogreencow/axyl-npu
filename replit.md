@@ -6,6 +6,24 @@ Axyl is a minimalist AI chat assistant built with React Native (Expo) and Expres
 
 The application uses a monorepo structure with client code (Expo/React Native), server code (Express.js), and shared schemas (Drizzle ORM with PostgreSQL).
 
+## AI Tool Calling (ChatGPT-style)
+
+The AI automatically decides when to use tools - no hardcoded pattern matching:
+
+### Available Tools
+1. **generate_image** - AI decides when user wants visual content (images, artwork, logos, etc.)
+2. **web_search** - AI decides when current/time-sensitive information is needed
+
+### How It Works
+- AI receives tool definitions and decides based on context
+- No regex patterns - AI interprets user intent naturally
+- If image model not selected, prompts user to select one
+- Web search results are synthesized into coherent responses
+
+### Tool Billing
+- **Chat/Search**: Billed based on actual token usage (prompt + completion)
+- **Images**: Flat-rate billing per generation (deducted upfront)
+
 ## UI Architecture
 
 - **Single Screen Design**: All chat happens on one MainChatScreen - no tabs

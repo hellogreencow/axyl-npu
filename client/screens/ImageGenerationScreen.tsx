@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { View, StyleSheet, TextInput, Pressable, ScrollView, Image, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -10,14 +10,14 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import * as FileSystem from "expo-file-system";
+import { Paths, File as ExpoFile } from "expo-file-system";
 import * as Clipboard from "expo-clipboard";
 
 import { ThemedText } from "@/components/ThemedText";
 import { GeneratingAnimation } from "@/components/GeneratingAnimation";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { getApiUrl, apiRequest } from "@/lib/query-client";
+import { apiRequest } from "@/lib/query-client";
 
 interface ImageModel {
   id: string;
@@ -27,12 +27,12 @@ interface ImageModel {
 }
 
 const IMAGE_MODELS: ImageModel[] = [
-  { id: "google/gemini-2.5-flash-preview-image-generation", name: "Gemini 2.5 Flash Image", provider: "Google", description: "Fast, high-quality" },
+  { id: "google/gemini-2.5-flash-preview-image-generation", name: "Gemini 2.5 Flash", provider: "Google", description: "Fast, high-quality" },
   { id: "black-forest-labs/flux-1.1-pro", name: "FLUX 1.1 Pro", provider: "Black Forest Labs", description: "Artistic images" },
   { id: "black-forest-labs/flux-schnell", name: "FLUX Schnell", provider: "Black Forest Labs", description: "Fast generation" },
   { id: "openai/gpt-image-1", name: "GPT Image 1", provider: "OpenAI", description: "Latest OpenAI" },
   { id: "bytedance/seedream-4.5", name: "Seedream 4.5", provider: "ByteDance", description: "Enhanced editing" },
-  { id: "stability/stable-diffusion-3", name: "Stable Diffusion 3", provider: "Stability AI", description: "Open-source" },
+  { id: "stability/stable-diffusion-3", name: "SD 3", provider: "Stability AI", description: "Open-source" },
 ];
 
 const ASPECT_RATIOS = [
@@ -51,7 +51,7 @@ export default function ImageGenerationScreen() {
   const { theme } = useTheme();
 
   const [prompt, setPrompt] = useState("");
-  const [selectedModel, setSelectedModel] = useState(IMAGE_MODELS[0].id);
+  const [selectedModelIndex, setSelectedModelIndex] = useState(0);
   const [selectedAspectRatio, setSelectedAspectRatio] = useState("1:1");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
@@ -62,18 +62,19 @@ export default function ImageGenerationScreen() {
     transform: [{ scale: scale.value }],
   }));
 
-  const selectedModelInfo = IMAGE_MODELS.find(m => m.id === selectedModel) || IMAGE_MODELS[0];
+  const selectedModel = IMAGE_MODELS[selectedModelIndex];
 
-  const handleGenerate = async () => {
+  const handleGenerate = useCallback(async () => {
     if (!prompt.trim() || isGenerating) return;
 
     setIsGenerating(true);
+    setGeneratedImage(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
       const response = await apiRequest("POST", "/api/generate-image", {
         prompt: prompt.trim(),
-        model: selectedModel,
+        model: selectedModel.id,
         aspectRatio: selectedAspectRatio,
       });
 
@@ -92,16 +93,16 @@ export default function ImageGenerationScreen() {
     } finally {
       setIsGenerating(false);
     }
-  };
+  }, [prompt, selectedModel, selectedAspectRatio, isGenerating]);
 
-  const handleSaveImage = async () => {
+  const handleSaveImage = useCallback(async () => {
     if (!generatedImage) return;
 
     try {
       if (Platform.OS === "web") {
         await Clipboard.setStringAsync(generatedImage);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        Alert.alert("Copied", "Image URL copied to clipboard. Right-click the image to save it.");
+        Alert.alert("Copied", "Image URL copied to clipboard.");
         return;
       }
 
@@ -112,17 +113,22 @@ export default function ImageGenerationScreen() {
         return;
       }
 
-      const filename = `jarvis-image-${Date.now()}.png`;
-      const fileUri = FileSystem.documentDirectory + filename;
+      const filename = `axyl-image-${Date.now()}.png`;
+      const file = new ExpoFile(Paths.cache, filename);
 
       if (generatedImage.startsWith("data:image")) {
         const base64Data = generatedImage.split(",")[1];
-        await FileSystem.writeAsStringAsync(fileUri, base64Data, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
+        const binaryString = atob(base64Data);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        await file.write(bytes);
       } else {
-        await FileSystem.downloadAsync(generatedImage, fileUri);
+        await ExpoFile.downloadFileAsync(generatedImage, file);
       }
+      
+      const fileUri = file.uri;
 
       await MediaLibrary.saveToLibraryAsync(fileUri);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -131,7 +137,23 @@ export default function ImageGenerationScreen() {
       console.error("Save error:", error);
       Alert.alert("Error", "Failed to save image.");
     }
-  };
+  }, [generatedImage]);
+
+  const handleSelectModel = useCallback((index: number) => {
+    setSelectedModelIndex(index);
+    setShowModelPicker(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
+
+  const handleSelectAspectRatio = useCallback((ratioId: string) => {
+    setSelectedAspectRatio(ratioId);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
+
+  const toggleModelPicker = useCallback(() => {
+    setShowModelPicker(prev => !prev);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
 
   const canGenerate = prompt.trim().length > 0 && !isGenerating;
 
@@ -146,6 +168,7 @@ export default function ImageGenerationScreen() {
         },
       ]}
       scrollIndicatorInsets={{ bottom: insets.bottom }}
+      keyboardShouldPersistTaps="handled"
     >
       <View style={styles.header}>
         <View style={[styles.iconContainer, { backgroundColor: theme.primaryAccent }]}>
@@ -160,38 +183,39 @@ export default function ImageGenerationScreen() {
       </View>
 
       <Pressable
-        onPress={() => setShowModelPicker(!showModelPicker)}
-        style={[styles.modelSelector, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
+        onPress={toggleModelPicker}
+        style={[styles.modelSelector, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
       >
         <View style={styles.modelInfo}>
           <ThemedText type="small" style={{ color: theme.textSecondary }}>Model</ThemedText>
-          <ThemedText type="body" style={{ fontWeight: "500" }}>{selectedModelInfo.name}</ThemedText>
+          <ThemedText type="body" style={{ fontWeight: "600" }}>{selectedModel.name}</ThemedText>
+          <ThemedText type="small" style={{ color: theme.textTertiary }}>{selectedModel.provider}</ThemedText>
         </View>
         <Feather name={showModelPicker ? "chevron-up" : "chevron-down"} size={20} color={theme.textSecondary} />
       </Pressable>
 
       {showModelPicker ? (
-        <View style={[styles.modelList, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
-          {IMAGE_MODELS.map((model) => (
+        <View style={[styles.modelList, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+          {IMAGE_MODELS.map((model, index) => (
             <Pressable
               key={model.id}
-              onPress={() => {
-                setSelectedModel(model.id);
-                setShowModelPicker(false);
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              }}
+              onPress={() => handleSelectModel(index)}
               style={[
                 styles.modelOption,
-                { backgroundColor: model.id === selectedModel ? theme.backgroundSecondary : "transparent" },
+                { 
+                  backgroundColor: index === selectedModelIndex ? theme.backgroundTertiary : "transparent",
+                  borderBottomWidth: index < IMAGE_MODELS.length - 1 ? 1 : 0,
+                  borderBottomColor: theme.border,
+                },
               ]}
             >
-              <View>
+              <View style={styles.modelOptionText}>
                 <ThemedText type="body" style={{ fontWeight: "500" }}>{model.name}</ThemedText>
                 <ThemedText type="small" style={{ color: theme.textSecondary }}>
                   {model.provider} - {model.description}
                 </ThemedText>
               </View>
-              {model.id === selectedModel ? (
+              {index === selectedModelIndex ? (
                 <Feather name="check" size={18} color={theme.primaryAccent} />
               ) : null}
             </Pressable>
@@ -204,41 +228,41 @@ export default function ImageGenerationScreen() {
           Aspect Ratio
         </ThemedText>
         <View style={styles.aspectRatioOptions}>
-          {ASPECT_RATIOS.map((ratio) => (
-            <Pressable
-              key={ratio.id}
-              onPress={() => {
-                setSelectedAspectRatio(ratio.id);
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              }}
-              style={[
-                styles.aspectRatioButton,
-                {
-                  backgroundColor: ratio.id === selectedAspectRatio ? theme.primaryAccent : theme.backgroundDefault,
-                  borderColor: ratio.id === selectedAspectRatio ? theme.primaryAccent : theme.border,
-                },
-              ]}
-            >
-              <Feather
-                name={ratio.icon}
-                size={16}
-                color={ratio.id === selectedAspectRatio ? "#FFFFFF" : theme.textSecondary}
-              />
-              <ThemedText
-                type="small"
-                style={{
-                  color: ratio.id === selectedAspectRatio ? "#FFFFFF" : theme.text,
-                  marginLeft: Spacing.xs,
-                }}
+          {ASPECT_RATIOS.map((ratio) => {
+            const isSelected = ratio.id === selectedAspectRatio;
+            return (
+              <Pressable
+                key={ratio.id}
+                onPress={() => handleSelectAspectRatio(ratio.id)}
+                style={[
+                  styles.aspectRatioButton,
+                  {
+                    backgroundColor: isSelected ? theme.primaryAccent : theme.backgroundSecondary,
+                    borderColor: isSelected ? theme.primaryAccent : theme.border,
+                  },
+                ]}
               >
-                {ratio.label}
-              </ThemedText>
-            </Pressable>
-          ))}
+                <Feather
+                  name={ratio.icon}
+                  size={16}
+                  color={isSelected ? "#FFFFFF" : theme.textSecondary}
+                />
+                <ThemedText
+                  type="small"
+                  style={{
+                    color: isSelected ? "#FFFFFF" : theme.text,
+                    marginLeft: Spacing.xs,
+                  }}
+                >
+                  {ratio.label}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
 
-      <View style={[styles.inputContainer, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
+      <View style={[styles.inputContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
         <TextInput
           style={[styles.input, { color: theme.text }]}
           value={prompt}
@@ -251,7 +275,9 @@ export default function ImageGenerationScreen() {
         />
       </View>
 
-      {!isGenerating ? (
+      {isGenerating ? (
+        <GeneratingAnimation type="image" prompt={prompt} />
+      ) : (
         <AnimatedPressable
           onPress={handleGenerate}
           onPressIn={() => {
@@ -276,11 +302,7 @@ export default function ImageGenerationScreen() {
             Generate Image
           </ThemedText>
         </AnimatedPressable>
-      ) : null}
-
-      {isGenerating ? (
-        <GeneratingAnimation type="image" prompt={prompt} />
-      ) : null}
+      )}
 
       {generatedImage && !isGenerating ? (
         <View style={styles.resultContainer}>
@@ -292,14 +314,14 @@ export default function ImageGenerationScreen() {
           <View style={styles.imageActions}>
             <Pressable
               onPress={handleSaveImage}
-              style={[styles.actionButton, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
+              style={[styles.actionButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
             >
               <Feather name="download" size={18} color={theme.text} />
               <ThemedText type="small" style={{ marginLeft: Spacing.xs }}>Save</ThemedText>
             </Pressable>
             <Pressable
               onPress={() => setGeneratedImage(null)}
-              style={[styles.actionButton, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
+              style={[styles.actionButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
             >
               <Feather name="x" size={18} color={theme.text} />
               <ThemedText type="small" style={{ marginLeft: Spacing.xs }}>Clear</ThemedText>
@@ -338,17 +360,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     padding: Spacing.lg,
-    borderRadius: BorderRadius.sm,
+    borderRadius: BorderRadius.md,
     borderWidth: 1,
     marginBottom: Spacing.md,
   },
   modelInfo: {
-    gap: Spacing.xs,
+    gap: 2,
   },
   modelList: {
-    borderRadius: BorderRadius.sm,
+    borderRadius: BorderRadius.md,
     borderWidth: 1,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.lg,
     overflow: "hidden",
   },
   modelOption: {
@@ -357,11 +379,16 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     padding: Spacing.lg,
   },
+  modelOptionText: {
+    flex: 1,
+    gap: 2,
+  },
   aspectRatioSection: {
     marginBottom: Spacing.lg,
   },
   aspectRatioOptions: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: Spacing.sm,
   },
   aspectRatioButton: {

@@ -1,10 +1,10 @@
-# Jarvis - Design Guidelines
+# Axyl - Design Guidelines
 
 ## Brand Identity
 
-**Purpose**: A high-quality AI chat assistant inspired by ChatGPT's polished design. Supports both cloud models (OpenRouter) and local on-device AI for privacy.
+**Purpose**: A high-quality AI chat assistant with a warm, premium aesthetic. Supports both cloud models (OpenRouter) and local on-device AI for privacy.
 
-**Aesthetic Direction**: **ChatGPT-inspired** - Clean, professional, polished. Neutral colors, subtle rounded corners, generous spacing. Focus on content and readability.
+**Aesthetic Direction**: **Warm and sophisticated** - Clean, professional, polished. Warm brown accent with neutral colors, subtle rounded corners, generous spacing. Focus on content and readability.
 
 ## Color Palette
 
@@ -15,16 +15,17 @@
 - Text Primary: `#0D0D0D`
 - Text Secondary: `#666666`
 - Text Tertiary: `#999999`
-- Primary Accent: `#10A37F` (ChatGPT green)
+- Primary Accent: `#8B6914` (Warm brown/gold)
 - Border: `#E5E5E5`
 
 ### Dark Theme
-- Background Root: `#212121`
-- Background Default: `#2F2F2F`
-- Background Secondary: `#3D3D3D`
+- Background Root: `#000000`
+- Background Default: `#000000`
+- Background Secondary: `#121212`
 - Text Primary: `#ECECEC`
 - Text Secondary: `#8E8E8E`
-- Border: `#3D3D3D`
+- Primary Accent: `#C4A052` (Golden brown)
+- Border: `#1A1A1A`
 
 ## Typography
 

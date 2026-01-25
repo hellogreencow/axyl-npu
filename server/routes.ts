@@ -518,7 +518,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .map(m => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`)
         .join("\n\n");
 
-      const summaryResponse = await openai.chat.completions.create({
+      const summaryResponse = await openrouter.chat.completions.create({
         model,
         messages: [
           {
@@ -602,183 +602,198 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let sources: Array<{ title: string; url: string }> = [];
       const progressSteps: string[] = [];
 
-      const lowerContent = content.toLowerCase();
-      const isImageRequest = /\b(generate|create|make|draw|design|imagine|picture of|image of|photo of|illustration of)\b.*\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b/i.test(content) ||
-        /\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b.*\b(of|showing|with|featuring)\b/i.test(content);
-      
-      // Only trigger web search for queries that need real-time/current information
-      // Explicit triggers: "search for", "look up", "search the web"
-      // Time-sensitive triggers: "latest", "current", "today", "news", "price", "weather", "stock"
-      const explicitSearchRequest = /\b(search for|search the web|look up online|google)\b/i.test(lowerContent);
-      const timeSensitiveQuery = /\b(latest|current|today|yesterday|this week|news|price|weather|stock|score|results|happening now|right now|2024|2025|2026)\b/i.test(lowerContent);
-      const needsWebSearch = webSearchEnabled || explicitSearchRequest || timeSensitiveQuery;
+      // Define tools the AI can use
+      const tools: OpenAI.Chat.Completions.ChatCompletionTool[] = [
+        {
+          type: "function",
+          function: {
+            name: "generate_image",
+            description: "Generate an image based on a text description. Use this when the user asks you to create, draw, design, or generate any visual content like images, artwork, logos, illustrations, photos, etc.",
+            parameters: {
+              type: "object",
+              properties: {
+                prompt: {
+                  type: "string",
+                  description: "A detailed description of the image to generate. Be specific about style, colors, composition, and subject matter."
+                },
+                aspect_ratio: {
+                  type: "string",
+                  enum: ["1:1", "16:9", "9:16", "4:3"],
+                  description: "The aspect ratio for the image. Use 1:1 for square, 16:9 for wide/landscape, 9:16 for tall/portrait, 4:3 for standard."
+                }
+              },
+              required: ["prompt"]
+            }
+          }
+        },
+        {
+          type: "function",
+          function: {
+            name: "web_search",
+            description: "Search the web for current information. Use this for questions about recent events, news, current prices, weather, stock prices, sports scores, or any time-sensitive information that requires up-to-date data.",
+            parameters: {
+              type: "object",
+              properties: {
+                query: {
+                  type: "string",
+                  description: "The search query to find relevant information"
+                }
+              },
+              required: ["query"]
+            }
+          }
+        }
+      ];
 
       try {
-        if (imageModel && isImageRequest) {
-          actionType = "image";
-          const imageResponse = await fetch("https://openrouter.ai/api/v1/responses", {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: imageModel,
-              input: content,
-              modalities: ["text", "image"],
-            }),
-          });
+        // Get memories for context
+        const allMemories = await db.select().from(memories).orderBy(desc(memories.createdAt)).limit(20);
+        const memoryContext = allMemories.length > 0 
+          ? `\n\nThings I remember about you:\n${allMemories.map(m => `- ${m.content}`).join('\n')}`
+          : "";
 
-          if (imageResponse.ok) {
-            const data = await imageResponse.json() as {
-              output?: Array<{ content?: Array<{ type: string; image_url?: { url: string }; text?: string }> }>;
-            };
-            if (data.output) {
-              for (const item of data.output) {
-                if (item.content) {
-                  for (const part of item.content) {
-                    if (part.type === "image_url" && part.image_url?.url) {
-                      imageUrl = part.image_url.url;
-                    } else if (part.type === "text" && part.text) {
-                      fullResponse = part.text;
+        const topic = content.split(/\s+/).slice(0, 5).join(" ");
+        progressSteps.push(`understanding "${topic.slice(0, 30)}"`);
+
+        const systemPrompt = `You are a helpful AI assistant with access to tools. You can:
+1. Generate images when asked to create visual content
+2. Search the web for current/time-sensitive information
+3. Have normal conversations and answer questions
+
+When the user asks you to create an image, draw something, or generate visual content, use the generate_image tool.
+When the user needs current information (news, prices, weather, recent events), use the web_search tool.
+For general questions and conversation, respond directly without using tools.
+
+Be concise and helpful. Skip unnecessary pleasantries.
+${memoryContext}`;
+
+        // First call: let AI decide if it needs tools
+        const initialCompletion = await openrouter.chat.completions.create({
+          model,
+          messages: [
+            { role: "system", content: systemPrompt },
+            ...chatMessages,
+          ],
+          tools: webSearchEnabled ? tools : tools, // Always provide tools
+          tool_choice: "auto",
+          max_tokens: 2048,
+        });
+
+        const message = initialCompletion.choices[0]?.message;
+        
+        // Capture initial token usage
+        if (initialCompletion.usage) {
+          tokenUsage.promptTokens += initialCompletion.usage.prompt_tokens || 0;
+          tokenUsage.completionTokens += initialCompletion.usage.completion_tokens || 0;
+        }
+
+        // Check if AI wants to use a tool
+        if (message?.tool_calls && message.tool_calls.length > 0) {
+          const toolCall = message.tool_calls[0] as { function: { name: string; arguments: string } };
+          const toolName = toolCall.function?.name;
+          const toolArgs = JSON.parse(toolCall.function?.arguments || "{}");
+
+          if (toolName === "generate_image") {
+            actionType = "image";
+            progressSteps.push("generating image");
+            
+            if (!imageModel) {
+              // No image model selected - prompt user to select one
+              actionType = "image_offer";
+              fullResponse = `I'd love to create "${toolArgs.prompt}" for you! Please select an image model first.`;
+            } else {
+              // Generate the image
+              const imageResponse = await fetch("https://openrouter.ai/api/v1/responses", {
+                method: "POST",
+                headers: {
+                  "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  model: imageModel,
+                  input: toolArgs.prompt,
+                  modalities: ["text", "image"],
+                }),
+              });
+
+              if (imageResponse.ok) {
+                const data = await imageResponse.json() as {
+                  output?: Array<{ content?: Array<{ type: string; image_url?: { url: string }; text?: string }> }>;
+                };
+                if (data.output) {
+                  for (const item of data.output) {
+                    if (item.content) {
+                      for (const part of item.content) {
+                        if (part.type === "image_url" && part.image_url?.url) {
+                          imageUrl = part.image_url.url;
+                        } else if (part.type === "text" && part.text) {
+                          fullResponse = part.text;
+                        }
+                      }
                     }
                   }
                 }
+                if (!fullResponse) fullResponse = "Here's the image I created for you.";
+              } else {
+                fullResponse = "I couldn't generate the image. Please try again.";
               }
             }
-            if (!fullResponse) fullResponse = "Here's the image I created for you.";
-          } else {
-            fullResponse = "I couldn't generate the image. Please try again.";
-          }
-        } else if (isImageRequest && !imageModel) {
-          actionType = "image_offer";
-          fullResponse = "I can create an image for you! Please select an image model to use:";
-        } else if (needsWebSearch) {
-          actionType = "web_search";
-          
-          const searchTerms = content.replace(/\b(search|look up|find|what is|who is|how to|when did|where is)\b/gi, '').trim().slice(0, 50);
-          progressSteps.push(`searching "${searchTerms}"`);
-          
-          const searchData = await searchAndScrape(content, 5, 3);
-          
-          if (searchData.results.length > 0) {
-            progressSteps.push(`found ${searchData.results.length} sources`);
+          } else if (toolName === "web_search") {
+            actionType = "web_search";
+            const searchQuery = toolArgs.query || content;
+            progressSteps.push(`searching "${searchQuery.slice(0, 30)}"`);
             
-            for (const result of searchData.results.slice(0, 3)) {
-              const siteName = new URL(result.url).hostname.replace('www.', '');
-              progressSteps.push(`reading ${siteName}`);
-            }
+            const searchData = await searchAndScrape(searchQuery, 5, 3);
             
-            progressSteps.push("extracting key information");
-            
-            const context = buildSearchContext(searchData);
-            sources = searchData.results.map(r => ({ title: r.title, url: r.url }));
+            if (searchData.results.length > 0) {
+              progressSteps.push(`found ${searchData.results.length} sources`);
+              
+              for (const result of searchData.results.slice(0, 3)) {
+                const siteName = new URL(result.url).hostname.replace('www.', '');
+                progressSteps.push(`reading ${siteName}`);
+              }
+              
+              progressSteps.push("synthesizing answer");
+              
+              const context = buildSearchContext(searchData);
+              sources = searchData.results.map(r => ({ title: r.title, url: r.url }));
 
-            progressSteps.push("synthesizing answer");
-
-            const systemPrompt = `You are a helpful AI assistant. You have access to web search results. Use this information to provide accurate answers. Cite sources when helpful.
+              const searchSystemPrompt = `You are a helpful AI assistant. Use the web search results below to answer the user's question accurately. Cite sources when helpful.
 
 Web research:
 ${context}`;
 
-            const completion = await openrouter.chat.completions.create({
-              model,
-              messages: [
-                { role: "system", content: systemPrompt },
-                ...chatMessages,
-              ],
-              max_tokens: 2048,
-            });
+              const searchCompletion = await openrouter.chat.completions.create({
+                model,
+                messages: [
+                  { role: "system", content: searchSystemPrompt },
+                  ...chatMessages,
+                ],
+                max_tokens: 2048,
+              });
 
-            fullResponse = completion.choices[0]?.message?.content || "";
-            
-            // Capture token usage
-            if (completion.usage) {
-              tokenUsage.promptTokens = completion.usage.prompt_tokens || 0;
-              tokenUsage.completionTokens = completion.usage.completion_tokens || 0;
-            }
-          } else {
-            actionType = "text";
-            progressSteps.push("search unavailable, using knowledge");
-            
-            const systemPrompt = `You are a helpful AI assistant. Note: Web search is temporarily unavailable due to rate limits. Answer based on your training knowledge, but mention that you cannot access live data.`;
-
-            const completion = await openrouter.chat.completions.create({
-              model,
-              messages: [
-                { role: "system", content: systemPrompt },
-                ...chatMessages,
-              ],
-              max_tokens: 2048,
-            });
-
-            fullResponse = completion.choices[0]?.message?.content || "";
-            
-            // Capture token usage
-            if (completion.usage) {
-              tokenUsage.promptTokens = completion.usage.prompt_tokens || 0;
-              tokenUsage.completionTokens = completion.usage.completion_tokens || 0;
+              fullResponse = searchCompletion.choices[0]?.message?.content || "";
+              
+              if (searchCompletion.usage) {
+                tokenUsage.promptTokens += searchCompletion.usage.prompt_tokens || 0;
+                tokenUsage.completionTokens += searchCompletion.usage.completion_tokens || 0;
+              }
+            } else {
+              fullResponse = "I tried to search but couldn't find relevant results. Let me answer based on what I know.";
             }
           }
         } else {
-          const allMemories = await db.select().from(memories).orderBy(desc(memories.createdAt)).limit(20);
-          const memoryContext = allMemories.length > 0 
-            ? `\n\nThings I remember about you:\n${allMemories.map(m => `- ${m.content}`).join('\n')}`
-            : "";
-
-          const topic = content.split(/\s+/).slice(0, 5).join(" ");
-          progressSteps.push(`understanding "${topic.slice(0, 30)}"`);
-          
-          if (allMemories.length > 0) {
-            progressSteps.push("checking what i know about you");
-          }
-          
-          const isComplex = content.length > 100 || 
-            /\b(explain|compare|analyze|why|how does|what if|pros and cons|difference between)\b/i.test(content);
-          
-          if (isComplex) {
-            progressSteps.push("breaking down the question");
-            progressSteps.push("considering different angles");
-          }
-
+          // No tool call - AI responded directly with text
+          fullResponse = message?.content || "";
           progressSteps.push("forming response");
-
-          const systemPrompt = `You are my personal AI assistant. You know me well and remember our conversations.
-
-My capabilities:
-- **Web Search**: I automatically search the web for current events, news, prices, weather, etc.
-- **Image Generation**: I can create images - just ask me to "generate an image of..." or "draw..."
-- **File Analysis**: Attach files and I'll help analyze them
-- **300+ AI Models**: Switch models anytime in settings
-
-Memory: When the user tells you to remember something, acknowledge it naturally. The system will save it automatically.
-${memoryContext}
-
-Be concise, direct, and helpful. Skip unnecessary pleasantries. You're talking to a friend.`;
-          const completion = await openrouter.chat.completions.create({
-            model,
-            messages: [
-              { role: "system", content: systemPrompt },
-              ...chatMessages,
-            ],
-            max_tokens: 2048,
-          });
-
-          fullResponse = completion.choices[0]?.message?.content || "";
-          
-          // Capture token usage for billing
-          if (completion.usage) {
-            tokenUsage.promptTokens = completion.usage.prompt_tokens || 0;
-            tokenUsage.completionTokens = completion.usage.completion_tokens || 0;
-          }
         }
       } catch (aiError) {
         console.error("AI API error:", aiError);
         fullResponse = "I apologize, but I encountered an error processing your request. Please try again.";
       }
       
-      // Bill for actual token usage (chat only - images are flat rate)
-      if (userId && tokenUsage.promptTokens + tokenUsage.completionTokens > 0 && !imageModel) {
+      // Bill for actual token usage (chat/search - images are flat rate billed upfront)
+      if (userId && tokenUsage.promptTokens + tokenUsage.completionTokens > 0 && actionType !== "image") {
         const billingResult = await deductCreditsFromUsage(
           userId, 
           model, 
