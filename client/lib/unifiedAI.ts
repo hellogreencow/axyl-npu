@@ -17,11 +17,6 @@ import {
   getToolsForAI,
   initializePlugins 
 } from "./pluginSystem";
-import { 
-  getAllMCPTools, 
-  callMCPTool, 
-  initializeMCP 
-} from "./mcpClient";
 import { getApiUrl } from "./query-client";
 
 export type AIProvider = "apple" | "local" | "cloud";
@@ -62,10 +57,7 @@ let initialized = false;
 export async function initializeAI(): Promise<void> {
   if (initialized) return;
   
-  await Promise.all([
-    initializePlugins(),
-    initializeMCP(),
-  ]);
+  await initializePlugins();
   
   initialized = true;
 }
@@ -244,22 +236,6 @@ async function generateWithCloud(
   ];
   
   const tools = options.useTools !== false ? getToolsForAI() : [];
-  const mcpTools = getAllMCPTools();
-  
-  for (const mcpTool of mcpTools) {
-    tools.push({
-      type: "function" as const,
-      function: {
-        name: `mcp_${mcpTool.serverId}_${mcpTool.tool.name}`,
-        description: `[${mcpTool.serverName}] ${mcpTool.tool.description}`,
-        parameters: {
-          type: "object" as const,
-          properties: mcpTool.tool.inputSchema.properties,
-          required: mcpTool.tool.inputSchema.required || [],
-        },
-      },
-    });
-  }
   
   const response = await fetch(new URL("/api/chat", getApiUrl()).toString(), {
     method: "POST",
@@ -281,21 +257,11 @@ async function generateWithCloud(
     const toolResults: AIMessage[] = [];
     
     for (const toolCall of data.toolCalls) {
-      let result: unknown;
-      
-      if (toolCall.name.startsWith("mcp_")) {
-        const parts = toolCall.name.split("_");
-        const serverId = parts[1];
-        const toolName = parts.slice(2).join("_");
-        result = await callMCPTool(serverId, toolName, toolCall.arguments);
-      } else {
-        const execResult = await executeTool(toolCall.name, toolCall.arguments);
-        result = execResult.result;
-      }
+      const execResult = await executeTool(toolCall.name, toolCall.arguments);
       
       toolResults.push({
         role: "tool",
-        content: JSON.stringify(result),
+        content: JSON.stringify(execResult.result),
         toolCallId: toolCall.id,
       });
     }
@@ -315,12 +281,11 @@ async function generateWithCloud(
 }
 
 function getDefaultSystemPrompt(): string {
-  return `You are Jarvis, a helpful and intelligent AI assistant. You are running on the user's device and can operate offline when using local models. You have access to various tools and can remember important information about the user.
+  return `You are Axyl, a helpful and intelligent AI assistant. You are running on the user's device and can operate offline when using local models. You have access to various tools and can remember important information about the user.
 
 Key capabilities:
 - Conversational AI with memory of past interactions
-- Access to tools for calculations, notes, reminders, and more
-- Can connect to MCP servers for extended functionality
+- Access to AI tools for image generation and web search
 - Respects user privacy by processing data locally when possible
 
 Be helpful, concise, and friendly. When you learn something important about the user, remember it for future conversations.`;

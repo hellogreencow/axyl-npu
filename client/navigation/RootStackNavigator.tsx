@@ -5,7 +5,7 @@ import { Feather } from "@expo/vector-icons";
 import MainChatScreen from "@/screens/MainChatScreen";
 import ChatHistoryScreen from "@/screens/ChatHistoryScreen";
 import LocalModelsScreen from "@/screens/LocalModelsScreen";
-import { MCPServersScreen } from "@/screens/MCPServersScreen";
+import { AIToolsScreen } from "@/screens/AIToolsScreen";
 import { MemoryScreen } from "@/screens/MemoryScreen";
 import SettingsScreen from "@/screens/SettingsScreen";
 import SubscriptionScreen from "@/screens/SubscriptionScreen";
@@ -16,7 +16,7 @@ export type RootStackParamList = {
   ChatHistory: undefined;
   Settings: undefined;
   LocalModels: undefined;
-  MCPServers: undefined;
+  AITools: undefined;
   Memory: undefined;
   Subscription: undefined;
 };
@@ -73,11 +73,11 @@ export default function RootStackNavigator() {
         })}
       />
       <Stack.Screen
-        name="MCPServers"
-        component={MCPServersScreen}
+        name="AITools"
+        component={AIToolsScreen}
         options={({ navigation }) => ({
           headerShown: true,
-          headerTitle: "MCP Servers",
+          headerTitle: "AI Tools",
           headerLeft: () => (
             <HeaderButton onPress={() => navigation.goBack()}>
               <Feather name="arrow-left" size={22} color={theme.text} />

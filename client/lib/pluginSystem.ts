@@ -25,8 +25,7 @@ export interface Plugin {
   author?: string;
   enabled: boolean;
   tools: Tool[];
-  source: "builtin" | "imported" | "mcp";
-  mcpServerUrl?: string;
+  source: "builtin" | "imported";
 }
 
 interface PluginRegistry {
@@ -343,7 +342,6 @@ async function savePluginRegistry(): Promise<void> {
     author: p.author,
     enabled: p.enabled,
     source: p.source,
-    mcpServerUrl: p.mcpServerUrl,
   }));
   
   const registry: PluginRegistry = {
