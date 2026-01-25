@@ -272,6 +272,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin endpoint to set unlimited credits (temporary for setup)
+  app.post("/api/admin/set-unlimited", async (req: Request, res: Response) => {
+    try {
+      const { userId, secret } = req.body;
+      
+      // Simple secret check - in production, use proper auth
+      if (secret !== "axyl-admin-2024") {
+        return res.status(401).json({ error: "unauthorized" });
+      }
+      
+      const [existing] = await db.select().from(userCredits).where(eq(userCredits.visitorId, userId));
+      
+      if (existing) {
+        await db.update(userCredits)
+          .set({ 
+            subscriptionTier: "unlimited", 
+            credits: "999999",
+            updatedAt: new Date() 
+          })
+          .where(eq(userCredits.visitorId, userId));
+      } else {
+        await db.insert(userCredits).values({
+          visitorId: userId,
+          credits: "999999",
+          subscriptionTier: "unlimited",
+        });
+      }
+      
+      res.json({ success: true, message: "User set to unlimited" });
+    } catch (error) {
+      console.error("Error setting unlimited:", error);
+      res.status(500).json({ error: "failed" });
+    }
+  });
+
   // File upload endpoint - supports multiple files, any type, up to 100MB each
   app.post("/api/upload", upload.array("files", 10), async (req: Request, res: Response) => {
     try {
