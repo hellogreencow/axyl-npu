@@ -440,11 +440,12 @@ export default function MainChatScreen() {
             keyExtractor={(item) => item.id.toString()}
             contentContainerStyle={[
               styles.messagesList,
-              { paddingTop: insets.top + 50, paddingBottom: Spacing.lg }
+              { paddingTop: insets.top + 50, paddingBottom: Spacing.xl }
             ]}
             inverted={false}
-            keyboardDismissMode="on-drag"
+            keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
+            onScrollBeginDrag={Keyboard.dismiss}
             onContentSizeChange={() => flatListRef.current?.scrollToEnd()}
             ListFooterComponent={
               isLoading && loadingAction ? (
@@ -480,7 +481,7 @@ export default function MainChatScreen() {
           <BlurView
             intensity={60}
             tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingBottom: insets.bottom + Spacing.sm }]}
+            style={[styles.inputBlur, { paddingBottom: insets.bottom + Spacing.lg, paddingTop: Spacing.md }]}
           >
             <ThemedText type="small" style={[styles.imagePickerTitle, { color: theme.textSecondary }]}>
               Pick a model:
@@ -507,7 +508,7 @@ export default function MainChatScreen() {
           <BlurView
             intensity={60}
             tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingBottom: insets.bottom + Spacing.sm }]}
+            style={[styles.inputBlur, { paddingBottom: insets.bottom + Spacing.lg, paddingTop: Spacing.md }]}
           >
             {attachedFile ? (
               <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
