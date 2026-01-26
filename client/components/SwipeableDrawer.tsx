@@ -170,6 +170,7 @@ export function SwipeableDrawer({
             <Pressable
               style={[styles.footerButton, { backgroundColor: theme.backgroundSecondary }]}
               onPress={handleSettings}
+              testID="button-settings"
             >
               <Feather name="settings" size={18} color={theme.textSecondary} />
               <ThemedText style={[styles.footerButtonText, { color: theme.textSecondary }]}>settings</ThemedText>
