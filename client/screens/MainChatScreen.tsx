@@ -51,10 +51,30 @@ import { ScrollView } from "react-native";
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const IMAGE_MODELS = [
-  { id: "google/gemini-2.5-flash-image", name: "Nano Banana", icon: "zap" as const },
-  { id: "openai/gpt-5-image-mini", name: "GPT-5 Image", icon: "image" as const },
-  { id: "black-forest-labs/flux.2-pro", name: "FLUX.2 Pro", icon: "star" as const },
-  { id: "black-forest-labs/flux.2-klein-4b", name: "FLUX.2 Klein", icon: "fast-forward" as const },
+  { 
+    id: "google/gemini-2.5-flash-image", 
+    name: "Nano Banana", 
+    description: "Fast, great text rendering",
+    credits: 3,
+  },
+  { 
+    id: "openai/gpt-5-image-mini", 
+    name: "GPT-5 Image", 
+    description: "OpenAI's best, detailed edits",
+    credits: 8,
+  },
+  { 
+    id: "black-forest-labs/flux.2-pro", 
+    name: "FLUX.2 Pro", 
+    description: "Highest quality, artistic",
+    credits: 7,
+  },
+  { 
+    id: "black-forest-labs/flux.2-klein-4b", 
+    name: "FLUX.2 Klein", 
+    description: "Budget-friendly, fast",
+    credits: 2,
+  },
 ];
 
 export default function MainChatScreen() {
@@ -231,6 +251,9 @@ export default function MainChatScreen() {
       if (response.actionType === "image_offer" && !isVideoRequest) {
         setPendingImagePrompt(messageContent);
         setShowImagePicker(true);
+        setIsLoading(false);
+        setLoadingAction(null);
+        setPendingMessage("");
       }
 
       refetchConversation();
@@ -483,26 +506,35 @@ export default function MainChatScreen() {
             tint={isDark ? "dark" : "light"}
             style={[styles.inputBlur, { paddingBottom: insets.bottom + Spacing.lg, paddingTop: Spacing.md }]}
           >
-            <ThemedText type="small" style={[styles.imagePickerTitle, { color: theme.textSecondary }]}>
-              Pick a model:
-            </ThemedText>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.imagePickerScroll}>
+            <View style={styles.imagePickerHeader}>
+              <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
+                choose a model
+              </ThemedText>
+              <Pressable 
+                onPress={() => { setShowImagePicker(false); setPendingImagePrompt(null); setIsLoading(false); setLoadingAction(null); }}
+                hitSlop={12}
+              >
+                <Feather name="x" size={20} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+            <View style={styles.imageModelList}>
               {IMAGE_MODELS.map((model) => (
                 <Pressable
                   key={model.id}
                   onPress={() => handleSelectImageModel(model.id)}
-                  style={[styles.imageModelChip, { backgroundColor: theme.backgroundSecondary + "80" }]}
+                  style={[styles.imageModelCard, { backgroundColor: theme.backgroundSecondary + "60" }]}
                 >
-                  <ThemedText type="small">{model.name}</ThemedText>
+                  <View style={styles.imageModelInfo}>
+                    <ThemedText style={[styles.imageModelName, { color: theme.text }]}>{model.name}</ThemedText>
+                    <ThemedText style={[styles.imageModelDesc, { color: theme.textSecondary }]}>{model.description}</ThemedText>
+                  </View>
+                  <View style={styles.imageModelCredits}>
+                    <Feather name="zap" size={12} color={theme.primaryAccent} />
+                    <ThemedText style={[styles.imageModelCreditsText, { color: theme.textSecondary }]}>{model.credits}</ThemedText>
+                  </View>
                 </Pressable>
               ))}
-            </ScrollView>
-            <Pressable 
-              onPress={() => { setShowImagePicker(false); setPendingImagePrompt(null); }}
-              style={styles.cancelButton}
-            >
-              <ThemedText type="small" style={{ color: theme.textSecondary }}>Cancel</ThemedText>
-            </Pressable>
+            </View>
           </BlurView>
         ) : (
           <BlurView
@@ -811,21 +843,45 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     marginBottom: Spacing.md,
   },
+  imagePickerHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.md,
+  },
   imagePickerTitle: {
-    marginBottom: Spacing.xs,
+    fontSize: 16,
+    fontWeight: "500",
   },
-  imagePickerScroll: {
-    marginBottom: Spacing.xs,
+  imageModelList: {
+    gap: Spacing.sm,
   },
-  imageModelChip: {
+  imageModelCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: 16,
-    marginRight: Spacing.sm,
+    paddingVertical: Spacing.md,
+    borderRadius: 12,
   },
-  cancelButton: {
-    alignSelf: "center",
-    paddingVertical: Spacing.xs,
+  imageModelInfo: {
+    flex: 1,
+  },
+  imageModelName: {
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  imageModelDesc: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  imageModelCredits: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  imageModelCreditsText: {
+    fontSize: 13,
   },
   imageModalOverlay: {
     flex: 1,
