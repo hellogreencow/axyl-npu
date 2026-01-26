@@ -1,5 +1,11 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { View, StyleSheet, Pressable, Image, Dimensions } from "react-native";
+import Animated, { 
+  useSharedValue, 
+  useAnimatedStyle, 
+  withTiming,
+  Easing,
+} from "react-native-reanimated";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { Feather } from "@expo/vector-icons";
@@ -12,11 +18,29 @@ import type { Message, MessageAttachment } from "@/types/chat";
 
 interface MessageBubbleProps {
   message: Message;
+  isFirstResponse?: boolean;
 }
 
-export function MessageBubble({ message }: MessageBubbleProps) {
+export function MessageBubble({ message, isFirstResponse = false }: MessageBubbleProps) {
   const { theme, isDark } = useTheme();
   const isUser = message.role === "user";
+  
+  // Fade-in animation for assistant messages (slower for first response)
+  const opacity = useSharedValue(isUser ? 1 : 0);
+  
+  useEffect(() => {
+    if (!isUser) {
+      const duration = isFirstResponse ? 800 : 300;
+      opacity.value = withTiming(1, { 
+        duration, 
+        easing: Easing.out(Easing.ease) 
+      });
+    }
+  }, [isUser, isFirstResponse]);
+  
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
   const screenWidth = Dimensions.get("window").width;
   const maxImageWidth = Math.min(screenWidth - 120, 400);
 
@@ -125,38 +149,51 @@ export function MessageBubble({ message }: MessageBubbleProps) {
     );
   };
 
-  return (
-    <View style={[styles.container, { backgroundColor: isUser ? "transparent" : theme.assistantBubble }]}>
-      <View style={styles.innerContainer}>
-        <View style={[styles.avatar, { backgroundColor: isUser ? theme.primaryAccent : theme.backgroundSecondary }]}>
-          <Feather 
-            name={isUser ? "user" : "cpu"} 
-            size={16} 
-            color={isUser ? "#FFFFFF" : theme.text} 
-          />
-        </View>
-        <View style={styles.content}>
-          <ThemedText type="small" style={[styles.roleName, { color: theme.textSecondary }]}>
-            {isUser ? "You" : "Jarvis"}
-          </ThemedText>
-          {renderAttachments()}
-          <View style={styles.messageContent}>
-            {renderContent()}
-          </View>
-          {!isUser ? (
-            <View style={styles.actions}>
-              <Pressable 
-                onPress={handleCopy} 
-                style={[styles.actionButton, { backgroundColor: theme.backgroundSecondary }]}
-                hitSlop={8} 
-                testID={`copy-message-${message.id}`}
-              >
-                <Feather name="copy" size={14} color={theme.textSecondary} />
-              </Pressable>
-            </View>
-          ) : null}
-        </View>
+  const content = (
+    <View style={styles.innerContainer}>
+      <View style={[styles.avatar, { backgroundColor: isUser ? theme.primaryAccent : theme.backgroundSecondary }]}>
+        <Feather 
+          name={isUser ? "user" : "cpu"} 
+          size={16} 
+          color={isUser ? "#FFFFFF" : theme.text} 
+        />
       </View>
+      <View style={styles.content}>
+        <ThemedText type="small" style={[styles.roleName, { color: theme.textSecondary }]}>
+          {isUser ? "You" : "Jarvis"}
+        </ThemedText>
+        {renderAttachments()}
+        <View style={styles.messageContent}>
+          {renderContent()}
+        </View>
+        {!isUser ? (
+          <View style={styles.actions}>
+            <Pressable 
+              onPress={handleCopy} 
+              style={[styles.actionButton, { backgroundColor: theme.backgroundSecondary }]}
+              hitSlop={8} 
+              testID={`copy-message-${message.id}`}
+            >
+              <Feather name="copy" size={14} color={theme.textSecondary} />
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+
+  // Use animated wrapper for assistant messages
+  if (!isUser) {
+    return (
+      <Animated.View style={[styles.container, { backgroundColor: theme.assistantBubble }, animatedStyle]}>
+        {content}
+      </Animated.View>
+    );
+  }
+
+  return (
+    <View style={[styles.container, { backgroundColor: "transparent" }]}>
+      {content}
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect } from "react";
+import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import {
   View,
   StyleSheet,
@@ -14,6 +14,7 @@ import {
   Dimensions,
   Modal,
 } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -383,8 +384,12 @@ export default function MainChatScreen() {
 
   const messages = currentConversation?.messages || [];
 
-  const renderMessage = ({ item }: { item: Message }) => {
+  const renderMessage = ({ item, index }: { item: Message; index: number }) => {
     const isUser = item.role === "user";
+    
+    // Check if this is the first assistant message in the conversation
+    const isFirstAssistantMessage = !isUser && messages.findIndex(m => m.role === "assistant") === index;
+    const fadeDuration = isFirstAssistantMessage ? 800 : 300;
     
     if (isUser) {
       return (
@@ -401,18 +406,20 @@ export default function MainChatScreen() {
     }
 
     return (
-      <Pressable 
-        style={styles.assistantMessage}
-        onLongPress={() => handleMessageLongPress(item.content)}
-        delayLongPress={400}
-      >
-        <MarkdownText 
-          style={{ ...styles.messageText, color: theme.text }}
-          onImagePress={(url) => setSelectedImageUrl(url)}
+      <Animated.View entering={FadeIn.duration(fadeDuration)}>
+        <Pressable 
+          style={styles.assistantMessage}
+          onLongPress={() => handleMessageLongPress(item.content)}
+          delayLongPress={400}
         >
-          {item.content}
-        </MarkdownText>
-      </Pressable>
+          <MarkdownText 
+            style={{ ...styles.messageText, color: theme.text }}
+            onImagePress={(url) => setSelectedImageUrl(url)}
+          >
+            {item.content}
+          </MarkdownText>
+        </Pressable>
+      </Animated.View>
     );
   };
 

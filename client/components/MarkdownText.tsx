@@ -13,7 +13,7 @@ interface MarkdownTextProps {
   onImagePress?: (imageUrl: string) => void;
 }
 
-const THUMBNAIL_SIZE = 80;
+const IMAGE_SIZE = 280;
 
 function extractThinkingAndAnswer(text: string): { thinking: string | null; answer: string } {
   const thinkingMatch = text.match(/<thinking>([\s\S]*?)<\/thinking>/);
@@ -355,8 +355,8 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   image: {
-    width: THUMBNAIL_SIZE,
-    height: THUMBNAIL_SIZE,
+    width: IMAGE_SIZE,
+    height: IMAGE_SIZE,
     borderRadius: BorderRadius.md,
   },
   thinkingToggle: {
