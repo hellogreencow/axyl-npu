@@ -5,7 +5,6 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
-import { getApiUrl } from "@/lib/query-client";
 import { Spacing } from "@/constants/theme";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
@@ -22,7 +21,6 @@ export default function LoginScreen({ navigation }: Props) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [debugUrl, setDebugUrl] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   const handleLogin = async () => {
@@ -33,15 +31,7 @@ export default function LoginScreen({ navigation }: Props) {
 
     setIsLoading(true);
     setError("");
-    setDebugUrl("");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-    try {
-      const apiUrl = getApiUrl();
-      setDebugUrl(apiUrl);
-    } catch (e) {
-      // Ignore
-    }
 
     const result = await login(username.trim(), password.trim());
     
@@ -86,14 +76,7 @@ export default function LoginScreen({ navigation }: Props) {
           />
 
           {error ? (
-            <View>
-              <ThemedText style={[styles.error, { color: theme.destructive }]}>{error}</ThemedText>
-              {debugUrl ? (
-                <ThemedText style={[styles.debugUrl, { color: theme.textTertiary }]}>
-                  api: {debugUrl}
-                </ThemedText>
-              ) : null}
-            </View>
+            <ThemedText style={[styles.error, { color: theme.destructive }]}>{error}</ThemedText>
           ) : null}
 
           <Pressable
@@ -159,11 +142,6 @@ const styles = StyleSheet.create({
   error: {
     fontSize: 14,
     marginTop: Spacing.lg,
-    textAlign: "center",
-  },
-  debugUrl: {
-    fontSize: 10,
-    marginTop: Spacing.xs,
     textAlign: "center",
   },
   button: {
