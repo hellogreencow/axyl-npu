@@ -5,7 +5,8 @@ import { Feather } from "@expo/vector-icons";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
+  withTiming,
+  Easing,
   runOnJS,
 } from "react-native-reanimated";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -22,6 +23,11 @@ import type { Conversation } from "@/types/chat";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const DRAWER_WIDTH = SCREEN_WIDTH * 0.8;
+
+const TIMING_CONFIG = {
+  duration: 280,
+  easing: Easing.bezier(0.25, 0.1, 0.25, 1),
+};
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -49,10 +55,7 @@ export function SwipeableDrawer({
   const translateX = useSharedValue(-DRAWER_WIDTH);
 
   useEffect(() => {
-    translateX.value = withSpring(isOpen ? 0 : -DRAWER_WIDTH, {
-      damping: 20,
-      stiffness: 150,
-    });
+    translateX.value = withTiming(isOpen ? 0 : -DRAWER_WIDTH, TIMING_CONFIG);
   }, [isOpen, translateX]);
 
   const panGesture = Gesture.Pan()
@@ -64,10 +67,10 @@ export function SwipeableDrawer({
     })
     .onEnd((event) => {
       if (event.translationX < -50 || event.velocityX < -500) {
-        translateX.value = withSpring(-DRAWER_WIDTH, { damping: 20, stiffness: 150 });
+        translateX.value = withTiming(-DRAWER_WIDTH, TIMING_CONFIG);
         runOnJS(onClose)();
       } else {
-        translateX.value = withSpring(0, { damping: 20, stiffness: 150 });
+        translateX.value = withTiming(0, TIMING_CONFIG);
       }
     });
 
@@ -192,6 +195,8 @@ const styles = StyleSheet.create({
     width: DRAWER_WIDTH,
     zIndex: 101,
     overflow: "hidden",
+    borderTopRightRadius: 20,
+    borderBottomRightRadius: 20,
   },
   blurBackground: {
     ...StyleSheet.absoluteFillObject,

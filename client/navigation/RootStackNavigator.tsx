@@ -41,7 +41,7 @@ export default function RootStackNavigator() {
         contentStyle: {
           backgroundColor: theme.backgroundRoot,
         },
-        headerBackVisible: true,
+        headerBackVisible: false,
       }}
     >
       <Stack.Screen name="Main" component={MainChatScreen} />

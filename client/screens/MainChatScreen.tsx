@@ -504,7 +504,7 @@ export default function MainChatScreen() {
           <BlurView
             intensity={60}
             tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingBottom: insets.bottom + Spacing.lg, paddingTop: Spacing.md }]}
+            style={[styles.inputBlur, { paddingBottom: insets.bottom, paddingTop: Spacing.md }]}
           >
             <View style={styles.imagePickerHeader}>
               <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
@@ -540,7 +540,7 @@ export default function MainChatScreen() {
           <BlurView
             intensity={60}
             tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingBottom: insets.bottom + Spacing.lg, paddingTop: Spacing.md }]}
+            style={[styles.inputBlur, { paddingBottom: insets.bottom, paddingTop: Spacing.md }]}
           >
             {attachedFile ? (
               <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
@@ -583,24 +583,30 @@ export default function MainChatScreen() {
         )}
       </KeyboardAvoidingView>
 
-      <View style={[styles.floatingControls, { top: insets.top + Spacing.xs }]}>
-        <Pressable onPress={handleOpenDrawer} hitSlop={12} style={styles.floatingButton}>
-          <Feather name="menu" size={20} color={theme.textSecondary} />
-        </Pressable>
-        <View style={styles.floatingCenter}>
-          <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
-        </View>
-        <View style={styles.floatingRight}>
-          {currentConversation ? (
-            <Pressable onPress={handleExportChat} hitSlop={12} style={[styles.floatingButton, { marginRight: Spacing.xs }]}>
-              <Feather name="share" size={16} color={theme.textSecondary} />
-            </Pressable>
-          ) : null}
-          <Pressable onPress={handleNewChat} hitSlop={12} style={styles.floatingButton}>
-            <Feather name="plus" size={20} color={theme.textSecondary} />
+      <BlurView
+        intensity={isDark ? 15 : 10}
+        tint={isDark ? "dark" : "light"}
+        style={[styles.headerBlur, { paddingTop: insets.top + Spacing.xs }]}
+      >
+        <View style={styles.floatingControls}>
+          <Pressable onPress={handleOpenDrawer} hitSlop={12} style={styles.floatingButton}>
+            <Feather name="menu" size={20} color={theme.textSecondary} />
           </Pressable>
+          <View style={styles.floatingCenter}>
+            <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
+          </View>
+          <View style={styles.floatingRight}>
+            {currentConversation ? (
+              <Pressable onPress={handleExportChat} hitSlop={12} style={[styles.floatingButton, { marginRight: Spacing.xs }]}>
+                <Feather name="share" size={16} color={theme.textSecondary} />
+              </Pressable>
+            ) : null}
+            <Pressable onPress={handleNewChat} hitSlop={12} style={styles.floatingButton}>
+              <Feather name="plus" size={20} color={theme.textSecondary} />
+            </Pressable>
+          </View>
         </View>
-      </View>
+      </BlurView>
 
       <CreditsModal
         visible={creditsModalVisible}
@@ -716,15 +722,19 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.md,
     zIndex: 10,
   },
-  floatingControls: {
+  headerBlur: {
     position: "absolute",
+    top: 0,
     left: 0,
     right: 0,
+    zIndex: 20,
+    paddingBottom: Spacing.sm,
+  },
+  floatingControls: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: Spacing.md,
-    zIndex: 20,
   },
   floatingHeader: {
     position: "absolute",
@@ -803,7 +813,8 @@ const styles = StyleSheet.create({
   },
   inputBlur: {
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
   },
   inputArea: {
     paddingHorizontal: Spacing.lg,

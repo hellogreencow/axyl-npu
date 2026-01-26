@@ -222,10 +222,11 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
               keyExtractor={(item) => item.id}
               contentContainerStyle={[
                 styles.listContent,
-                { paddingBottom: insets.bottom + Spacing.lg },
+                { paddingBottom: insets.bottom + 100 },
               ]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               ListHeaderComponent={
                 search.length === 0 ? (
                   <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
