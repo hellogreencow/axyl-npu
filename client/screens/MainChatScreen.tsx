@@ -502,9 +502,9 @@ export default function MainChatScreen() {
 
         {showImagePicker ? (
           <BlurView
-            intensity={60}
+            intensity={80}
             tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingBottom: insets.bottom, paddingTop: Spacing.md }]}
+            style={[styles.inputBlur, { paddingBottom: Spacing.xs, paddingTop: Spacing.sm }]}
           >
             <View style={styles.imagePickerHeader}>
               <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
@@ -538,9 +538,9 @@ export default function MainChatScreen() {
           </BlurView>
         ) : (
           <BlurView
-            intensity={60}
+            intensity={80}
             tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingBottom: insets.bottom, paddingTop: Spacing.md }]}
+            style={[styles.inputBlur, { paddingBottom: Spacing.xs, paddingTop: Spacing.sm }]}
           >
             {attachedFile ? (
               <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
@@ -584,7 +584,7 @@ export default function MainChatScreen() {
       </KeyboardAvoidingView>
 
       <BlurView
-        intensity={isDark ? 15 : 10}
+        intensity={isDark ? 40 : 30}
         tint={isDark ? "dark" : "light"}
         style={[styles.headerBlur, { paddingTop: insets.top + Spacing.xs }]}
       >

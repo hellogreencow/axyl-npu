@@ -119,7 +119,7 @@ const creditsStyles = StyleSheet.create({
     fontSize: 12,
   },
   balance: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: "200",
   },
   tierBadge: {
