@@ -1177,10 +1177,10 @@ ${messages.join("\n---\n")}`;
         return res.json(cachedModels);
       }
 
-      const baseUrl = process.env.AI_INTEGRATIONS_OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1";
-      const response = await fetch(`${baseUrl}/models`, {
+      // Always use direct OpenRouter API for models list (not the Replit proxy)
+      const response = await fetch("https://openrouter.ai/api/v1/models", {
         headers: {
-          "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY}`,
+          "HTTP-Referer": "https://axyl.app",
         },
       });
 
@@ -1214,6 +1214,7 @@ ${messages.join("\n---\n")}`;
     } catch (error) {
       console.error("Error fetching models from OpenRouter:", error);
       const fallbackModels = [
+        { id: "x-ai/grok-4.1-fast", name: "Grok 4.1 Fast", provider: "xAI" },
         { id: "meta-llama/llama-3.3-70b-instruct", name: "Llama 3.3 70B", provider: "Meta" },
         { id: "anthropic/claude-3.5-sonnet", name: "Claude 3.5 Sonnet", provider: "Anthropic" },
         { id: "openai/gpt-4o", name: "GPT-4o", provider: "OpenAI" },

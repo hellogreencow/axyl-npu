@@ -69,7 +69,7 @@ export default function MainChatScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | "generating_video" | null>(null);
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
-  const [selectedModel, setSelectedModel] = useState("x-ai/grok-3-mini-beta");
+  const [selectedModel, setSelectedModel] = useState("x-ai/grok-4.1-fast");
   const [pendingMessage, setPendingMessage] = useState("");
   const [creditsModalVisible, setCreditsModalVisible] = useState(false);
   const [creditsModalType, setCreditsModalType] = useState<"out_of_credits" | "welcome_offer">("out_of_credits");
