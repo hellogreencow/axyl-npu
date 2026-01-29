@@ -98,6 +98,7 @@ export default function MainChatScreen() {
   const [showImagePicker, setShowImagePicker] = useState(false);
   const [pendingImagePrompt, setPendingImagePrompt] = useState<string | null>(null);
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
+  const [optimisticMessage, setOptimisticMessage] = useState<Message | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const WELCOME_OFFER_KEY = "@axyl_welcome_shown";
@@ -241,6 +242,15 @@ export default function MainChatScreen() {
 
       setMessage("");
       setAttachedFile(null);
+      
+      // Show user message immediately (optimistic update)
+      setOptimisticMessage({
+        id: Date.now(), // Temporary ID
+        conversationId: convId!,
+        role: "user",
+        content: messageContent,
+        createdAt: new Date().toISOString(),
+      });
 
       const response = await sendMessage.mutateAsync({
         conversationId: convId!,
@@ -257,7 +267,8 @@ export default function MainChatScreen() {
         setPendingMessage("");
       }
 
-      refetchConversation();
+      await refetchConversation();
+      setOptimisticMessage(null); // Clear after real data loads
       refetchConversations();
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -272,6 +283,7 @@ export default function MainChatScreen() {
       setIsLoading(false);
       setLoadingAction(null);
       setPendingMessage("");
+      setOptimisticMessage(null);
     }
   };
 
@@ -382,7 +394,11 @@ export default function MainChatScreen() {
     }
   }, [currentConversation]);
 
-  const messages = currentConversation?.messages || [];
+  const fetchedMessages = currentConversation?.messages || [];
+  // Include optimistic message if it exists and isn't already in fetched messages
+  const messages = optimisticMessage && !fetchedMessages.some(m => m.id === optimisticMessage.id)
+    ? [...fetchedMessages, optimisticMessage]
+    : fetchedMessages;
 
   const renderMessage = ({ item, index }: { item: Message; index: number }) => {
     const isUser = item.role === "user";
@@ -476,7 +492,7 @@ export default function MainChatScreen() {
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             onScrollBeginDrag={Keyboard.dismiss}
-            onContentSizeChange={() => flatListRef.current?.scrollToEnd()}
+            onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
             ListFooterComponent={
               isLoading && loadingAction ? (
                 <ThinkingIndicator 
