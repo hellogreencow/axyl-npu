@@ -10,7 +10,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import { Paths, File as ExpoFile } from "expo-file-system";
+import * as FileSystem from "expo-file-system";
 import * as Clipboard from "expo-clipboard";
 
 import { ThemedText } from "@/components/ThemedText";
@@ -114,21 +114,16 @@ export default function ImageGenerationScreen() {
       }
 
       const filename = `axyl-image-${Date.now()}.png`;
-      const file = new ExpoFile(Paths.cache, filename);
+      const fileUri = FileSystem.cacheDirectory + filename;
 
       if (generatedImage.startsWith("data:image")) {
         const base64Data = generatedImage.split(",")[1];
-        const binaryString = atob(base64Data);
-        const bytes = new Uint8Array(binaryString.length);
-        for (let i = 0; i < binaryString.length; i++) {
-          bytes[i] = binaryString.charCodeAt(i);
-        }
-        await file.write(bytes);
+        await FileSystem.writeAsStringAsync(fileUri, base64Data, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
       } else {
-        await ExpoFile.downloadFileAsync(generatedImage, file);
+        await FileSystem.downloadAsync(generatedImage, fileUri);
       }
-      
-      const fileUri = file.uri;
 
       await MediaLibrary.saveToLibraryAsync(fileUri);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
