@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import Animated, { FadeIn, useAnimatedStyle, interpolate, Extrapolation } from "react-native-reanimated";
 import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import { BlurView } from "expo-blur";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
