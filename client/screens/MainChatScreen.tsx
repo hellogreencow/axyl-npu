@@ -14,9 +14,11 @@ import {
   Dimensions,
   Modal,
 } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, { FadeIn, useAnimatedStyle, interpolate } from "react-native-reanimated";
 import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
+
+const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -85,16 +87,16 @@ export default function MainChatScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
   const { height: keyboardHeight } = useReanimatedKeyboardAnimation();
-  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
-  useEffect(() => {
-    const showSub = Keyboard.addListener("keyboardDidShow", () => setIsKeyboardOpen(true));
-    const hideSub = Keyboard.addListener("keyboardDidHide", () => setIsKeyboardOpen(false));
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
+  const inputPaddingStyle = useAnimatedStyle(() => {
+    const paddingBottom = interpolate(
+      keyboardHeight.value,
+      [0, 50],
+      [insets.bottom, 0],
+      'clamp'
+    );
+    return { paddingBottom };
+  });
 
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
@@ -535,10 +537,10 @@ export default function MainChatScreen() {
         )}
 
         {showImagePicker ? (
-          <BlurView
+          <AnimatedBlurView
             intensity={80}
             tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingBottom: isKeyboardOpen ? 0 : insets.bottom, paddingTop: Spacing.sm }]}
+            style={[styles.inputBlur, { paddingTop: Spacing.sm }, inputPaddingStyle]}
           >
             <View style={styles.imagePickerHeader}>
               <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
@@ -569,12 +571,12 @@ export default function MainChatScreen() {
                 </Pressable>
               ))}
             </View>
-          </BlurView>
+          </AnimatedBlurView>
         ) : (
-          <BlurView
+          <AnimatedBlurView
             intensity={100}
             tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingTop: Spacing.sm, paddingBottom: isKeyboardOpen ? 0 : insets.bottom }]}
+            style={[styles.inputBlur, { paddingTop: Spacing.sm }, inputPaddingStyle]}
           >
             {attachedFile ? (
               <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
@@ -613,7 +615,7 @@ export default function MainChatScreen() {
               <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
             </Pressable>
             </View>
-          </BlurView>
+          </AnimatedBlurView>
         )}
       </KeyboardAvoidingView>
 
