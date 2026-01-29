@@ -552,163 +552,122 @@ export default function MainChatScreen() {
         )}
 
         {showImagePicker ? (
-          <View style={styles.inputContainer}>
-            <BlurView
-              intensity={25}
-              tint="default"
-              style={styles.inputBlurContent}
-            >
-              <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle, { paddingTop: Spacing.md }]}>
-                <View style={styles.imagePickerHeader}>
-                  <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
-                    choose a model
-                  </ThemedText>
-                  <Pressable 
-                    onPress={() => { setShowImagePicker(false); setPendingImagePrompt(null); setIsLoading(false); setLoadingAction(null); }}
-                    hitSlop={12}
-                  >
-                    <Feather name="x" size={20} color={theme.textSecondary} />
-                  </Pressable>
-                </View>
-                <View style={styles.imageModelList}>
-                  {IMAGE_MODELS.map((model) => (
-                    <Pressable
-                      key={model.id}
-                      onPress={() => handleSelectImageModel(model.id)}
-                      style={[styles.imageModelCard, { backgroundColor: theme.backgroundSecondary + "60" }]}
-                    >
-                      <View style={styles.imageModelInfo}>
-                        <ThemedText style={[styles.imageModelName, { color: theme.text }]}>{model.name}</ThemedText>
-                        <ThemedText style={[styles.imageModelDesc, { color: theme.textSecondary }]}>{model.description}</ThemedText>
-                      </View>
-                      <View style={styles.imageModelCredits}>
-                        <Feather name="zap" size={12} color={theme.primaryAccent} />
-                        <ThemedText style={[styles.imageModelCreditsText, { color: theme.textSecondary }]}>{model.credits}</ThemedText>
-                      </View>
-                    </Pressable>
-                  ))}
-                </View>
-              </Animated.View>
-            </BlurView>
-          </View>
-        ) : (
-          <View style={styles.inputContainer}>
-            <BlurView
-              intensity={25}
-              tint="default"
-              style={styles.inputBlurContent}
-            >
-              <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle]}>
-                {attachedFile ? (
-                  <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
-                    <Feather name="file" size={14} color={theme.textSecondary} />
-                    <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
-                      {attachedFile.name}
-                    </ThemedText>
-                    <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
-                      <Feather name="x" size={14} color={theme.textSecondary} />
-                    </Pressable>
+          <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle, { paddingTop: Spacing.md }]}>
+            <View style={styles.imagePickerHeader}>
+              <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
+                choose a model
+              </ThemedText>
+              <Pressable 
+                onPress={() => { setShowImagePicker(false); setPendingImagePrompt(null); setIsLoading(false); setLoadingAction(null); }}
+                hitSlop={12}
+              >
+                <Feather name="x" size={20} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+            <View style={styles.imageModelList}>
+              {IMAGE_MODELS.map((model) => (
+                <Pressable
+                  key={model.id}
+                  onPress={() => handleSelectImageModel(model.id)}
+                  style={[styles.imageModelCard, { backgroundColor: theme.backgroundSecondary + "60" }]}
+                >
+                  <View style={styles.imageModelInfo}>
+                    <ThemedText style={[styles.imageModelName, { color: theme.text }]}>{model.name}</ThemedText>
+                    <ThemedText style={[styles.imageModelDesc, { color: theme.textSecondary }]}>{model.description}</ThemedText>
                   </View>
-                ) : null}
-                <View style={styles.inputRow}>
-                  <Pressable onPress={handlePickFile} style={styles.attachButton} testID="button-attach">
-                    <Feather name="plus" size={20} color={theme.textSecondary} />
-                  </Pressable>
-                  <TextInput
-                    style={[styles.input, { color: theme.text }]}
-                    value={message}
-                    onChangeText={handleMessageChange}
-                    placeholder="message"
-                    placeholderTextColor={theme.textSecondary}
-                    multiline
-                    maxLength={10000}
-                    testID="input-message"
-                    autoFocus={false}
-                    blurOnSubmit={false}
-                    onSubmitEditing={() => handleSend()}
-                  />
-                  <Pressable
-                    onPress={() => handleSend()}
-                    style={styles.sendButton}
-                    disabled={!message.trim() || isLoading}
-                    testID="button-send"
-                  >
-                    <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
-                  </Pressable>
-                </View>
-              </Animated.View>
-            </BlurView>
-          </View>
+                  <View style={styles.imageModelCredits}>
+                    <Feather name="zap" size={12} color={theme.primaryAccent} />
+                    <ThemedText style={[styles.imageModelCreditsText, { color: theme.textSecondary }]}>{model.credits}</ThemedText>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          </Animated.View>
+        ) : (
+          <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle]}>
+            {attachedFile ? (
+              <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
+                <Feather name="file" size={14} color={theme.textSecondary} />
+                <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
+                  {attachedFile.name}
+                </ThemedText>
+                <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
+                  <Feather name="x" size={14} color={theme.textSecondary} />
+                </Pressable>
+              </View>
+            ) : null}
+            <View style={styles.inputRow}>
+              <Pressable onPress={handlePickFile} style={styles.attachButton} testID="button-attach">
+                <Feather name="plus" size={20} color={theme.textSecondary} />
+              </Pressable>
+              <TextInput
+                style={[styles.input, { color: theme.text }]}
+                value={message}
+                onChangeText={handleMessageChange}
+                placeholder="message"
+                placeholderTextColor={theme.textSecondary}
+                multiline
+                maxLength={10000}
+                testID="input-message"
+                autoFocus={false}
+                blurOnSubmit={false}
+                onSubmitEditing={() => handleSend()}
+              />
+              <Pressable
+                onPress={() => handleSend()}
+                style={styles.sendButton}
+                disabled={!message.trim() || isLoading}
+                testID="button-send"
+              >
+                <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
+              </Pressable>
+            </View>
+          </Animated.View>
         )}
       </KeyboardAvoidingView>
 
-      {Platform.OS === "ios" ? (
-        <BlurView
-          intensity={25}
-          tint="default"
-          style={[styles.headerOverlay, { height: totalHeaderHeight }]}
-        >
-          <View style={[styles.headerContent, { paddingTop: insets.top }]}>
-            {isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
-              <GlassView style={styles.glassButton}>
-                <Pressable onPress={handleOpenDrawer} style={styles.glassButtonInner}>
-                  <Feather name="menu" size={20} color={theme.text} />
-                </Pressable>
-              </GlassView>
-            ) : (
-              <Pressable onPress={handleOpenDrawer} style={styles.headerButton}>
+      <View style={[styles.headerOverlay, { height: totalHeaderHeight }]}>
+        <View style={[styles.headerContent, { paddingTop: insets.top }]}>
+          {Platform.OS === "ios" && isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
+            <GlassView style={styles.glassButton}>
+              <Pressable onPress={handleOpenDrawer} style={styles.glassButtonInner}>
                 <Feather name="menu" size={20} color={theme.text} />
               </Pressable>
-            )}
-            <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
-            <View style={styles.headerRightContainer}>
-              {currentConversation ? (
-                isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
-                  <GlassView style={styles.glassButton}>
-                    <Pressable onPress={handleExportChat} style={styles.glassButtonInner}>
-                      <Feather name="share" size={16} color={theme.text} />
-                    </Pressable>
-                  </GlassView>
-                ) : (
-                  <Pressable onPress={handleExportChat} style={styles.headerButton}>
-                    <Feather name="share" size={16} color={theme.text} />
-                  </Pressable>
-                )
-              ) : null}
-              {isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
-                <GlassView style={styles.glassButton}>
-                  <Pressable onPress={handleNewChat} style={styles.glassButtonInner}>
-                    <Feather name="plus" size={20} color={theme.text} />
-                  </Pressable>
-                </GlassView>
-              ) : (
-                <Pressable onPress={handleNewChat} style={styles.headerButton}>
-                  <Feather name="plus" size={20} color={theme.text} />
-                </Pressable>
-              )}
-            </View>
-          </View>
-        </BlurView>
-      ) : (
-        <View style={[styles.headerOverlay, { height: totalHeaderHeight, backgroundColor: theme.backgroundRoot }]}>
-          <View style={[styles.headerContent, { paddingTop: insets.top }]}>
+            </GlassView>
+          ) : (
             <Pressable onPress={handleOpenDrawer} style={styles.headerButton}>
               <Feather name="menu" size={20} color={theme.text} />
             </Pressable>
-            <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
-            <View style={styles.headerRightContainer}>
-              {currentConversation ? (
+          )}
+          <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
+          <View style={styles.headerRightContainer}>
+            {currentConversation ? (
+              Platform.OS === "ios" && isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
+                <GlassView style={styles.glassButton}>
+                  <Pressable onPress={handleExportChat} style={styles.glassButtonInner}>
+                    <Feather name="share" size={16} color={theme.text} />
+                  </Pressable>
+                </GlassView>
+              ) : (
                 <Pressable onPress={handleExportChat} style={styles.headerButton}>
                   <Feather name="share" size={16} color={theme.text} />
                 </Pressable>
-              ) : null}
+              )
+            ) : null}
+            {Platform.OS === "ios" && isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
+              <GlassView style={styles.glassButton}>
+                <Pressable onPress={handleNewChat} style={styles.glassButtonInner}>
+                  <Feather name="plus" size={20} color={theme.text} />
+                </Pressable>
+              </GlassView>
+            ) : (
               <Pressable onPress={handleNewChat} style={styles.headerButton}>
                 <Feather name="plus" size={20} color={theme.text} />
               </Pressable>
-            </View>
+            )}
           </View>
         </View>
-      )}
+      </View>
 
       <CreditsModal
         visible={creditsModalVisible}
@@ -830,9 +789,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 50,
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
-    overflow: "hidden",
   },
   headerContent: {
     flex: 1,
@@ -895,11 +851,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   inputContainer: {
-  },
-  inputBlurContent: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    overflow: "hidden",
   },
   inputBlurInner: {
     paddingHorizontal: Spacing.md,
