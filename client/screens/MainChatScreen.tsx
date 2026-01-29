@@ -830,6 +830,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 50,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+    overflow: "hidden",
   },
   headerContent: {
     flex: 1,
@@ -894,6 +897,9 @@ const styles = StyleSheet.create({
   inputContainer: {
   },
   inputBlurContent: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    overflow: "hidden",
   },
   inputBlurInner: {
     paddingHorizontal: Spacing.md,
