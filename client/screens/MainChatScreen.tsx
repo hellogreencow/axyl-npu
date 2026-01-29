@@ -14,11 +14,13 @@ import {
   Dimensions,
   Modal,
 } from "react-native";
-import Animated, { FadeIn, useAnimatedStyle, withTiming, useDerivedValue } from "react-native-reanimated";
+import Animated, { FadeIn, useAnimatedStyle, interpolate, Extrapolation } from "react-native-reanimated";
 import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 
 const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
+const AnimatedLinearGradient = Animated.createAnimatedComponent(LinearGradient);
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -86,12 +88,23 @@ export default function MainChatScreen() {
   const isMinimal = settings.preset === "oled";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
-  const { height: keyboardHeight } = useReanimatedKeyboardAnimation();
+  const { height: keyboardHeight, progress: keyboardProgress } = useReanimatedKeyboardAnimation();
 
   const inputPaddingStyle = useAnimatedStyle(() => {
-    const isOpen = keyboardHeight.value > 10;
+    const bottomPadding = interpolate(
+      keyboardProgress.value,
+      [0, 1],
+      [insets.bottom + Spacing.sm, 0],
+      Extrapolation.CLAMP
+    );
     return {
-      paddingBottom: withTiming(isOpen ? 0 : insets.bottom, { duration: 150 }),
+      paddingBottom: bottomPadding,
+    };
+  });
+  
+  const headerBlurStyle = useAnimatedStyle(() => {
+    return {
+      opacity: 1,
     };
   });
 
@@ -534,112 +547,146 @@ export default function MainChatScreen() {
         )}
 
         {showImagePicker ? (
-          <AnimatedBlurView
-            intensity={80}
-            tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingTop: Spacing.sm }, inputPaddingStyle]}
-          >
-            <View style={styles.imagePickerHeader}>
-              <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
-                choose a model
-              </ThemedText>
-              <Pressable 
-                onPress={() => { setShowImagePicker(false); setPendingImagePrompt(null); setIsLoading(false); setLoadingAction(null); }}
-                hitSlop={12}
-              >
-                <Feather name="x" size={20} color={theme.textSecondary} />
-              </Pressable>
-            </View>
-            <View style={styles.imageModelList}>
-              {IMAGE_MODELS.map((model) => (
-                <Pressable
-                  key={model.id}
-                  onPress={() => handleSelectImageModel(model.id)}
-                  style={[styles.imageModelCard, { backgroundColor: theme.backgroundSecondary + "60" }]}
-                >
-                  <View style={styles.imageModelInfo}>
-                    <ThemedText style={[styles.imageModelName, { color: theme.text }]}>{model.name}</ThemedText>
-                    <ThemedText style={[styles.imageModelDesc, { color: theme.textSecondary }]}>{model.description}</ThemedText>
-                  </View>
-                  <View style={styles.imageModelCredits}>
-                    <Feather name="zap" size={12} color={theme.primaryAccent} />
-                    <ThemedText style={[styles.imageModelCreditsText, { color: theme.textSecondary }]}>{model.credits}</ThemedText>
-                  </View>
-                </Pressable>
-              ))}
-            </View>
-          </AnimatedBlurView>
-        ) : (
-          <AnimatedBlurView
-            intensity={100}
-            tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingTop: Spacing.sm }, inputPaddingStyle]}
-          >
-            {attachedFile ? (
-              <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
-                <Feather name="file" size={14} color={theme.textSecondary} />
-                <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
-                  {attachedFile.name}
-                </ThemedText>
-                <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
-                  <Feather name="x" size={14} color={theme.textSecondary} />
-                </Pressable>
-              </View>
-            ) : null}
-            <View style={styles.inputRow}>
-            <Pressable onPress={handlePickFile} style={styles.attachButton} testID="button-attach">
-              <Feather name="plus" size={20} color={theme.textSecondary} />
-            </Pressable>
-            <TextInput
-              style={[styles.input, { color: theme.text }]}
-              value={message}
-              onChangeText={setMessage}
-              placeholder="message"
-              placeholderTextColor={theme.textSecondary}
-              multiline
-              maxLength={10000}
-              testID="input-message"
-              autoFocus={false}
-              blurOnSubmit={false}
-              onSubmitEditing={() => handleSend()}
+          <Animated.View style={[styles.inputContainer, inputPaddingStyle]}>
+            <LinearGradient
+              colors={[
+                isDark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0)',
+                isDark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.6)',
+              ]}
+              style={styles.inputGradientTop}
+              pointerEvents="none"
             />
-            <Pressable
-              onPress={() => handleSend()}
-              style={styles.sendButton}
-              disabled={!message.trim() || isLoading}
-              testID="button-send"
+            <BlurView
+              intensity={80}
+              tint={isDark ? "dark" : "light"}
+              style={styles.inputBlurContent}
             >
-              <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
-            </Pressable>
-            </View>
-          </AnimatedBlurView>
+              <View style={[styles.inputBlurInner, { paddingTop: Spacing.md }]}>
+                <View style={styles.imagePickerHeader}>
+                  <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
+                    choose a model
+                  </ThemedText>
+                  <Pressable 
+                    onPress={() => { setShowImagePicker(false); setPendingImagePrompt(null); setIsLoading(false); setLoadingAction(null); }}
+                    hitSlop={12}
+                  >
+                    <Feather name="x" size={20} color={theme.textSecondary} />
+                  </Pressable>
+                </View>
+                <View style={styles.imageModelList}>
+                  {IMAGE_MODELS.map((model) => (
+                    <Pressable
+                      key={model.id}
+                      onPress={() => handleSelectImageModel(model.id)}
+                      style={[styles.imageModelCard, { backgroundColor: theme.backgroundSecondary + "60" }]}
+                    >
+                      <View style={styles.imageModelInfo}>
+                        <ThemedText style={[styles.imageModelName, { color: theme.text }]}>{model.name}</ThemedText>
+                        <ThemedText style={[styles.imageModelDesc, { color: theme.textSecondary }]}>{model.description}</ThemedText>
+                      </View>
+                      <View style={styles.imageModelCredits}>
+                        <Feather name="zap" size={12} color={theme.primaryAccent} />
+                        <ThemedText style={[styles.imageModelCreditsText, { color: theme.textSecondary }]}>{model.credits}</ThemedText>
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            </BlurView>
+          </Animated.View>
+        ) : (
+          <Animated.View style={[styles.inputContainer, inputPaddingStyle]}>
+            <LinearGradient
+              colors={[
+                isDark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0)',
+                isDark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.6)',
+              ]}
+              style={styles.inputGradientTop}
+              pointerEvents="none"
+            />
+            <BlurView
+              intensity={100}
+              tint={isDark ? "dark" : "light"}
+              style={styles.inputBlurContent}
+            >
+              <View style={styles.inputBlurInner}>
+                {attachedFile ? (
+                  <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
+                    <Feather name="file" size={14} color={theme.textSecondary} />
+                    <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
+                      {attachedFile.name}
+                    </ThemedText>
+                    <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
+                      <Feather name="x" size={14} color={theme.textSecondary} />
+                    </Pressable>
+                  </View>
+                ) : null}
+                <View style={styles.inputRow}>
+                  <Pressable onPress={handlePickFile} style={styles.attachButton} testID="button-attach">
+                    <Feather name="plus" size={20} color={theme.textSecondary} />
+                  </Pressable>
+                  <TextInput
+                    style={[styles.input, { color: theme.text }]}
+                    value={message}
+                    onChangeText={setMessage}
+                    placeholder="message"
+                    placeholderTextColor={theme.textSecondary}
+                    multiline
+                    maxLength={10000}
+                    testID="input-message"
+                    autoFocus={false}
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => handleSend()}
+                  />
+                  <Pressable
+                    onPress={() => handleSend()}
+                    style={styles.sendButton}
+                    disabled={!message.trim() || isLoading}
+                    testID="button-send"
+                  >
+                    <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
+                  </Pressable>
+                </View>
+              </View>
+            </BlurView>
+          </Animated.View>
         )}
       </KeyboardAvoidingView>
 
-      <BlurView
-        intensity={100}
-        tint={isDark ? "dark" : "light"}
-        style={[styles.headerBlur, { paddingTop: insets.top + Spacing.xs }]}
-      >
-        <View style={styles.floatingControls}>
-          <Pressable onPress={handleOpenDrawer} hitSlop={12} style={styles.floatingButton}>
-            <Feather name="menu" size={20} color={theme.textSecondary} />
-          </Pressable>
-          <View style={styles.floatingCenter}>
-            <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
-          </View>
-          <View style={styles.floatingRight}>
-            {currentConversation ? (
-              <Pressable onPress={handleExportChat} hitSlop={12} style={[styles.floatingButton, { marginRight: Spacing.xs }]}>
-                <Feather name="share" size={16} color={theme.textSecondary} />
-              </Pressable>
-            ) : null}
-            <Pressable onPress={handleNewChat} hitSlop={12} style={styles.floatingButton}>
-              <Feather name="plus" size={20} color={theme.textSecondary} />
+      <View style={styles.headerContainer}>
+        <LinearGradient
+          colors={[
+            isDark ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.7)',
+            isDark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0)',
+          ]}
+          style={styles.headerGradient}
+          pointerEvents="none"
+        />
+        <BlurView
+          intensity={100}
+          tint={isDark ? "dark" : "light"}
+          style={[styles.headerBlur, { paddingTop: insets.top + Spacing.xs }]}
+        >
+          <View style={styles.floatingControls}>
+            <Pressable onPress={handleOpenDrawer} hitSlop={12} style={styles.floatingButton}>
+              <Feather name="menu" size={20} color={theme.textSecondary} />
             </Pressable>
+            <View style={styles.floatingCenter}>
+              <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
+            </View>
+            <View style={styles.floatingRight}>
+              {currentConversation ? (
+                <Pressable onPress={handleExportChat} hitSlop={12} style={[styles.floatingButton, { marginRight: Spacing.xs }]}>
+                  <Feather name="share" size={16} color={theme.textSecondary} />
+                </Pressable>
+              ) : null}
+              <Pressable onPress={handleNewChat} hitSlop={12} style={styles.floatingButton}>
+                <Feather name="plus" size={20} color={theme.textSecondary} />
+              </Pressable>
+            </View>
           </View>
-        </View>
-      </BlurView>
+        </BlurView>
+      </View>
 
       <CreditsModal
         visible={creditsModalVisible}
@@ -755,13 +802,24 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.md,
     zIndex: 10,
   },
-  headerBlur: {
+  headerContainer: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     zIndex: 20,
+  },
+  headerGradient: {
+    position: "absolute",
+    top: "100%",
+    left: 0,
+    right: 0,
+    height: 24,
+    zIndex: 1,
+  },
+  headerBlur: {
     paddingBottom: Spacing.sm,
+    overflow: "hidden",
   },
   floatingControls: {
     flexDirection: "row",
@@ -843,6 +901,24 @@ const styles = StyleSheet.create({
   },
   greeting: {
     marginBottom: Spacing.xs,
+  },
+  inputContainer: {
+    position: "relative",
+  },
+  inputGradientTop: {
+    position: "absolute",
+    top: -24,
+    left: 0,
+    right: 0,
+    height: 24,
+    zIndex: 1,
+  },
+  inputBlurContent: {
+    overflow: "hidden",
+  },
+  inputBlurInner: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
   },
   inputBlur: {
     paddingHorizontal: Spacing.md,
