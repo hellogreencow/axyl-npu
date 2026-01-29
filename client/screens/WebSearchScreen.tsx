@@ -88,25 +88,13 @@ export default function WebSearchScreen() {
       contentContainerStyle={[
         styles.content,
         {
-          paddingTop: headerHeight + Spacing.xl,
-          paddingBottom: tabBarHeight + Spacing["3xl"],
+          paddingTop: headerHeight + Spacing.md,
+          paddingBottom: tabBarHeight + Spacing.xl,
         },
       ]}
       scrollIndicatorInsets={{ bottom: insets.bottom }}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.header}>
-        <View style={[styles.iconContainer, { backgroundColor: theme.primaryAccent }]}>
-          <Feather name="globe" size={28} color="#FFFFFF" />
-        </View>
-        <ThemedText type="h2" style={styles.title}>
-          Web Search
-        </ThemedText>
-        <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center" }}>
-          Search the web and get AI-powered answers
-        </ThemedText>
-      </View>
-
       <View style={[styles.searchContainer, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
         <Feather name="search" size={20} color={theme.textSecondary} />
         <TextInput
@@ -156,9 +144,9 @@ export default function WebSearchScreen() {
       </AnimatedPressable>
 
       {error ? (
-        <Animated.View entering={FadeIn} style={[styles.errorContainer, { backgroundColor: theme.errorBackground }]}>
-          <Feather name="alert-circle" size={20} color={theme.error} />
-          <ThemedText type="body" style={{ color: theme.error, marginLeft: Spacing.sm }}>
+        <Animated.View entering={FadeIn} style={[styles.errorContainer, { backgroundColor: theme.destructive + "15" }]}>
+          <Feather name="alert-circle" size={20} color={theme.destructive} />
+          <ThemedText type="body" style={{ color: theme.destructive, marginLeft: Spacing.sm, flex: 1 }}>
             {error}
           </ThemedText>
         </Animated.View>
@@ -247,21 +235,6 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: Spacing.lg,
-  },
-  header: {
-    alignItems: "center",
-    marginBottom: Spacing["2xl"],
-  },
-  iconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: BorderRadius.lg,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: Spacing.lg,
-  },
-  title: {
-    marginBottom: Spacing.sm,
   },
   searchContainer: {
     flexDirection: "row",
