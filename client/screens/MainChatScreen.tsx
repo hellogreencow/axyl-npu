@@ -17,7 +17,7 @@ import {
 import Animated, { FadeIn, useAnimatedStyle, interpolate, Extrapolation } from "react-native-reanimated";
 import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
-import { LinearGradient } from "expo-linear-gradient";
+import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -543,13 +543,8 @@ export default function MainChatScreen() {
 
         {showImagePicker ? (
           <Animated.View style={[styles.inputContainer, inputPaddingStyle]}>
-            <LinearGradient
-              colors={['transparent', isDark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)']}
-              style={styles.inputGradientTop}
-              pointerEvents="none"
-            />
             <BlurView
-              intensity={80}
+              intensity={50}
               tint={isDark ? "dark" : "light"}
               style={styles.inputBlurContent}
             >
@@ -588,13 +583,8 @@ export default function MainChatScreen() {
           </Animated.View>
         ) : (
           <Animated.View style={[styles.inputContainer, inputPaddingStyle]}>
-            <LinearGradient
-              colors={['transparent', isDark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)']}
-              style={styles.inputGradientTop}
-              pointerEvents="none"
-            />
             <BlurView
-              intensity={100}
+              intensity={50}
               tint={isDark ? "dark" : "light"}
               style={styles.inputBlurContent}
             >
@@ -644,24 +634,48 @@ export default function MainChatScreen() {
 
       {Platform.OS === "ios" ? (
         <BlurView
-          intensity={80}
+          intensity={50}
           tint={isDark ? "dark" : "light"}
           style={[styles.headerOverlay, { height: totalHeaderHeight }]}
         >
           <View style={[styles.headerContent, { paddingTop: insets.top }]}>
-            <Pressable onPress={handleOpenDrawer} style={styles.headerButton}>
-              <Feather name="menu" size={22} color={theme.text} />
-            </Pressable>
+            {isLiquidGlassAvailable() ? (
+              <GlassView style={styles.glassButton}>
+                <Pressable onPress={handleOpenDrawer} style={styles.glassButtonInner}>
+                  <Feather name="menu" size={20} color={theme.text} />
+                </Pressable>
+              </GlassView>
+            ) : (
+              <Pressable onPress={handleOpenDrawer} style={styles.headerButton}>
+                <Feather name="menu" size={20} color={theme.text} />
+              </Pressable>
+            )}
             <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
             <View style={styles.headerRightContainer}>
               {currentConversation ? (
-                <Pressable onPress={handleExportChat} style={styles.headerButton}>
-                  <Feather name="share" size={18} color={theme.text} />
-                </Pressable>
+                isLiquidGlassAvailable() ? (
+                  <GlassView style={styles.glassButton}>
+                    <Pressable onPress={handleExportChat} style={styles.glassButtonInner}>
+                      <Feather name="share" size={16} color={theme.text} />
+                    </Pressable>
+                  </GlassView>
+                ) : (
+                  <Pressable onPress={handleExportChat} style={styles.headerButton}>
+                    <Feather name="share" size={16} color={theme.text} />
+                  </Pressable>
+                )
               ) : null}
-              <Pressable onPress={handleNewChat} style={styles.headerButton}>
-                <Feather name="plus" size={22} color={theme.text} />
-              </Pressable>
+              {isLiquidGlassAvailable() ? (
+                <GlassView style={styles.glassButton}>
+                  <Pressable onPress={handleNewChat} style={styles.glassButtonInner}>
+                    <Feather name="plus" size={20} color={theme.text} />
+                  </Pressable>
+                </GlassView>
+              ) : (
+                <Pressable onPress={handleNewChat} style={styles.headerButton}>
+                  <Feather name="plus" size={20} color={theme.text} />
+                </Pressable>
+              )}
             </View>
           </View>
         </BlurView>
@@ -669,17 +683,17 @@ export default function MainChatScreen() {
         <View style={[styles.headerOverlay, { height: totalHeaderHeight, backgroundColor: theme.backgroundRoot }]}>
           <View style={[styles.headerContent, { paddingTop: insets.top }]}>
             <Pressable onPress={handleOpenDrawer} style={styles.headerButton}>
-              <Feather name="menu" size={22} color={theme.text} />
+              <Feather name="menu" size={20} color={theme.text} />
             </Pressable>
             <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
             <View style={styles.headerRightContainer}>
               {currentConversation ? (
                 <Pressable onPress={handleExportChat} style={styles.headerButton}>
-                  <Feather name="share" size={18} color={theme.text} />
+                  <Feather name="share" size={16} color={theme.text} />
                 </Pressable>
               ) : null}
               <Pressable onPress={handleNewChat} style={styles.headerButton}>
-                <Feather name="plus" size={22} color={theme.text} />
+                <Feather name="plus" size={20} color={theme.text} />
               </Pressable>
             </View>
           </View>
@@ -815,14 +829,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   headerButton: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 18,
+  },
+  glassButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    overflow: "hidden",
+  },
+  glassButtonInner: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   headerRightContainer: {
     flexDirection: "row",
     alignItems: "center",
+    gap: Spacing.xs,
   },
   messagesList: {
     paddingHorizontal: Spacing.lg,
@@ -855,15 +882,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   inputContainer: {
-    position: "relative",
-  },
-  inputGradientTop: {
-    position: "absolute",
-    top: -40,
-    left: 0,
-    right: 0,
-    height: 40,
-    zIndex: 1,
   },
   inputBlurContent: {
   },
