@@ -89,7 +89,7 @@ export default function MainChatScreen() {
   const { height: keyboardHeight } = useReanimatedKeyboardAnimation();
 
   const inputPaddingStyle = useAnimatedStyle(() => {
-    const isOpen = keyboardHeight.value < -10;
+    const isOpen = keyboardHeight.value > 10;
     return {
       paddingBottom: withTiming(isOpen ? 0 : insets.bottom, { duration: 150 }),
     };
