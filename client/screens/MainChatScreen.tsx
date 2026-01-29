@@ -626,7 +626,11 @@ export default function MainChatScreen() {
         )}
       </KeyboardAvoidingView>
 
-      <View style={[styles.headerOverlay, { height: totalHeaderHeight }]}>
+      <BlurView
+        intensity={50}
+        tint={isDark ? "dark" : "light"}
+        style={[styles.headerOverlay, { height: totalHeaderHeight }]}
+      >
         <View style={[styles.headerContent, { paddingTop: insets.top }]}>
           {Platform.OS === "ios" && isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
             <GlassView style={styles.glassButton}>
@@ -667,7 +671,7 @@ export default function MainChatScreen() {
             )}
           </View>
         </View>
-      </View>
+      </BlurView>
 
       <CreditsModal
         visible={creditsModalVisible}
