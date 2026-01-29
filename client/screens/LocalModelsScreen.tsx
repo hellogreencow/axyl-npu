@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as Device from "expo-device";
 import Constants from "expo-constants";
 
 import { ThemedText } from "@/components/ThemedText";
@@ -14,11 +15,28 @@ import { useLocalModels } from "@/hooks/useLocalModels";
 import type { LocalModelConfig } from "@/lib/localLLM";
 
 function getDeviceRAM(): number {
+  // Device.totalMemory returns bytes, convert to GB
+  if (Device.totalMemory) {
+    return Math.round(Device.totalMemory / (1024 * 1024 * 1024));
+  }
+  // Fallback estimates based on device type
+  if (Platform.OS === "ios") {
+    // Most modern iPhones have 4-8GB RAM
+    return 6;
+  }
+  // Default fallback
   return 4;
 }
 
 function getDeviceName(): string {
-  return Constants.deviceName || Platform.OS === "ios" ? "iPhone" : "Android Device";
+  // Use device model name if available
+  if (Device.modelName) {
+    return Device.modelName;
+  }
+  if (Device.deviceName) {
+    return Device.deviceName;
+  }
+  return Platform.OS === "ios" ? "iPhone" : "Android Device";
 }
 
 function ModelCard({
