@@ -18,7 +18,6 @@ import Animated, { FadeIn, useAnimatedStyle, interpolate, Extrapolation } from "
 import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
-import { useHeaderHeight } from "@react-navigation/elements";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -87,7 +86,6 @@ export default function MainChatScreen() {
   const isMinimal = settings.preset === "oled";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
-  const headerHeight = useHeaderHeight();
   const { height: keyboardHeight, progress: keyboardProgress } = useReanimatedKeyboardAnimation();
 
   const inputPaddingStyle = useAnimatedStyle(() => {
@@ -411,30 +409,8 @@ export default function MainChatScreen() {
     }
   }, [currentConversation]);
 
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerLeft: () => (
-        <Pressable onPress={handleOpenDrawer} hitSlop={12} style={styles.headerButton}>
-          <Feather name="menu" size={20} color={theme.textSecondary} />
-        </Pressable>
-      ),
-      headerTitle: () => (
-        <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
-      ),
-      headerRight: () => (
-        <View style={styles.headerRightContainer}>
-          {currentConversation ? (
-            <Pressable onPress={handleExportChat} hitSlop={12} style={styles.headerButton}>
-              <Feather name="share" size={16} color={theme.textSecondary} />
-            </Pressable>
-          ) : null}
-          <Pressable onPress={handleNewChat} hitSlop={12} style={styles.headerButton}>
-            <Feather name="plus" size={20} color={theme.textSecondary} />
-          </Pressable>
-        </View>
-      ),
-    });
-  }, [navigation, theme, selectedModel, currentConversation, handleOpenDrawer, handleNewChat, handleExportChat]);
+  const headerContentHeight = 44;
+  const totalHeaderHeight = insets.top + headerContentHeight;
 
   const fetchedMessages = currentConversation?.messages || [];
   // Include optimistic message if it exists and isn't already in fetched messages
@@ -528,7 +504,7 @@ export default function MainChatScreen() {
             keyExtractor={(item) => item.id.toString()}
             contentContainerStyle={[
               styles.messagesList,
-              { paddingTop: headerHeight + Spacing.md, paddingBottom: Spacing.xl }
+              { paddingTop: totalHeaderHeight + Spacing.md, paddingBottom: Spacing.xl }
             ]}
             inverted={false}
             keyboardDismissMode="interactive"
@@ -666,6 +642,50 @@ export default function MainChatScreen() {
         )}
       </KeyboardAvoidingView>
 
+      {Platform.OS === "ios" ? (
+        <BlurView
+          intensity={80}
+          tint={isDark ? "dark" : "light"}
+          style={[styles.headerOverlay, { height: totalHeaderHeight }]}
+        >
+          <View style={[styles.headerContent, { paddingTop: insets.top }]}>
+            <Pressable onPress={handleOpenDrawer} style={styles.headerButton}>
+              <Feather name="menu" size={22} color={theme.text} />
+            </Pressable>
+            <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
+            <View style={styles.headerRightContainer}>
+              {currentConversation ? (
+                <Pressable onPress={handleExportChat} style={styles.headerButton}>
+                  <Feather name="share" size={18} color={theme.text} />
+                </Pressable>
+              ) : null}
+              <Pressable onPress={handleNewChat} style={styles.headerButton}>
+                <Feather name="plus" size={22} color={theme.text} />
+              </Pressable>
+            </View>
+          </View>
+        </BlurView>
+      ) : (
+        <View style={[styles.headerOverlay, { height: totalHeaderHeight, backgroundColor: theme.backgroundRoot }]}>
+          <View style={[styles.headerContent, { paddingTop: insets.top }]}>
+            <Pressable onPress={handleOpenDrawer} style={styles.headerButton}>
+              <Feather name="menu" size={22} color={theme.text} />
+            </Pressable>
+            <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
+            <View style={styles.headerRightContainer}>
+              {currentConversation ? (
+                <Pressable onPress={handleExportChat} style={styles.headerButton}>
+                  <Feather name="share" size={18} color={theme.text} />
+                </Pressable>
+              ) : null}
+              <Pressable onPress={handleNewChat} style={styles.headerButton}>
+                <Feather name="plus" size={22} color={theme.text} />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
+
       <CreditsModal
         visible={creditsModalVisible}
         onClose={() => setCreditsModalVisible(false)}
@@ -780,13 +800,29 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.md,
     zIndex: 10,
   },
+  headerOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 50,
+  },
+  headerContent: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.md,
+  },
   headerButton: {
-    padding: Spacing.xs,
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerRightContainer: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.xs,
   },
   messagesList: {
     paddingHorizontal: Spacing.lg,
