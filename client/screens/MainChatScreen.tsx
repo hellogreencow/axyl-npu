@@ -554,8 +554,8 @@ export default function MainChatScreen() {
         {showImagePicker ? (
           <View style={styles.inputContainer}>
             <BlurView
-              intensity={50}
-              tint={isDark ? "dark" : "light"}
+              intensity={25}
+              tint="default"
               style={styles.inputBlurContent}
             >
               <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle, { paddingTop: Spacing.md }]}>
@@ -594,8 +594,8 @@ export default function MainChatScreen() {
         ) : (
           <View style={styles.inputContainer}>
             <BlurView
-              intensity={50}
-              tint={isDark ? "dark" : "light"}
+              intensity={25}
+              tint="default"
               style={styles.inputBlurContent}
             >
               <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle]}>
@@ -644,8 +644,8 @@ export default function MainChatScreen() {
 
       {Platform.OS === "ios" ? (
         <BlurView
-          intensity={50}
-          tint={isDark ? "dark" : "light"}
+          intensity={25}
+          tint="default"
           style={[styles.headerOverlay, { height: totalHeaderHeight }]}
         >
           <View style={[styles.headerContent, { paddingTop: insets.top }]}>
