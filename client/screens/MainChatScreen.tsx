@@ -17,7 +17,9 @@ import {
 import Animated, { FadeIn, useAnimatedStyle, interpolate, Extrapolation } from "react-native-reanimated";
 import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import MaskedView from "@react-native-masked-view/masked-view";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -626,8 +628,24 @@ export default function MainChatScreen() {
         )}
       </KeyboardAvoidingView>
 
-      <View style={[styles.headerOverlay, { height: totalHeaderHeight }]}>
-        <View style={[styles.headerContent, { paddingTop: insets.top }]}>
+      <View style={[styles.headerOverlay, { height: totalHeaderHeight + 24 }]} pointerEvents="box-none">
+        <MaskedView
+          style={StyleSheet.absoluteFill}
+          maskElement={
+            <LinearGradient
+              colors={['#000', '#000', 'transparent']}
+              locations={[0, 0.6, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+          }
+        >
+          <BlurView
+            intensity={Platform.OS === 'ios' ? 25 : 80}
+            tint={isDark ? "dark" : "light"}
+            style={StyleSheet.absoluteFill}
+          />
+        </MaskedView>
+        <View style={[styles.headerContent, { paddingTop: insets.top }]} pointerEvents="box-none">
           {Platform.OS === "ios" && isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
             <GlassView style={styles.glassButton}>
               <Pressable onPress={handleOpenDrawer} style={styles.glassButtonInner}>
