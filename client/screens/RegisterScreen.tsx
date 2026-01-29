@@ -152,10 +152,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
   },
   title: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: "300",
     textAlign: "center",
     marginBottom: 40,
+    flexShrink: 0,
   },
   form: {
     flex: 1,
@@ -173,7 +174,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.lg,
   },
   button: {
-    marginTop: Spacing.xxl,
+    marginTop: Spacing["2xl"],
     paddingVertical: Spacing.lg,
     alignItems: "center",
   },
@@ -184,6 +185,6 @@ const styles = StyleSheet.create({
   loginRow: {
     flexDirection: "row",
     justifyContent: "center",
-    marginTop: Spacing.xxl,
+    marginTop: Spacing["2xl"],
   },
 });

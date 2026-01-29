@@ -207,8 +207,9 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.md,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: "600",
+    flexShrink: 0,
   },
   creditsRow: {
     flexDirection: "row",

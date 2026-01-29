@@ -1,5 +1,6 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import { View, StyleSheet, Pressable, Alert, ScrollView, Modal, ActivityIndicator, FlatList, Image, Dimensions, TextInput } from "react-native";
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSequence, Easing } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "expo-blur";
 import Slider from "@react-native-community/slider";
@@ -68,6 +69,34 @@ function CreditsSection() {
   
   const currentCredits = credits ? parseFloat(credits.credits) : 0;
   const tier = credits?.subscriptionTier || "free";
+  
+  // Occasional spin animation
+  const rotation = useSharedValue(0);
+  
+  useEffect(() => {
+    const doSpin = () => {
+      rotation.value = withSequence(
+        withTiming(360, { duration: 600, easing: Easing.out(Easing.cubic) }),
+        withTiming(0, { duration: 0 })
+      );
+    };
+    
+    // Random interval between 8-15 seconds
+    const scheduleNextSpin = () => {
+      const delay = 8000 + Math.random() * 7000;
+      return setTimeout(() => {
+        doSpin();
+        scheduleNextSpin();
+      }, delay);
+    };
+    
+    const timer = scheduleNextSpin();
+    return () => clearTimeout(timer);
+  }, []);
+  
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ rotateY: `${rotation.value}deg` }],
+  }));
 
   return (
     <>
@@ -77,7 +106,9 @@ function CreditsSection() {
       >
         <View>
           <ThemedText style={[creditsStyles.balanceLabel, { color: theme.textTertiary }]}>balance</ThemedText>
-          <ThemedText style={[creditsStyles.balance, { color: theme.text }]}>{currentCredits.toFixed(1)}</ThemedText>
+          <Animated.Text style={[creditsStyles.balance, { color: theme.text }, animatedStyle]}>
+            {currentCredits.toFixed(1)}
+          </Animated.Text>
         </View>
         <View style={creditsStyles.tierBadge}>
           <ThemedText style={[creditsStyles.tierText, { color: theme.textSecondary }]}>{tier}</ThemedText>
@@ -119,7 +150,7 @@ const creditsStyles = StyleSheet.create({
     fontSize: 12,
   },
   balance: {
-    fontSize: 28,
+    fontSize: 42,
     fontWeight: "200",
   },
   tierBadge: {
