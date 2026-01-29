@@ -10,6 +10,7 @@ import { MemoryScreen } from "@/screens/MemoryScreen";
 import SettingsScreen from "@/screens/SettingsScreen";
 import SubscriptionScreen from "@/screens/SubscriptionScreen";
 import { useTheme } from "@/hooks/useTheme";
+import type { BlurEffectTypes } from "react-native-screens";
 
 export type RootStackParamList = {
   Main: { conversationId?: number; newChat?: boolean } | undefined;
@@ -24,7 +25,7 @@ export type RootStackParamList = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootStackNavigator() {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
 
   return (
     <Stack.Navigator
@@ -44,7 +45,20 @@ export default function RootStackNavigator() {
         headerBackVisible: false,
       }}
     >
-      <Stack.Screen name="Main" component={MainChatScreen} />
+      <Stack.Screen 
+        name="Main" 
+        component={MainChatScreen}
+        options={{
+          headerShown: true,
+          headerTransparent: true,
+          headerBlurEffect: (isDark ? "dark" : "light") as BlurEffectTypes,
+          headerStyle: {
+            backgroundColor: 'transparent',
+          },
+          headerShadowVisible: false,
+          headerTitle: "",
+        }}
+      />
       <Stack.Screen name="ChatHistory" component={ChatHistoryScreen} />
       <Stack.Screen
         name="Settings"

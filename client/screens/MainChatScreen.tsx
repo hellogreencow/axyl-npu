@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import React, { useState, useRef, useCallback, useEffect, useMemo, useLayoutEffect } from "react";
 import {
   View,
   StyleSheet,
@@ -18,9 +18,8 @@ import Animated, { FadeIn, useAnimatedStyle, interpolate, Extrapolation } from "
 import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
+import { useHeaderHeight } from "@react-navigation/elements";
 
-const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
-const AnimatedLinearGradient = Animated.createAnimatedComponent(LinearGradient);
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -88,6 +87,7 @@ export default function MainChatScreen() {
   const isMinimal = settings.preset === "oled";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
+  const headerHeight = useHeaderHeight();
   const { height: keyboardHeight, progress: keyboardProgress } = useReanimatedKeyboardAnimation();
 
   const inputPaddingStyle = useAnimatedStyle(() => {
@@ -99,12 +99,6 @@ export default function MainChatScreen() {
     );
     return {
       paddingBottom: bottomPadding,
-    };
-  });
-  
-  const headerBlurStyle = useAnimatedStyle(() => {
-    return {
-      opacity: 1,
     };
   });
 
@@ -417,6 +411,31 @@ export default function MainChatScreen() {
     }
   }, [currentConversation]);
 
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerLeft: () => (
+        <Pressable onPress={handleOpenDrawer} hitSlop={12} style={styles.headerButton}>
+          <Feather name="menu" size={20} color={theme.textSecondary} />
+        </Pressable>
+      ),
+      headerTitle: () => (
+        <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
+      ),
+      headerRight: () => (
+        <View style={styles.headerRightContainer}>
+          {currentConversation ? (
+            <Pressable onPress={handleExportChat} hitSlop={12} style={styles.headerButton}>
+              <Feather name="share" size={16} color={theme.textSecondary} />
+            </Pressable>
+          ) : null}
+          <Pressable onPress={handleNewChat} hitSlop={12} style={styles.headerButton}>
+            <Feather name="plus" size={20} color={theme.textSecondary} />
+          </Pressable>
+        </View>
+      ),
+    });
+  }, [navigation, theme, selectedModel, currentConversation, handleOpenDrawer, handleNewChat, handleExportChat]);
+
   const fetchedMessages = currentConversation?.messages || [];
   // Include optimistic message if it exists and isn't already in fetched messages
   const messages = optimisticMessage && !fetchedMessages.some(m => m.id === optimisticMessage.id)
@@ -509,7 +528,7 @@ export default function MainChatScreen() {
             keyExtractor={(item) => item.id.toString()}
             contentContainerStyle={[
               styles.messagesList,
-              { paddingTop: insets.top + 50, paddingBottom: Spacing.xl }
+              { paddingTop: headerHeight + Spacing.md, paddingBottom: Spacing.xl }
             ]}
             inverted={false}
             keyboardDismissMode="interactive"
@@ -647,39 +666,6 @@ export default function MainChatScreen() {
         )}
       </KeyboardAvoidingView>
 
-      <View style={styles.headerContainer}>
-        <BlurView
-          intensity={100}
-          tint={isDark ? "dark" : "light"}
-          style={[styles.headerBlur, { paddingTop: insets.top + Spacing.xs }]}
-        />
-        <LinearGradient
-          colors={[isDark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)', 'transparent']}
-          style={styles.headerGradientFade}
-          pointerEvents="none"
-        />
-        <View style={[styles.headerBlurContent, { paddingTop: insets.top + Spacing.xs }]}>
-          <View style={styles.floatingControls}>
-            <Pressable onPress={handleOpenDrawer} hitSlop={12} style={styles.floatingButton}>
-              <Feather name="menu" size={20} color={theme.textSecondary} />
-            </Pressable>
-            <View style={styles.floatingCenter}>
-              <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
-            </View>
-            <View style={styles.floatingRight}>
-              {currentConversation ? (
-                <Pressable onPress={handleExportChat} hitSlop={12} style={[styles.floatingButton, { marginRight: Spacing.xs }]}>
-                  <Feather name="share" size={16} color={theme.textSecondary} />
-                </Pressable>
-              ) : null}
-              <Pressable onPress={handleNewChat} hitSlop={12} style={styles.floatingButton}>
-                <Feather name="plus" size={20} color={theme.textSecondary} />
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </View>
-
       <CreditsModal
         visible={creditsModalVisible}
         onClose={() => setCreditsModalVisible(false)}
@@ -794,77 +780,13 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.md,
     zIndex: 10,
   },
-  headerContainer: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 20,
-  },
-  headerBlur: {
-    ...StyleSheet.absoluteFillObject,
-    bottom: -40,
-  },
-  headerGradientFade: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 40,
-  },
-  headerBlurContent: {
-    paddingBottom: Spacing.sm,
-  },
-  floatingControls: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.md,
-  },
-  floatingHeader: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.md,
-    zIndex: 20,
-  },
-  floatingButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  floatingCenter: {
-    flex: 1,
-    alignItems: "center",
-    marginHorizontal: Spacing.sm,
-  },
-  floatingRight: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  headerCenter: {
-    flex: 1,
-    alignItems: "center",
-    marginHorizontal: Spacing.sm,
-  },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-  },
   headerButton: {
-    padding: 2,
+    padding: Spacing.xs,
   },
-  headerTitle: {
-    textAlign: "center",
-    marginBottom: 2,
-    fontSize: 17,
-    fontWeight: "500",
+  headerRightContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
   },
   messagesList: {
     paddingHorizontal: Spacing.lg,
