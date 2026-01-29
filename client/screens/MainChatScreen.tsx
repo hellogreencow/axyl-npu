@@ -17,6 +17,7 @@ import {
 import Animated, { FadeIn } from "react-native-reanimated";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -560,76 +561,90 @@ export default function MainChatScreen() {
             </View>
           </BlurView>
         ) : (
-          <BlurView
-            intensity={80}
-            tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingBottom: insets.bottom, paddingTop: Spacing.sm }]}
-          >
-            {attachedFile ? (
-              <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
-                <Feather name="file" size={14} color={theme.textSecondary} />
-                <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
-                  {attachedFile.name}
-                </ThemedText>
-                <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
-                  <Feather name="x" size={14} color={theme.textSecondary} />
-                </Pressable>
-              </View>
-            ) : null}
-            <View style={styles.inputRow}>
-            <Pressable onPress={handlePickFile} style={styles.attachButton} testID="button-attach">
-              <Feather name="plus" size={20} color={theme.textSecondary} />
-            </Pressable>
-            <TextInput
-              style={[styles.input, { color: theme.text }]}
-              value={message}
-              onChangeText={setMessage}
-              placeholder="message"
-              placeholderTextColor={theme.textSecondary}
-              multiline
-              maxLength={10000}
-              testID="input-message"
-              autoFocus={false}
-              blurOnSubmit={false}
-              onSubmitEditing={() => handleSend()}
+          <View style={styles.inputContainer}>
+            <LinearGradient
+              colors={['transparent', isDark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)']}
+              style={styles.inputGradient}
+              pointerEvents="none"
             />
-            <Pressable
-              onPress={() => handleSend()}
-              style={styles.sendButton}
-              disabled={!message.trim() || isLoading}
-              testID="button-send"
+            <BlurView
+              intensity={isDark ? 60 : 50}
+              tint={isDark ? "dark" : "light"}
+              style={[styles.inputBlur, { paddingBottom: insets.bottom, paddingTop: Spacing.sm }]}
             >
-              <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
-            </Pressable>
-            </View>
-          </BlurView>
+              {attachedFile ? (
+                <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
+                  <Feather name="file" size={14} color={theme.textSecondary} />
+                  <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
+                    {attachedFile.name}
+                  </ThemedText>
+                  <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
+                    <Feather name="x" size={14} color={theme.textSecondary} />
+                  </Pressable>
+                </View>
+              ) : null}
+              <View style={styles.inputRow}>
+              <Pressable onPress={handlePickFile} style={styles.attachButton} testID="button-attach">
+                <Feather name="plus" size={20} color={theme.textSecondary} />
+              </Pressable>
+              <TextInput
+                style={[styles.input, { color: theme.text }]}
+                value={message}
+                onChangeText={setMessage}
+                placeholder="message"
+                placeholderTextColor={theme.textSecondary}
+                multiline
+                maxLength={10000}
+                testID="input-message"
+                autoFocus={false}
+                blurOnSubmit={false}
+                onSubmitEditing={() => handleSend()}
+              />
+              <Pressable
+                onPress={() => handleSend()}
+                style={styles.sendButton}
+                disabled={!message.trim() || isLoading}
+                testID="button-send"
+              >
+                <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
+              </Pressable>
+              </View>
+            </BlurView>
+          </View>
         )}
       </KeyboardAvoidingView>
 
-      <BlurView
-        intensity={isDark ? 40 : 30}
-        tint={isDark ? "dark" : "light"}
-        style={[styles.headerBlur, { paddingTop: insets.top + Spacing.xs }]}
-      >
-        <View style={styles.floatingControls}>
-          <Pressable onPress={handleOpenDrawer} hitSlop={12} style={styles.floatingButton}>
-            <Feather name="menu" size={20} color={theme.textSecondary} />
-          </Pressable>
-          <View style={styles.floatingCenter}>
-            <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
-          </View>
-          <View style={styles.floatingRight}>
-            {currentConversation ? (
-              <Pressable onPress={handleExportChat} hitSlop={12} style={[styles.floatingButton, { marginRight: Spacing.xs }]}>
-                <Feather name="share" size={16} color={theme.textSecondary} />
-              </Pressable>
-            ) : null}
-            <Pressable onPress={handleNewChat} hitSlop={12} style={styles.floatingButton}>
-              <Feather name="plus" size={20} color={theme.textSecondary} />
+      <View style={styles.headerContainer}>
+        <BlurView
+          intensity={isDark ? 60 : 50}
+          tint={isDark ? "dark" : "light"}
+          style={[styles.headerBlur, { paddingTop: insets.top + Spacing.xs }]}
+        >
+          <View style={styles.floatingControls}>
+            <Pressable onPress={handleOpenDrawer} hitSlop={12} style={styles.floatingButton}>
+              <Feather name="menu" size={20} color={theme.textSecondary} />
             </Pressable>
+            <View style={styles.floatingCenter}>
+              <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
+            </View>
+            <View style={styles.floatingRight}>
+              {currentConversation ? (
+                <Pressable onPress={handleExportChat} hitSlop={12} style={[styles.floatingButton, { marginRight: Spacing.xs }]}>
+                  <Feather name="share" size={16} color={theme.textSecondary} />
+                </Pressable>
+              ) : null}
+              <Pressable onPress={handleNewChat} hitSlop={12} style={styles.floatingButton}>
+                <Feather name="plus" size={20} color={theme.textSecondary} />
+              </Pressable>
+            </View>
           </View>
-        </View>
-      </BlurView>
+        </BlurView>
+        <LinearGradient
+          colors={[isDark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.6)', 'transparent']}
+          style={styles.headerGradient}
+          pointerEvents="none"
+        />
+      </View>
 
       <CreditsModal
         visible={creditsModalVisible}
@@ -745,13 +760,33 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.md,
     zIndex: 10,
   },
-  headerBlur: {
+  headerContainer: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     zIndex: 20,
+  },
+  headerBlur: {
     paddingBottom: Spacing.sm,
+  },
+  headerGradient: {
+    position: "absolute",
+    bottom: -30,
+    left: 0,
+    right: 0,
+    height: 30,
+  },
+  inputContainer: {
+    position: "relative",
+  },
+  inputGradient: {
+    position: "absolute",
+    top: -30,
+    left: 0,
+    right: 0,
+    height: 30,
+    zIndex: 1,
   },
   floatingControls: {
     flexDirection: "row",
@@ -836,8 +871,6 @@ const styles = StyleSheet.create({
   },
   inputBlur: {
     paddingHorizontal: Spacing.md,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
   },
   inputArea: {
     paddingHorizontal: Spacing.lg,
