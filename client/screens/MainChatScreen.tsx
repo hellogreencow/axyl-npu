@@ -102,6 +102,14 @@ export default function MainChatScreen() {
 
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
+  const lastMessageRef = useRef("");
+  
+  const handleMessageChange = useCallback((text: string) => {
+    if (text !== lastMessageRef.current) {
+      lastMessageRef.current = text;
+      setMessage(text);
+    }
+  }, []);
   const [isLoading, setIsLoading] = useState(false);
   const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | "generating_video" | null>(null);
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
@@ -148,6 +156,7 @@ export default function MainChatScreen() {
     Keyboard.dismiss();
     setCurrentConversationId(null);
     setMessage("");
+    lastMessageRef.current = "";
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }, []);
 
@@ -256,6 +265,7 @@ export default function MainChatScreen() {
       }
 
       setMessage("");
+      lastMessageRef.current = "";
       setAttachedFile(null);
       
       // Show user message immediately (optimistic update)
@@ -607,7 +617,7 @@ export default function MainChatScreen() {
                   <TextInput
                     style={[styles.input, { color: theme.text }]}
                     value={message}
-                    onChangeText={setMessage}
+                    onChangeText={handleMessageChange}
                     placeholder="message"
                     placeholderTextColor={theme.textSecondary}
                     multiline
