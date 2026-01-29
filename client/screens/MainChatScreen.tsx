@@ -88,7 +88,7 @@ export default function MainChatScreen() {
   const navigation = useNavigation<NavigationProp>();
   const { height: keyboardHeight, progress: keyboardProgress } = useReanimatedKeyboardAnimation();
 
-  const inputPaddingStyle = useAnimatedStyle(() => {
+  const inputInnerPaddingStyle = useAnimatedStyle(() => {
     const bottomPadding = interpolate(
       keyboardProgress.value,
       [0, 1],
@@ -542,13 +542,13 @@ export default function MainChatScreen() {
         )}
 
         {showImagePicker ? (
-          <Animated.View style={[styles.inputContainer, inputPaddingStyle]}>
+          <View style={styles.inputContainer}>
             <BlurView
               intensity={50}
               tint={isDark ? "dark" : "light"}
               style={styles.inputBlurContent}
             >
-              <View style={[styles.inputBlurInner, { paddingTop: Spacing.md }]}>
+              <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle, { paddingTop: Spacing.md }]}>
                 <View style={styles.imagePickerHeader}>
                   <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
                     choose a model
@@ -578,17 +578,17 @@ export default function MainChatScreen() {
                     </Pressable>
                   ))}
                 </View>
-              </View>
+              </Animated.View>
             </BlurView>
-          </Animated.View>
+          </View>
         ) : (
-          <Animated.View style={[styles.inputContainer, inputPaddingStyle]}>
+          <View style={styles.inputContainer}>
             <BlurView
               intensity={50}
               tint={isDark ? "dark" : "light"}
               style={styles.inputBlurContent}
             >
-              <View style={styles.inputBlurInner}>
+              <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle]}>
                 {attachedFile ? (
                   <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
                     <Feather name="file" size={14} color={theme.textSecondary} />
@@ -626,9 +626,9 @@ export default function MainChatScreen() {
                     <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
                   </Pressable>
                 </View>
-              </View>
+              </Animated.View>
             </BlurView>
-          </Animated.View>
+          </View>
         )}
       </KeyboardAvoidingView>
 
