@@ -15,7 +15,7 @@ import {
   Modal,
 } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -84,6 +84,17 @@ export default function MainChatScreen() {
   const isMinimal = settings.preset === "oled";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
+  const { height: keyboardHeight } = useReanimatedKeyboardAnimation();
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener("keyboardDidShow", () => setIsKeyboardOpen(true));
+    const hideSub = Keyboard.addListener("keyboardDidHide", () => setIsKeyboardOpen(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
@@ -527,7 +538,7 @@ export default function MainChatScreen() {
           <BlurView
             intensity={80}
             tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingBottom: insets.bottom, paddingTop: Spacing.sm }]}
+            style={[styles.inputBlur, { paddingBottom: isKeyboardOpen ? 0 : insets.bottom, paddingTop: Spacing.sm }]}
           >
             <View style={styles.imagePickerHeader}>
               <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
@@ -563,7 +574,7 @@ export default function MainChatScreen() {
           <BlurView
             intensity={100}
             tint={isDark ? "dark" : "light"}
-            style={[styles.inputBlur, { paddingTop: Spacing.sm }]}
+            style={[styles.inputBlur, { paddingTop: Spacing.sm, paddingBottom: isKeyboardOpen ? 0 : insets.bottom }]}
           >
             {attachedFile ? (
               <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
