@@ -168,12 +168,14 @@ export default function WebSearchScreen() {
         <Animated.View entering={FadeIn} style={styles.resultContainer}>
           <View style={[styles.answerCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
             <View style={styles.answerHeader}>
-              <Feather name="cpu" size={18} color={theme.primaryAccent} />
-              <ThemedText type="body" style={{ fontWeight: "600", marginLeft: Spacing.sm }}>
-                AI Answer
-              </ThemedText>
-              <View style={[styles.badge, { backgroundColor: theme.backgroundSecondary }]}>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              <View style={[styles.aiIcon, { backgroundColor: theme.primaryAccent + "15" }]}>
+                <Feather name="zap" size={16} color={theme.primaryAccent} />
+              </View>
+              <View style={styles.answerHeaderText}>
+                <ThemedText type="body" style={{ fontWeight: "600" }}>
+                  AI Answer
+                </ThemedText>
+                <ThemedText type="small" style={{ color: theme.textTertiary }}>
                   {result.scrapedCount} sources analyzed
                 </ThemedText>
               </View>
@@ -195,15 +197,18 @@ export default function WebSearchScreen() {
                   style={[styles.sourceCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
                 >
                   <View style={styles.sourceHeader}>
-                    <Feather name="external-link" size={14} color={theme.primaryAccent} />
-                    <ThemedText type="small" style={{ color: theme.primaryAccent, marginLeft: Spacing.xs, flex: 1 }} numberOfLines={1}>
-                      {source.url}
+                    <View style={[styles.sourceFavicon, { backgroundColor: theme.primaryAccent + "15" }]}>
+                      <Feather name="globe" size={12} color={theme.primaryAccent} />
+                    </View>
+                    <ThemedText type="small" style={[styles.sourceUrl, { color: theme.textSecondary }]}>
+                      {(() => { try { return new URL(source.url).hostname.replace("www.", ""); } catch { return source.url; } })()}
                     </ThemedText>
+                    <Feather name="arrow-up-right" size={14} color={theme.textTertiary} style={{ marginLeft: "auto" }} />
                   </View>
-                  <ThemedText type="body" style={{ fontWeight: "500", marginBottom: Spacing.xs }} numberOfLines={2}>
+                  <ThemedText type="body" style={styles.sourceTitle}>
                     {source.title}
                   </ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }} numberOfLines={2}>
+                  <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 20 }}>
                     {source.snippet}
                   </ThemedText>
                 </Pressable>
@@ -299,30 +304,51 @@ const styles = StyleSheet.create({
   answerHeader: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.lg,
   },
-  badge: {
-    marginLeft: "auto",
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
+  aiIcon: {
+    width: 36,
+    height: 36,
     borderRadius: BorderRadius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: Spacing.sm,
+  },
+  answerHeaderText: {
+    flex: 1,
   },
   answerText: {
-    lineHeight: 24,
+    lineHeight: 26,
   },
   sourcesSection: {
     marginTop: Spacing.md,
   },
   sourceCard: {
     padding: Spacing.md,
-    borderRadius: BorderRadius.sm,
+    borderRadius: BorderRadius.md,
     borderWidth: 1,
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.md,
   },
   sourceHeader: {
     flexDirection: "row",
     alignItems: "center",
+    marginBottom: Spacing.sm,
+  },
+  sourceFavicon: {
+    width: 24,
+    height: 24,
+    borderRadius: BorderRadius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: Spacing.sm,
+  },
+  sourceUrl: {
+    flex: 1,
+  },
+  sourceTitle: {
+    fontWeight: "600",
     marginBottom: Spacing.xs,
+    lineHeight: 22,
   },
   suggestions: {
     alignItems: "center",
