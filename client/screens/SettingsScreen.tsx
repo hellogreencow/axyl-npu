@@ -171,7 +171,7 @@ const creditsStyles = StyleSheet.create({
 export default function SettingsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
-  const { theme, settings, setMode, setPreset, setCustomAccent, setCustomText, setBackgroundImage, setBackgroundBlur, setLogoColor, setCustomBackground, isDark } = useTheme();
+  const { theme, settings, setMode, setPreset, setCustomAccent, setCustomText, setBackgroundImage, setBackgroundBlur, setLogoColor, setCustomBackground, setLiquidGlassEnabled, isDark } = useTheme();
   const [isImporting, setIsImporting] = useState(false);
   const [importStatus, setImportStatus] = useState("");
   const [showResultsModal, setShowResultsModal] = useState(false);
@@ -352,6 +352,32 @@ export default function SettingsScreen() {
             </ThemedText>
           </Pressable>
         ))}
+      </View>
+
+      <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+        liquid glass buttons
+      </ThemedText>
+      <View style={styles.optionRow}>
+        <Pressable onPress={() => { setLiquidGlassEnabled(true); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}>
+          <ThemedText 
+            style={[
+              styles.optionText,
+              { color: (settings.liquidGlassEnabled !== false) ? theme.text : theme.textTertiary }
+            ]}
+          >
+            on / 
+          </ThemedText>
+        </Pressable>
+        <Pressable onPress={() => { setLiquidGlassEnabled(false); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}>
+          <ThemedText 
+            style={[
+              styles.optionText,
+              { color: (settings.liquidGlassEnabled === false) ? theme.text : theme.textTertiary }
+            ]}
+          >
+            off
+          </ThemedText>
+        </Pressable>
       </View>
 
       {settings.preset === "watchfuleye" ? (

@@ -649,7 +649,7 @@ export default function MainChatScreen() {
           style={[styles.headerOverlay, { height: totalHeaderHeight }]}
         >
           <View style={[styles.headerContent, { paddingTop: insets.top }]}>
-            {isLiquidGlassAvailable() ? (
+            {isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
               <GlassView style={styles.glassButton}>
                 <Pressable onPress={handleOpenDrawer} style={styles.glassButtonInner}>
                   <Feather name="menu" size={20} color={theme.text} />
@@ -663,7 +663,7 @@ export default function MainChatScreen() {
             <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
             <View style={styles.headerRightContainer}>
               {currentConversation ? (
-                isLiquidGlassAvailable() ? (
+                isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
                   <GlassView style={styles.glassButton}>
                     <Pressable onPress={handleExportChat} style={styles.glassButtonInner}>
                       <Feather name="share" size={16} color={theme.text} />
@@ -675,7 +675,7 @@ export default function MainChatScreen() {
                   </Pressable>
                 )
               ) : null}
-              {isLiquidGlassAvailable() ? (
+              {isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
                 <GlassView style={styles.glassButton}>
                   <Pressable onPress={handleNewChat} style={styles.glassButtonInner}>
                     <Feather name="plus" size={20} color={theme.text} />

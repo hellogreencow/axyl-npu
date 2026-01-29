@@ -436,6 +436,7 @@ interface ThemeSettings {
   backgroundBlur?: number;
   logoColor?: "white" | "black";
   customBackground?: string;
+  liquidGlassEnabled?: boolean;
 }
 
 interface ThemeContextValue {
@@ -451,6 +452,7 @@ interface ThemeContextValue {
   setBackgroundBlur: (blur: number) => void;
   setLogoColor: (color: "white" | "black") => void;
   setCustomBackground: (color: string | undefined) => void;
+  setLiquidGlassEnabled: (enabled: boolean) => void;
   accentColors: typeof ACCENT_COLORS;
   presets: ThemePreset[];
 }
@@ -461,6 +463,7 @@ const defaultSettings: ThemeSettings = {
   mode: "light",
   preset: "default",
   accentColor: "green",
+  liquidGlassEnabled: true,
 };
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
@@ -524,6 +527,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setSettings((s) => ({ ...s, logoColor }));
   const setCustomBackground = (customBackground: string | undefined) =>
     setSettings((s) => ({ ...s, customBackground }));
+  const setLiquidGlassEnabled = (liquidGlassEnabled: boolean) =>
+    setSettings((s) => ({ ...s, liquidGlassEnabled }));
 
   return (
     <ThemeContext.Provider
@@ -540,6 +545,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setBackgroundBlur,
         setLogoColor,
         setCustomBackground,
+        setLiquidGlassEnabled,
         accentColors: ACCENT_COLORS,
         presets: Object.keys(THEME_PRESETS) as ThemePreset[],
       }}
