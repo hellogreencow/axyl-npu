@@ -123,8 +123,8 @@ export function SwipeableDrawer({
           <View style={[styles.header, { paddingTop: insets.top + Spacing.md }]}>
             <ThemedText style={[styles.headerTitle, { color: theme.text }]}>chats</ThemedText>
             <View style={styles.creditsRow}>
-              <Feather name="zap" size={14} color={theme.primaryAccent} />
-              <ThemedText style={[styles.creditsText, { color: theme.textSecondary }]}>
+              <Feather name="zap" size={20} color={theme.primaryAccent} />
+              <ThemedText style={[styles.creditsText, { color: theme.text }]}>
                 {currentCredits.toFixed(0)} credits
               </ThemedText>
             </View>
@@ -213,11 +213,12 @@ const styles = StyleSheet.create({
   creditsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    marginTop: Spacing.xs,
+    gap: 8,
+    marginTop: Spacing.sm,
   },
   creditsText: {
-    fontSize: 14,
+    fontSize: 22,
+    fontWeight: "600",
   },
   list: {
     paddingHorizontal: Spacing.lg,

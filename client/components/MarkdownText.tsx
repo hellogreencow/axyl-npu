@@ -181,11 +181,41 @@ export function MarkdownText({ children, style, onImagePress }: MarkdownTextProp
       if (i % 3 === 0) {
         const textPart = imageParts[i];
         if (textPart && textPart.trim()) {
-          elements.push(
-            <Text key={key++} style={textStyle}>
-              {parseInlineMarkdown(textPart, textStyle, themeColors)}
-            </Text>
-          );
+          const lines = textPart.split('\n');
+          for (const line of lines) {
+            const trimmedLine = line.trim();
+            if (!trimmedLine) continue;
+            
+            const h3Match = trimmedLine.match(/^###\s+(.+)$/);
+            const h2Match = trimmedLine.match(/^##\s+(.+)$/);
+            const h1Match = trimmedLine.match(/^#\s+(.+)$/);
+            
+            if (h3Match) {
+              elements.push(
+                <Text key={key++} style={[textStyle, styles.heading3, { color: themeColors.text }]}>
+                  {h3Match[1]}
+                </Text>
+              );
+            } else if (h2Match) {
+              elements.push(
+                <Text key={key++} style={[textStyle, styles.heading2, { color: themeColors.text }]}>
+                  {h2Match[1]}
+                </Text>
+              );
+            } else if (h1Match) {
+              elements.push(
+                <Text key={key++} style={[textStyle, styles.heading1, { color: themeColors.text }]}>
+                  {h1Match[1]}
+                </Text>
+              );
+            } else {
+              elements.push(
+                <Text key={key++} style={textStyle}>
+                  {parseInlineMarkdown(line, textStyle, themeColors)}
+                </Text>
+              );
+            }
+          }
         }
       } else if (i % 3 === 2) {
         const imageUrl = imageParts[i];
@@ -316,6 +346,24 @@ const styles = StyleSheet.create({
   },
   italic: {
     fontStyle: "italic",
+  },
+  heading1: {
+    fontSize: 24,
+    fontWeight: "700",
+    marginTop: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  heading2: {
+    fontSize: 20,
+    fontWeight: "600",
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  heading3: {
+    fontSize: 17,
+    fontWeight: "600",
+    marginTop: Spacing.xs,
+    marginBottom: Spacing.xs,
   },
   code: {
     fontFamily: "monospace",
