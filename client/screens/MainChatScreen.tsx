@@ -94,7 +94,7 @@ export default function MainChatScreen() {
     const bottomPadding = interpolate(
       keyboardProgress.value,
       [0, 1],
-      [insets.bottom + Spacing.sm, 0],
+      [insets.bottom + Spacing.md, 0],
       Extrapolation.CLAMP
     );
     return {
@@ -549,10 +549,7 @@ export default function MainChatScreen() {
         {showImagePicker ? (
           <Animated.View style={[styles.inputContainer, inputPaddingStyle]}>
             <LinearGradient
-              colors={[
-                isDark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0)',
-                isDark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.6)',
-              ]}
+              colors={['transparent', isDark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)']}
               style={styles.inputGradientTop}
               pointerEvents="none"
             />
@@ -597,10 +594,7 @@ export default function MainChatScreen() {
         ) : (
           <Animated.View style={[styles.inputContainer, inputPaddingStyle]}>
             <LinearGradient
-              colors={[
-                isDark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0)',
-                isDark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.6)',
-              ]}
+              colors={['transparent', isDark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)']}
               style={styles.inputGradientTop}
               pointerEvents="none"
             />
@@ -654,19 +648,17 @@ export default function MainChatScreen() {
       </KeyboardAvoidingView>
 
       <View style={styles.headerContainer}>
-        <LinearGradient
-          colors={[
-            isDark ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.7)',
-            isDark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0)',
-          ]}
-          style={styles.headerGradient}
-          pointerEvents="none"
-        />
         <BlurView
           intensity={100}
           tint={isDark ? "dark" : "light"}
           style={[styles.headerBlur, { paddingTop: insets.top + Spacing.xs }]}
-        >
+        />
+        <LinearGradient
+          colors={[isDark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.85)', 'transparent']}
+          style={styles.headerGradientFade}
+          pointerEvents="none"
+        />
+        <View style={[styles.headerBlurContent, { paddingTop: insets.top + Spacing.xs }]}>
           <View style={styles.floatingControls}>
             <Pressable onPress={handleOpenDrawer} hitSlop={12} style={styles.floatingButton}>
               <Feather name="menu" size={20} color={theme.textSecondary} />
@@ -685,7 +677,7 @@ export default function MainChatScreen() {
               </Pressable>
             </View>
           </View>
-        </BlurView>
+        </View>
       </View>
 
       <CreditsModal
@@ -809,17 +801,19 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 20,
   },
-  headerGradient: {
+  headerBlur: {
+    ...StyleSheet.absoluteFillObject,
+    bottom: -40,
+  },
+  headerGradientFade: {
     position: "absolute",
-    top: "100%",
+    bottom: 0,
     left: 0,
     right: 0,
-    height: 24,
-    zIndex: 1,
+    height: 40,
   },
-  headerBlur: {
+  headerBlurContent: {
     paddingBottom: Spacing.sm,
-    overflow: "hidden",
   },
   floatingControls: {
     flexDirection: "row",
@@ -907,14 +901,13 @@ const styles = StyleSheet.create({
   },
   inputGradientTop: {
     position: "absolute",
-    top: -24,
+    top: -40,
     left: 0,
     right: 0,
-    height: 24,
+    height: 40,
     zIndex: 1,
   },
   inputBlurContent: {
-    overflow: "hidden",
   },
   inputBlurInner: {
     paddingHorizontal: Spacing.md,
