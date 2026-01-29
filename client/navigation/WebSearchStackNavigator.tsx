@@ -19,8 +19,7 @@ export default function WebSearchStackNavigator() {
         name="WebSearch"
         component={WebSearchScreen}
         options={{
-          headerTitle: "Search",
-          headerShadowVisible: false,
+          headerShown: false,
         }}
       />
     </Stack.Navigator>
