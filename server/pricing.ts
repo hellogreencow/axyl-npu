@@ -24,24 +24,59 @@ export function calculateCredits(apiCost: number): number {
   return Math.ceil((apiCost / CREDIT_VALUE) / COST_RATIO * 100) / 100;
 }
 
-// Calculate credits from actual token usage
+// Dynamic pricing cache from OpenRouter - stores $/Mtok for all 300+ models
+const dynamicPricingCache = new Map<string, { promptPricePerMillion: number; completionPricePerMillion: number; cachedAt: number }>();
+const PRICING_CACHE_TTL = 60 * 60 * 1000; // 1 hour
+
+// Update dynamic pricing cache from OpenRouter API response
+export function updateDynamicPricing(modelId: string, promptPrice: number, completionPrice: number): void {
+  dynamicPricingCache.set(modelId, {
+    promptPricePerMillion: promptPrice,
+    completionPricePerMillion: completionPrice,
+    cachedAt: Date.now(),
+  });
+}
+
+// Get pricing for a model - checks dynamic cache first, then static list
+export function getModelPricing(modelId: string): { promptPrice: number; completionPrice: number } {
+  // Check dynamic cache first (from OpenRouter API)
+  const cachedPricing = dynamicPricingCache.get(modelId);
+  if (cachedPricing && Date.now() - cachedPricing.cachedAt < PRICING_CACHE_TTL) {
+    return {
+      promptPrice: cachedPricing.promptPricePerMillion,
+      completionPrice: cachedPricing.completionPricePerMillion,
+    };
+  }
+  
+  // Fall back to static pricing list
+  const model = getModelPrice(modelId);
+  if (model?.promptPricePerMillion && model?.completionPricePerMillion) {
+    return {
+      promptPrice: model.promptPricePerMillion,
+      completionPrice: model.completionPricePerMillion,
+    };
+  }
+  
+  // Default to mid-tier pricing ($1/$3 per Mtok) for unknown models - safe fallback
+  return { promptPrice: 1.0, completionPrice: 3.0 };
+}
+
+// Calculate credits from actual token usage with dynamic pricing support
 export function calculateCreditsFromTokens(
   modelId: string,
   promptTokens: number,
-  completionTokens: number
+  completionTokens: number,
+  dynamicPricing?: { promptPrice: number; completionPrice: number }
 ): number {
-  const model = getModelPrice(modelId);
+  // Use provided dynamic pricing or look it up
+  const pricing = dynamicPricing || getModelPricing(modelId);
   
-  // Default pricing if model not found (based on GPT-4o-mini pricing)
-  const promptPrice = model?.promptPricePerMillion ?? 0.15;
-  const completionPrice = model?.completionPricePerMillion ?? 0.6;
-  
-  // Calculate actual API cost
-  const promptCost = (promptTokens / 1_000_000) * promptPrice;
-  const completionCost = (completionTokens / 1_000_000) * completionPrice;
+  // Calculate actual API cost ($/Mtok * tokens / 1M)
+  const promptCost = (promptTokens / 1_000_000) * pricing.promptPrice;
+  const completionCost = (completionTokens / 1_000_000) * pricing.completionPrice;
   const totalApiCost = promptCost + completionCost;
   
-  // Apply margin and convert to credits (minimum 0.01 credit)
+  // Apply 40% margin and convert to credits (minimum 0.01 credit)
   return Math.max(0.01, calculateCredits(totalApiCost));
 }
 

@@ -9,7 +9,7 @@ import { db } from "./db";
 import { conversations, messages, memories, userCredits, creditTransactions, users, passwordResetTokens } from "@shared/schema";
 import { eq, desc, sql, inArray } from "drizzle-orm";
 import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./webSearch";
-import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS, calculateCreditsFromTokens } from "./pricing";
+import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS, calculateCreditsFromTokens, updateDynamicPricing } from "./pricing";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 
@@ -1200,6 +1200,13 @@ ${messages.join("\n---\n")}`;
         const parts = model.id.split("/");
         const provider = parts[0] || "Unknown";
         const providerFormatted = provider.charAt(0).toUpperCase() + provider.slice(1).replace(/-/g, " ");
+        
+        // Cache the pricing for billing - multiply by 1M to get $/Mtok
+        if (model.pricing) {
+          const promptPrice = parseFloat(model.pricing.prompt) * 1000000;
+          const completionPrice = parseFloat(model.pricing.completion) * 1000000;
+          updateDynamicPricing(model.id, promptPrice, completionPrice);
+        }
         
         return {
           id: model.id,
