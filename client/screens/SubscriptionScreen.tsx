@@ -236,9 +236,11 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   balance: {
-    fontSize: 48,
+    fontSize: 42,
     fontWeight: "200",
     letterSpacing: -1,
+    lineHeight: 52,
+    includeFontPadding: false,
   },
   tierLabel: {
     fontSize: 14,
@@ -279,8 +281,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   tierCredits: {
-    fontSize: 12,
+    fontSize: 13,
     marginTop: 2,
+    lineHeight: 18,
   },
   currentLabel: {
     fontSize: 12,
@@ -304,6 +307,7 @@ const styles = StyleSheet.create({
   },
   packCredits: {
     fontSize: 16,
+    lineHeight: 22,
   },
   packPrice: {
     fontSize: 14,
