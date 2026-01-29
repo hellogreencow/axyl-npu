@@ -92,7 +92,7 @@ export default function MainChatScreen() {
     const bottomPadding = interpolate(
       keyboardProgress.value,
       [0, 1],
-      [insets.bottom + Spacing.md, 0],
+      [insets.bottom + Spacing.md, Spacing.sm],
       Extrapolation.CLAMP
     );
     return {
