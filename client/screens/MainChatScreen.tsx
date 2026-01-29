@@ -14,7 +14,7 @@ import {
   Dimensions,
   Modal,
 } from "react-native";
-import Animated, { FadeIn, useAnimatedStyle, interpolate } from "react-native-reanimated";
+import Animated, { FadeIn, useAnimatedStyle, withTiming, useDerivedValue } from "react-native-reanimated";
 import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 
@@ -89,13 +89,10 @@ export default function MainChatScreen() {
   const { height: keyboardHeight } = useReanimatedKeyboardAnimation();
 
   const inputPaddingStyle = useAnimatedStyle(() => {
-    const paddingBottom = interpolate(
-      keyboardHeight.value,
-      [0, 50],
-      [insets.bottom, 0],
-      'clamp'
-    );
-    return { paddingBottom };
+    const isOpen = keyboardHeight.value < -10;
+    return {
+      paddingBottom: withTiming(isOpen ? 0 : insets.bottom, { duration: 150 }),
+    };
   });
 
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
