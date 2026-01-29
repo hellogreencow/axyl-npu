@@ -17,6 +17,7 @@ import {
 import Animated, { FadeIn, useAnimatedStyle, interpolate, Extrapolation } from "react-native-reanimated";
 import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -626,11 +627,18 @@ export default function MainChatScreen() {
         )}
       </KeyboardAvoidingView>
 
-      <BlurView
-        intensity={50}
-        tint={isDark ? "dark" : "light"}
-        style={[styles.headerOverlay, { height: totalHeaderHeight }]}
-      >
+      <View style={[styles.headerOverlay, { height: totalHeaderHeight + 30 }]}>
+        <BlurView
+          intensity={60}
+          tint={isDark ? "dark" : "light"}
+          style={StyleSheet.absoluteFill}
+        />
+        <LinearGradient
+          colors={['transparent', theme.backgroundRoot]}
+          locations={[0.3, 1]}
+          style={styles.headerFadeOut}
+          pointerEvents="none"
+        />
         <View style={[styles.headerContent, { paddingTop: insets.top }]}>
           {Platform.OS === "ios" && isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
             <GlassView style={styles.glassButton}>
@@ -671,7 +679,7 @@ export default function MainChatScreen() {
             )}
           </View>
         </View>
-      </BlurView>
+      </View>
 
       <CreditsModal
         visible={creditsModalVisible}
@@ -793,6 +801,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 50,
+    overflow: "hidden",
+  },
+  headerFadeOut: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 40,
   },
   headerContent: {
     flex: 1,
