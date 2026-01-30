@@ -96,6 +96,7 @@ interface SendMessageParams {
   webSearchEnabled?: boolean;
   userId?: string;
   attachments?: string;
+  customSystemPrompt?: string;
 }
 
 interface SendMessageResponse {
@@ -111,7 +112,7 @@ export function useSendMessage() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async ({ conversationId, content, model, imageModel, webSearchEnabled, userId, attachments }: SendMessageParams): Promise<SendMessageResponse> => {
+    mutationFn: async ({ conversationId, content, model, imageModel, webSearchEnabled, userId, attachments, customSystemPrompt }: SendMessageParams): Promise<SendMessageResponse> => {
       const res = await apiRequest("POST", `/api/conversations/${conversationId}/messages`, { 
         content, 
         model, 
@@ -119,6 +120,7 @@ export function useSendMessage() {
         webSearchEnabled,
         attachments,
         userId,
+        customSystemPrompt,
       });
       return res.json();
     },

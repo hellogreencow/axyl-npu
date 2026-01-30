@@ -563,7 +563,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
     try {
       const conversationId = parseInt(req.params.id as string);
-      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, userId, attachments, skipAI, role } = req.body;
+      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, userId, attachments, skipAI, role, customSystemPrompt } = req.body;
 
       // Direct message insertion (used for adding assistant messages without AI)
       if (skipAI) {
@@ -675,7 +675,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const topic = content.split(/\s+/).slice(0, 5).join(" ");
         progressSteps.push(`understanding "${topic.slice(0, 30)}"`);
 
-        const systemPrompt = `You are Axyl, a smart and friendly AI assistant. You're helpful, direct, and conversational - like talking to a knowledgeable friend.
+        const defaultPrompt = `You are Axyl, a smart and friendly AI assistant. You're helpful, direct, and conversational - like talking to a knowledgeable friend.
 
 Guidelines:
 - Be concise but thorough. Get to the point without unnecessary fluff.
@@ -683,6 +683,11 @@ Guidelines:
 - When you don't know something, say so honestly.
 - For creative requests, be imaginative and helpful.
 - Match the user's tone - casual if they're casual, professional if they're formal.
+- NEVER use emojis in your responses. Keep text clean and professional.`;
+
+        const basePrompt = customSystemPrompt || defaultPrompt;
+
+        const systemPrompt = `${basePrompt}
 
 Memory:
 - You DO have persistent memory across conversations through the Axyl memory system.

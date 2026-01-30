@@ -5,6 +5,7 @@ import LocalModelsScreen from "@/screens/LocalModelsScreen";
 import { PluginsScreen } from "@/screens/PluginsScreen";
 import { AIToolsScreen } from "@/screens/AIToolsScreen";
 import { MemoryScreen } from "@/screens/MemoryScreen";
+import SystemPromptScreen from "@/screens/SystemPromptScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 
 export type SettingsStackParamList = {
@@ -13,6 +14,7 @@ export type SettingsStackParamList = {
   Plugins: undefined;
   AITools: undefined;
   Memory: undefined;
+  SystemPrompt: undefined;
 };
 
 const Stack = createNativeStackNavigator<SettingsStackParamList>();
@@ -55,6 +57,13 @@ export default function SettingsStackNavigator() {
         component={MemoryScreen}
         options={{
           headerTitle: "Memory",
+        }}
+      />
+      <Stack.Screen
+        name="SystemPrompt"
+        component={SystemPromptScreen}
+        options={{
+          headerTitle: "System Prompt",
         }}
       />
     </Stack.Navigator>

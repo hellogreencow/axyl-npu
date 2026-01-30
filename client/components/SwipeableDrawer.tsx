@@ -37,6 +37,7 @@ interface SwipeableDrawerProps {
   onSelectConversation: (id: number) => void;
   onNewChat: () => void;
   onDeleteConversation: (id: number) => void;
+  credits?: number;
 }
 
 export function SwipeableDrawer({
@@ -46,6 +47,7 @@ export function SwipeableDrawer({
   onSelectConversation,
   onNewChat,
   onDeleteConversation,
+  credits,
 }: SwipeableDrawerProps) {
   const { theme, isDark } = useTheme();
   const { logout } = useAuth();
@@ -122,10 +124,18 @@ export function SwipeableDrawer({
         <Animated.View style={[styles.drawer, drawerStyle, { backgroundColor: theme.backgroundRoot }]}>
           <BlurView intensity={isDark ? 40 : 20} style={styles.blurBackground} tint={isDark ? "dark" : "light"} />
 
+          {/* Credits display at top */}
+          <View style={[styles.creditsContainer, { marginTop: insets.top + Spacing.lg }]}>
+            <ThemedText style={[styles.creditsLabel, { color: theme.textSecondary }]}>credits</ThemedText>
+            <ThemedText style={[styles.creditsValue, { color: theme.text }]}>
+              {credits !== undefined ? credits.toLocaleString() : "—"}
+            </ThemedText>
+          </View>
+
           <FlatList
             data={conversations}
             keyExtractor={(item) => item.id.toString()}
-            contentContainerStyle={[styles.list, { paddingTop: insets.top + Spacing.lg }]}
+            contentContainerStyle={[styles.list, { paddingTop: Spacing.md }]}
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={
               <View style={styles.emptyState}>
@@ -238,5 +248,21 @@ const styles = StyleSheet.create({
   },
   footerButtonText: {
     fontSize: 16,
+  },
+  creditsContainer: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(128,128,128,0.15)",
+  },
+  creditsLabel: {
+    fontSize: 12,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    marginBottom: 4,
+  },
+  creditsValue: {
+    fontSize: 32,
+    fontWeight: "700",
   },
 });

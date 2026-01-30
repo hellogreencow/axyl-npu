@@ -559,6 +559,16 @@ export default function SettingsScreen() {
         <ThemedText style={{ color: theme.textTertiary }}>2 active</ThemedText>
       </Pressable>
 
+      <Pressable 
+        style={styles.textRow}
+        onPress={() => (navigation as SettingsNavigationProp).navigate("SystemPrompt")}
+      >
+        <ThemedText style={{ color: theme.text }}>system prompt</ThemedText>
+        <ThemedText style={{ color: theme.textTertiary }}>
+          {settings.customSystemPrompt ? "custom" : "default"}
+        </ThemedText>
+      </Pressable>
+
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
       <Pressable 

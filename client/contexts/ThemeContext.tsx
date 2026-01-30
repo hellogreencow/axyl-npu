@@ -437,6 +437,7 @@ interface ThemeSettings {
   logoColor?: "white" | "black";
   customBackground?: string;
   liquidGlassEnabled?: boolean;
+  customSystemPrompt?: string;
 }
 
 interface ThemeContextValue {
@@ -453,6 +454,7 @@ interface ThemeContextValue {
   setLogoColor: (color: "white" | "black") => void;
   setCustomBackground: (color: string | undefined) => void;
   setLiquidGlassEnabled: (enabled: boolean) => void;
+  setCustomSystemPrompt: (prompt: string | undefined) => void;
   accentColors: typeof ACCENT_COLORS;
   presets: ThemePreset[];
 }
@@ -530,6 +532,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setLiquidGlassEnabled = (liquidGlassEnabled: boolean) =>
     setSettings((s) => ({ ...s, liquidGlassEnabled }));
 
+  const setCustomSystemPrompt = (customSystemPrompt: string | undefined) =>
+    setSettings((s) => ({ ...s, customSystemPrompt }));
+
   return (
     <ThemeContext.Provider
       value={{
@@ -546,6 +551,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setLogoColor,
         setCustomBackground,
         setLiquidGlassEnabled,
+        setCustomSystemPrompt,
         accentColors: ACCENT_COLORS,
         presets: Object.keys(THEME_PRESETS) as ThemePreset[],
       }}

@@ -84,7 +84,7 @@ const IMAGE_MODELS = [
 
 export default function MainChatScreen() {
   const { theme, settings, isDark } = useTheme();
-  const { user } = useAuth();
+  const { user, credits } = useAuth();
   const isMinimal = settings.preset === "oled";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
@@ -291,6 +291,7 @@ export default function MainChatScreen() {
         content: messageContent,
         model: selectedModel,
         userId: user?.id,
+        customSystemPrompt: settings.customSystemPrompt,
       });
 
       if (response.actionType === "image_offer" && !isVideoRequest) {
@@ -433,7 +434,10 @@ export default function MainChatScreen() {
 
   const fetchedMessages = currentConversation?.messages || [];
   // Include optimistic message if it exists and isn't already in fetched messages
-  const messages = optimisticMessage && !fetchedMessages.some(m => m.id === optimisticMessage.id)
+  // Check if optimistic message content already exists in fetched messages (prevent duplicates)
+  const messages = optimisticMessage && !fetchedMessages.some(m => 
+    m.role === optimisticMessage.role && m.content === optimisticMessage.content
+  )
     ? [...fetchedMessages, optimisticMessage]
     : fetchedMessages;
 
@@ -737,6 +741,7 @@ export default function MainChatScreen() {
         onSelectConversation={handleSelectConversation}
         onNewChat={handleNewChat}
         onDeleteConversation={handleDeleteConversation}
+        credits={credits ? parseInt(credits.credits, 10) : undefined}
       />
 
       <Modal
