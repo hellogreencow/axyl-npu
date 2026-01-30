@@ -5,9 +5,9 @@ import { Feather } from "@expo/vector-icons";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
+  withTiming,
+  Easing,
   runOnJS,
-  interpolate,
 } from "react-native-reanimated";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,10 +24,9 @@ import type { Conversation } from "@/types/chat";
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const DRAWER_WIDTH = SCREEN_WIDTH * 0.8;
 
-const SPRING_CONFIG = {
-  damping: 20,
-  stiffness: 200,
-  mass: 0.5,
+const TIMING_CONFIG = {
+  duration: 280,
+  easing: Easing.bezier(0.25, 0.1, 0.25, 1),
 };
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -50,17 +49,16 @@ export function SwipeableDrawer({
   onDeleteConversation,
 }: SwipeableDrawerProps) {
   const { theme, isDark } = useTheme();
-  const { credits, logout } = useAuth();
+  const { credits } = useAuth();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
   const translateX = useSharedValue(-DRAWER_WIDTH);
 
   useEffect(() => {
-    translateX.value = withSpring(isOpen ? 0 : -DRAWER_WIDTH, SPRING_CONFIG);
+    translateX.value = withTiming(isOpen ? 0 : -DRAWER_WIDTH, TIMING_CONFIG);
   }, [isOpen, translateX]);
 
   const panGesture = Gesture.Pan()
-    .activeOffsetX([-10, 10])
     .onUpdate((event) => {
       if (isOpen) {
         const newX = Math.min(0, event.translationX);
@@ -69,10 +67,10 @@ export function SwipeableDrawer({
     })
     .onEnd((event) => {
       if (event.translationX < -50 || event.velocityX < -500) {
-        translateX.value = withSpring(-DRAWER_WIDTH, SPRING_CONFIG);
+        translateX.value = withTiming(-DRAWER_WIDTH, TIMING_CONFIG);
         runOnJS(onClose)();
       } else {
-        translateX.value = withSpring(0, SPRING_CONFIG);
+        translateX.value = withTiming(0, TIMING_CONFIG);
       }
     });
 
@@ -81,8 +79,8 @@ export function SwipeableDrawer({
   }));
 
   const overlayStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(translateX.value, [-DRAWER_WIDTH, 0], [0, 0.5]),
-    pointerEvents: isOpen ? "auto" as const : "none" as const,
+    opacity: (translateX.value + DRAWER_WIDTH) / DRAWER_WIDTH * 0.5,
+    pointerEvents: isOpen ? "auto" : "none",
   }));
 
   const handleSelectConversation = (id: number) => {
@@ -98,11 +96,6 @@ export function SwipeableDrawer({
   const handleSettings = () => {
     onClose();
     navigation.navigate("Settings");
-  };
-
-  const handleLogout = async () => {
-    onClose();
-    await logout();
   };
 
   const formatDate = (date: string) => {
@@ -127,9 +120,10 @@ export function SwipeableDrawer({
         <Animated.View style={[styles.drawer, drawerStyle, { backgroundColor: theme.backgroundRoot }]}>
           <BlurView intensity={isDark ? 40 : 20} style={styles.blurBackground} tint={isDark ? "dark" : "light"} />
           
-          <View style={[styles.creditsSection, { paddingTop: insets.top + Spacing.lg }]}>
+          <View style={[styles.header, { paddingTop: insets.top + Spacing.md }]}>
+            <ThemedText style={[styles.headerTitle, { color: theme.text }]}>chats</ThemedText>
             <View style={styles.creditsRow}>
-              <Feather name="zap" size={22} color={theme.primaryAccent} />
+              <Feather name="zap" size={20} color={theme.primaryAccent} />
               <ThemedText style={[styles.creditsText, { color: theme.text }]}>
                 {currentCredits.toFixed(0)} credits
               </ThemedText>
@@ -143,18 +137,14 @@ export function SwipeableDrawer({
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={
               <View style={styles.emptyState}>
-                <Feather name="message-circle" size={32} color={theme.textTertiary} />
-                <ThemedText style={[styles.emptyText, { color: theme.textSecondary }]}>
+                <ThemedText style={{ color: theme.textSecondary }}>
                   no chats yet
                 </ThemedText>
               </View>
             }
             renderItem={({ item }) => (
               <Pressable
-                style={({ pressed }) => [
-                  styles.conversationItem,
-                  pressed && { opacity: 0.7 }
-                ]}
+                style={styles.conversationItem}
                 onPress={() => handleSelectConversation(item.id)}
                 onLongPress={() => onDeleteConversation(item.id)}
               >
@@ -170,11 +160,7 @@ export function SwipeableDrawer({
 
           <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
             <Pressable
-              style={({ pressed }) => [
-                styles.footerButton,
-                { backgroundColor: theme.backgroundSecondary },
-                pressed && { opacity: 0.7 }
-              ]}
+              style={[styles.footerButton, { backgroundColor: theme.backgroundSecondary }]}
               onPress={handleNewChat}
             >
               <Feather name="plus" size={20} color={theme.text} />
@@ -182,29 +168,12 @@ export function SwipeableDrawer({
             </Pressable>
             
             <Pressable
-              style={({ pressed }) => [
-                styles.footerButton,
-                { backgroundColor: theme.backgroundSecondary },
-                pressed && { opacity: 0.7 }
-              ]}
+              style={[styles.footerButton, { backgroundColor: theme.backgroundSecondary }]}
               onPress={handleSettings}
               testID="button-settings"
             >
               <Feather name="settings" size={18} color={theme.textSecondary} />
               <ThemedText style={[styles.footerButtonText, { color: theme.textSecondary }]}>settings</ThemedText>
-            </Pressable>
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.footerButton,
-                { backgroundColor: 'transparent' },
-                pressed && { opacity: 0.7 }
-              ]}
-              onPress={handleLogout}
-              testID="button-logout"
-            >
-              <Feather name="log-out" size={18} color={theme.error} />
-              <ThemedText style={[styles.footerButtonText, { color: theme.error }]}>logout</ThemedText>
             </Pressable>
           </View>
         </Animated.View>
@@ -233,47 +202,50 @@ const styles = StyleSheet.create({
   blurBackground: {
     ...StyleSheet.absoluteFillObject,
   },
-  creditsSection: {
+  header: {
     paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.lg,
+    paddingBottom: Spacing.md,
+  },
+  headerTitle: {
+    fontSize: 26,
+    fontWeight: "600",
+    flexShrink: 0,
   },
   creditsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
+    marginTop: Spacing.sm,
   },
   creditsText: {
-    fontSize: 24,
-    fontWeight: "700",
+    fontSize: 22,
+    fontWeight: "600",
   },
   list: {
     paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
     flexGrow: 1,
   },
   emptyState: {
-    paddingTop: Spacing["2xl"],
+    paddingTop: Spacing.xl,
     alignItems: "center",
-    gap: Spacing.md,
-  },
-  emptyText: {
-    fontSize: 15,
   },
   conversationItem: {
     paddingVertical: Spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(128,128,128,0.15)",
+    borderBottomColor: "rgba(128,128,128,0.1)",
   },
   conversationTitle: {
     fontSize: 16,
   },
   conversationDate: {
     fontSize: 12,
-    marginTop: 3,
+    marginTop: 2,
   },
   footer: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
-    gap: Spacing.xs,
+    gap: Spacing.sm,
   },
   footerButton: {
     flexDirection: "row",
