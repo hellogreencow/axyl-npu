@@ -481,6 +481,7 @@ export default function MainChatScreen() {
   const backgroundColor = settings.customBackground || theme.backgroundRoot;
 
   return (
+    <GestureDetector gesture={edgeSwipeGesture}>
     <View style={[styles.container, { backgroundColor: hasCustomBackground ? "transparent" : backgroundColor }]}>
       {hasCustomBackground ? (
         <>
@@ -757,6 +758,7 @@ export default function MainChatScreen() {
         </Pressable>
       </Modal>
     </View>
+    </GestureDetector>
   );
 }
 
