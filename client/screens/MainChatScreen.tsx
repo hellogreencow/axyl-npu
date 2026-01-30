@@ -125,6 +125,7 @@ export default function MainChatScreen() {
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
   const [optimisticMessage, setOptimisticMessage] = useState<Message | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const renderedMessageIds = useRef<Set<number>>(new Set());
 
   const WELCOME_OFFER_KEY = "@axyl_welcome_shown";
   const SCREEN_WIDTH = Dimensions.get("window").width;
@@ -153,12 +154,18 @@ export default function MainChatScreen() {
     };
     checkWelcomeOffer();
   }, [user]);
+
+  // Clear rendered message IDs when conversation changes for fresh animations
+  useEffect(() => {
+    renderedMessageIds.current.clear();
+  }, [currentConversationId]);
   
   const handleNewChat = useCallback(() => {
     Keyboard.dismiss();
     setCurrentConversationId(null);
     setMessage("");
     lastMessageRef.current = "";
+    renderedMessageIds.current.clear();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }, []);
 
@@ -433,9 +440,11 @@ export default function MainChatScreen() {
   const renderMessage = ({ item, index }: { item: Message; index: number }) => {
     const isUser = item.role === "user";
     
-    // Check if this is the first assistant message in the conversation
-    const isFirstAssistantMessage = !isUser && messages.findIndex(m => m.role === "assistant") === index;
-    const fadeDuration = isFirstAssistantMessage ? 800 : 300;
+    // Only animate messages that haven't been rendered before
+    const isNewMessage = !renderedMessageIds.current.has(item.id);
+    if (isNewMessage) {
+      renderedMessageIds.current.add(item.id);
+    }
     
     if (isUser) {
       return (
@@ -451,21 +460,39 @@ export default function MainChatScreen() {
       );
     }
 
-    return (
-      <Animated.View entering={FadeIn.duration(fadeDuration)}>
-        <Pressable 
-          style={styles.assistantMessage}
-          onLongPress={() => handleMessageLongPress(item.content)}
-          delayLongPress={400}
-        >
-          <MarkdownText 
-            style={{ ...styles.messageText, color: theme.text }}
-            onImagePress={(url) => setSelectedImageUrl(url)}
+    // Only animate truly new assistant messages
+    if (isNewMessage) {
+      return (
+        <Animated.View entering={FadeIn.duration(200)}>
+          <Pressable 
+            style={styles.assistantMessage}
+            onLongPress={() => handleMessageLongPress(item.content)}
+            delayLongPress={400}
           >
-            {item.content}
-          </MarkdownText>
-        </Pressable>
-      </Animated.View>
+            <MarkdownText 
+              style={{ ...styles.messageText, color: theme.text }}
+              onImagePress={(url) => setSelectedImageUrl(url)}
+            >
+              {item.content}
+            </MarkdownText>
+          </Pressable>
+        </Animated.View>
+      );
+    }
+
+    return (
+      <Pressable 
+        style={styles.assistantMessage}
+        onLongPress={() => handleMessageLongPress(item.content)}
+        delayLongPress={400}
+      >
+        <MarkdownText 
+          style={{ ...styles.messageText, color: theme.text }}
+          onImagePress={(url) => setSelectedImageUrl(url)}
+        >
+          {item.content}
+        </MarkdownText>
+      </Pressable>
     );
   };
 
@@ -523,7 +550,16 @@ export default function MainChatScreen() {
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             onScrollBeginDrag={Keyboard.dismiss}
-            onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+            onContentSizeChange={() => {
+              requestAnimationFrame(() => {
+                flatListRef.current?.scrollToEnd({ animated: false });
+              });
+            }}
+            removeClippedSubviews={Platform.OS !== 'web'}
+            maxToRenderPerBatch={10}
+            windowSize={10}
+            initialNumToRender={15}
+            updateCellsBatchingPeriod={50}
             ListFooterComponent={
               isLoading && loadingAction ? (
                 <ThinkingIndicator 
