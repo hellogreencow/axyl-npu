@@ -16,6 +16,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
+import { LOCAL_MODELS, getDownloadedModels, LocalModelConfig } from "@/lib/localLLM";
 
 interface Model {
   id: string;
@@ -26,6 +27,7 @@ interface Model {
     prompt: number;
     completion: number;
   };
+  isLocal?: boolean;
 }
 
 interface ModelPickerProps {
@@ -54,12 +56,16 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
   const [visible, setVisible] = useState(false);
   const [search, setSearch] = useState("");
   const [models, setModels] = useState<Model[]>([]);
+  const [localModels, setLocalModels] = useState<Model[]>([]);
   const [loading, setLoading] = useState(false);
   const slideAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible && models.length === 0) {
       loadModels();
+    }
+    if (visible) {
+      loadLocalModels();
     }
   }, [visible]);
 
@@ -76,6 +82,22 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
     }
   }, [visible]);
 
+  const loadLocalModels = async () => {
+    try {
+      const downloaded = await getDownloadedModels();
+      const mapped: Model[] = downloaded.map((m) => ({
+        id: `local:${m.id}`,
+        name: m.name,
+        provider: "On Device",
+        contextLength: 4096,
+        isLocal: true,
+      }));
+      setLocalModels(mapped);
+    } catch (error) {
+      console.error("Failed to load local models:", error);
+    }
+  };
+
   const loadModels = async () => {
     setLoading(true);
     try {
@@ -90,8 +112,6 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
   };
 
   const sortedModels = useMemo(() => {
-    if (!models.length) return [];
-
     const hotSet = new Set(HOT_MODELS);
     const hot: Model[] = [];
     const rest: Model[] = [];
@@ -106,8 +126,8 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
 
     hot.sort((a, b) => HOT_MODELS.indexOf(a.id) - HOT_MODELS.indexOf(b.id));
 
-    return [...hot, ...rest];
-  }, [models]);
+    return [...localModels, ...hot, ...rest];
+  }, [models, localModels]);
 
   const filteredModels = useMemo(() => {
     if (!search.trim()) return sortedModels;
@@ -120,8 +140,9 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
     );
   }, [sortedModels, search]);
 
-  const selectedModelData = models.find((m) => m.id === selectedModel);
-  const displayName = selectedModelData?.name || selectedModel.split("/").pop() || "Select Model";
+  const allModels = [...localModels, ...models];
+  const selectedModelData = allModels.find((m) => m.id === selectedModel);
+  const displayName = selectedModelData?.name || selectedModel.split("/").pop()?.replace("local:", "") || "Select Model";
 
   const handleSelect = (modelId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -133,31 +154,52 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
   const renderModel = ({ item, index }: { item: Model; index: number }) => {
     const isHot = HOT_MODELS.includes(item.id);
     const isSelected = item.id === selectedModel;
+    const isLocal = item.isLocal;
+    const showLocalHeader = isLocal && index === 0 && !search.trim();
+    const showCloudHeader = !isLocal && localModels.length > 0 && index === localModels.length && !search.trim();
 
     return (
-      <Pressable
-        style={styles.modelItem}
-        onPress={() => handleSelect(item.id)}
-      >
-        <View style={styles.modelInfo}>
-          <ThemedText
-            style={[
-              styles.modelName,
-              isSelected && { color: theme.primaryAccent },
-            ]}
-            numberOfLines={1}
-          >
-            {item.name}
+      <>
+        {showLocalHeader ? (
+          <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary, marginTop: 0 }]}>
+            on device
           </ThemedText>
-          <ThemedText style={[styles.modelMeta, { color: theme.textSecondary }]}>
-            {item.provider}
-            {item.contextLength ? ` · ${Math.round(item.contextLength / 1000)}k` : ""}
-          </ThemedText>
-        </View>
-        {isSelected ? (
-          <Feather name="check" size={18} color={theme.primaryAccent} />
         ) : null}
-      </Pressable>
+        {showCloudHeader ? (
+          <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary, marginTop: Spacing.lg }]}>
+            top picks
+          </ThemedText>
+        ) : null}
+        <Pressable
+          style={styles.modelItem}
+          onPress={() => handleSelect(item.id)}
+        >
+          <View style={styles.modelInfo}>
+            <View style={styles.modelNameRow}>
+              {isLocal ? (
+                <Feather name="smartphone" size={14} color={theme.primaryAccent} style={{ marginRight: 6 }} />
+              ) : null}
+              <ThemedText
+                style={[
+                  styles.modelName,
+                  isSelected && { color: theme.primaryAccent },
+                ]}
+                numberOfLines={1}
+              >
+                {item.name}
+              </ThemedText>
+            </View>
+            <ThemedText style={[styles.modelMeta, { color: theme.textSecondary }]}>
+              {item.provider}
+              {item.contextLength ? ` · ${Math.round(item.contextLength / 1000)}k` : ""}
+              {isLocal ? " · Free" : ""}
+            </ThemedText>
+          </View>
+          {isSelected ? (
+            <Feather name="check" size={18} color={theme.primaryAccent} />
+          ) : null}
+        </Pressable>
+      </>
     );
   };
 
@@ -228,7 +270,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               ListHeaderComponent={
-                search.length === 0 ? (
+                search.length === 0 && localModels.length === 0 ? (
                   <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
                     top picks
                   </ThemedText>
@@ -304,9 +346,14 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: Spacing.md,
   },
+  modelNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
   modelName: {
     fontSize: 16,
     marginBottom: 2,
+    flex: 1,
   },
   modelMeta: {
     fontSize: 13,
