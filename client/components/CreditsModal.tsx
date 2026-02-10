@@ -27,7 +27,7 @@ export function CreditsModal({ visible, onClose, type }: CreditsModalProps) {
     navigation.navigate("Subscription");
   };
 
-  const title = type === "out_of_credits" ? "out of credits" : "welcome to axyl";
+  const title = type === "out_of_credits" ? "out of credits" : "welcome to Axyl";
   const subtitle = type === "out_of_credits" 
     ? "you've used all your credits for now"
     : "get started with a subscription";

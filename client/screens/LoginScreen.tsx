@@ -137,7 +137,7 @@ export default function LoginScreen({ navigation }: Props) {
     >
       <View style={[styles.content, { paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.xl }]}>
         <View style={styles.center}>
-          <ThemedText style={[styles.title, { color: theme.text }]}>axyl</ThemedText>
+          <ThemedText style={[styles.title, { color: theme.text }]}>Axyl</ThemedText>
           
           <TextInput
             style={[styles.input, { color: theme.text }]}

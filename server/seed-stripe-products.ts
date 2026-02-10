@@ -7,7 +7,7 @@ async function seedStripeProducts() {
 
   // Create Pro Plan
   const proPlan = await stripe.products.create({
-    name: 'Pro',
+    name: 'Axyl Pro',
     description: 'For regular AI users - 500 credits/month',
     metadata: {
       tier: 'pro',
@@ -27,7 +27,7 @@ async function seedStripeProducts() {
 
   // Create Power Plan
   const powerPlan = await stripe.products.create({
-    name: 'Power',
+    name: 'Axyl Power',
     description: 'For power users - 2000 credits/month',
     metadata: {
       tier: 'power',

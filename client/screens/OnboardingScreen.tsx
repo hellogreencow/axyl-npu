@@ -12,7 +12,7 @@ const { width } = Dimensions.get("window");
 
 const ONBOARDING_STEPS = [
   {
-    title: "welcome to axyl",
+    title: "welcome to Axyl",
     description: "your minimalist ai companion",
   },
   {
