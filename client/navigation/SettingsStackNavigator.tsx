@@ -5,6 +5,7 @@ import LocalModelsScreen from "@/screens/LocalModelsScreen";
 import { PluginsScreen } from "@/screens/PluginsScreen";
 import { AIToolsScreen } from "@/screens/AIToolsScreen";
 import { MemoryScreen } from "@/screens/MemoryScreen";
+import { KnowledgeGraphScreen } from "@/screens/KnowledgeGraphScreen";
 import SystemPromptScreen from "@/screens/SystemPromptScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 
@@ -14,6 +15,7 @@ export type SettingsStackParamList = {
   Plugins: undefined;
   AITools: undefined;
   Memory: undefined;
+  KnowledgeGraph: undefined;
   SystemPrompt: undefined;
 };
 
@@ -57,6 +59,13 @@ export default function SettingsStackNavigator() {
         component={MemoryScreen}
         options={{
           headerTitle: "Memory",
+        }}
+      />
+      <Stack.Screen
+        name="KnowledgeGraph"
+        component={KnowledgeGraphScreen}
+        options={{
+          headerTitle: "Knowledge Graph",
         }}
       />
       <Stack.Screen
