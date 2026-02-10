@@ -31,6 +31,9 @@ import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system/legacy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getApiUrl } from "@/lib/query-client";
+import { generateResponse } from "@/lib/unifiedAI";
+import type { AIMessage } from "@/lib/unifiedAI";
+import { llamaService } from "@/lib/llamaService";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -286,25 +289,79 @@ export default function MainChatScreen() {
         createdAt: new Date().toISOString(),
       });
 
-      const response = await sendMessage.mutateAsync({
-        conversationId: convId!,
-        content: messageContent,
-        model: selectedModel,
-        userId: user?.id,
-        customSystemPrompt: settings.customSystemPrompt,
-      });
+      const isLocalModel = selectedModel.startsWith("local:");
+      const isSpecialRequest = isImageRequest || isVideoRequest || needsWebSearch;
 
-      if (response.actionType === "image_offer" && !isVideoRequest) {
-        setPendingImagePrompt(messageContent);
-        setShowImagePicker(true);
-        setIsLoading(false);
-        setLoadingAction(null);
-        setPendingMessage("");
+      if (isLocalModel && !isSpecialRequest) {
+        const localStatus = llamaService.getStatus();
+        if (!localStatus.isLoaded) {
+          Alert.alert(
+            "No Model Loaded",
+            "Please load a model first from the Local Models screen before sending messages.",
+          );
+          setIsLoading(false);
+          setLoadingAction(null);
+          setPendingMessage("");
+          setOptimisticMessage(null);
+          return;
+        }
+
+        await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: messageContent,
+            role: "user",
+            skipAI: true,
+          }),
+        });
+
+        const existingMessages: AIMessage[] = (currentConversation?.messages || []).map((m) => ({
+          role: m.role as "user" | "assistant" | "system",
+          content: m.content,
+        }));
+        existingMessages.push({ role: "user", content: messageContent });
+
+        const result = await generateResponse(existingMessages, {
+          provider: "local",
+          model: selectedModel.replace("local:", ""),
+          systemPrompt: settings.customSystemPrompt,
+        });
+
+        await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: result.text,
+            role: "assistant",
+            skipAI: true,
+          }),
+        });
+
+        await refetchConversation();
+        setOptimisticMessage(null);
+        refetchConversations();
+      } else {
+        const response = await sendMessage.mutateAsync({
+          conversationId: convId!,
+          content: messageContent,
+          model: selectedModel,
+          userId: user?.id,
+          customSystemPrompt: settings.customSystemPrompt,
+        });
+
+        if (response.actionType === "image_offer" && !isVideoRequest) {
+          setPendingImagePrompt(messageContent);
+          setShowImagePicker(true);
+          setIsLoading(false);
+          setLoadingAction(null);
+          setPendingMessage("");
+        }
+
+        await refetchConversation();
+        setOptimisticMessage(null);
+        refetchConversations();
       }
-
-      await refetchConversation();
-      setOptimisticMessage(null); // Clear after real data loads
-      refetchConversations();
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       if (errorMessage.includes("402") || errorMessage.includes("insufficient credits")) {
