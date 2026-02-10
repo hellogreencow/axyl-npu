@@ -21,6 +21,7 @@ interface AuthContextType {
   isOnboarded: boolean;
   login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
   register: (username: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  appleLogin: (params: { identityToken: string; fullName?: { givenName?: string; familyName?: string } | null; email?: string | null }) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   refreshCredits: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
@@ -135,6 +136,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const appleLogin = async (params: { identityToken: string; fullName?: { givenName?: string; familyName?: string } | null; email?: string | null }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const response = await fetch(new URL("/api/auth/apple", getApiUrl()).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identityToken: params.identityToken,
+          fullName: params.fullName,
+          email: params.email,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        return { success: false, error: data.error || "apple sign in failed" };
+      }
+
+      setUser(data.user);
+      await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user: data.user }));
+      await refreshCreditsForUser(data.user.id);
+
+      return { success: true };
+    } catch (error) {
+      console.error("Apple login error:", error);
+      return { success: false, error: "connection failed" };
+    }
+  };
+
   const logout = async () => {
     setUser(null);
     setCredits(null);
@@ -155,6 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isOnboarded,
         login,
         register,
+        appleLogin,
         logout,
         refreshCredits,
         completeOnboarding,

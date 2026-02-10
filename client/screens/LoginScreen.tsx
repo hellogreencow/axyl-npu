@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { View, StyleSheet, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
+import * as AppleAuthentication from "expo-apple-authentication";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
@@ -15,8 +16,8 @@ type Props = {
 
 export default function LoginScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { theme } = useTheme();
-  const { login } = useAuth();
+  const { theme, isDark } = useTheme();
+  const { login, appleLogin } = useAuth();
   
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -40,6 +41,43 @@ export default function LoginScreen({ navigation }: Props) {
     if (!result.success) {
       setError(result.error || "login failed");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    }
+  };
+
+  const handleAppleLogin = async () => {
+    try {
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+
+      if (!credential.identityToken) {
+        setError("apple sign in failed");
+        return;
+      }
+
+      setIsLoading(true);
+      setError("");
+
+      const result = await appleLogin({
+        identityToken: credential.identityToken,
+        fullName: credential.fullName,
+        email: credential.email,
+      });
+
+      setIsLoading(false);
+
+      if (!result.success) {
+        setError(result.error || "apple sign in failed");
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      }
+    } catch (e: any) {
+      if (e.code === "ERR_REQUEST_CANCELED") {
+        return;
+      }
+      setError("apple sign in failed");
     }
   };
 
@@ -90,6 +128,19 @@ export default function LoginScreen({ navigation }: Props) {
               <ThemedText style={[styles.buttonText, { color: theme.text }]}>enter</ThemedText>
             )}
           </Pressable>
+
+          {Platform.OS === "ios" ? (
+            <View style={styles.appleSection}>
+              <ThemedText style={[styles.dividerText, { color: theme.textTertiary }]}>or</ThemedText>
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                buttonStyle={isDark ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+                cornerRadius={8}
+                style={styles.appleButton}
+                onPress={handleAppleLogin}
+              />
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.footer}>
@@ -152,6 +203,19 @@ const styles = StyleSheet.create({
   buttonText: {
     fontSize: 18,
     fontWeight: "500",
+  },
+  appleSection: {
+    alignItems: "center",
+    marginTop: Spacing.xl,
+  },
+  dividerText: {
+    fontSize: 14,
+    fontWeight: "300",
+    marginBottom: Spacing.lg,
+  },
+  appleButton: {
+    width: 240,
+    height: 48,
   },
   footer: {
     paddingBottom: Spacing.xl,

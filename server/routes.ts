@@ -238,6 +238,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "invalid credentials" });
       }
 
+      if (!user.password) {
+        return res.status(401).json({ error: "this account uses apple sign in" });
+      }
+
       const passwordMatches = await comparePassword(password, user.password);
       
       if (!passwordMatches) {
@@ -256,6 +260,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Login error:", error);
       res.status(500).json({ error: "login failed" });
+    }
+  });
+
+  app.post("/api/auth/apple", async (req: Request, res: Response) => {
+    try {
+      const { identityToken, fullName, email } = req.body;
+
+      if (!identityToken) {
+        return res.status(400).json({ error: "identity token required" });
+      }
+
+      const parts = identityToken.split(".");
+      if (parts.length !== 3) {
+        return res.status(400).json({ error: "invalid token format" });
+      }
+
+      let payload: { sub?: string };
+      try {
+        const decoded = Buffer.from(parts[1], "base64").toString("utf-8");
+        payload = JSON.parse(decoded);
+      } catch {
+        return res.status(400).json({ error: "failed to decode token" });
+      }
+
+      const appleUserId = payload.sub;
+      if (!appleUserId) {
+        return res.status(400).json({ error: "invalid apple token" });
+      }
+
+      const [existingAppleUser] = await db.select().from(users).where(eq(users.appleId, appleUserId));
+      if (existingAppleUser) {
+        return res.json({
+          user: { id: existingAppleUser.id, username: existingAppleUser.username, email: existingAppleUser.email },
+        });
+      }
+
+      if (email) {
+        const [existingEmailUser] = await db.select().from(users).where(eq(users.email, email.toLowerCase()));
+        if (existingEmailUser) {
+          await db.update(users).set({ appleId: appleUserId }).where(eq(users.id, existingEmailUser.id));
+          return res.json({
+            user: { id: existingEmailUser.id, username: existingEmailUser.username, email: existingEmailUser.email },
+          });
+        }
+      }
+
+      let username = "";
+      if (fullName?.givenName) {
+        username = fullName.givenName.toLowerCase();
+        if (fullName.familyName) {
+          username += fullName.familyName.toLowerCase();
+        }
+      } else if (email) {
+        username = email.split("@")[0].toLowerCase();
+      } else {
+        username = "apple_" + appleUserId.substring(0, 8);
+      }
+
+      username = username.replace(/[^a-z0-9_]/g, "");
+
+      const existingUsername = await db.select().from(users).where(eq(users.username, username));
+      if (existingUsername.length > 0) {
+        username = username + "_" + Math.floor(Math.random() * 10000);
+      }
+
+      const [newUser] = await db.insert(users).values({
+        username,
+        email: email?.toLowerCase() || null,
+        password: null,
+        appleId: appleUserId,
+      }).returning();
+
+      await db.insert(userCredits).values({
+        visitorId: newUser.id,
+        credits: "50",
+        subscriptionTier: "free",
+      });
+
+      res.status(201).json({
+        user: { id: newUser.id, username: newUser.username, email: newUser.email },
+      });
+    } catch (error) {
+      console.error("Apple auth error:", error);
+      res.status(500).json({ error: "apple sign in failed" });
     }
   });
 
