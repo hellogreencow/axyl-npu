@@ -1,5 +1,6 @@
-import React, { useEffect, useState, useRef, useMemo } from "react";
-import { View, StyleSheet, Animated } from "react-native";
+import React, { useEffect, useState, useMemo } from "react";
+import { View, StyleSheet } from "react-native";
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing, interpolate } from "react-native-reanimated";
 import { ThemedText } from "./ThemedText";
 import { GeneratingAnimation } from "./GeneratingAnimation";
 import { useTheme } from "@/hooks/useTheme";
@@ -146,8 +147,8 @@ function generateContextualSteps(action: ThinkingAction, message: string, toolNa
 export function ThinkingIndicator({ action, message = "", onSkip, externalSteps, toolName }: ThinkingIndicatorProps) {
   const { theme } = useTheme();
   const [stepIndex, setStepIndex] = useState(0);
-  const slideAnim = useRef(new Animated.Value(0)).current;
-  const opacityAnim = useRef(new Animated.Value(1)).current;
+  const slideAnim = useSharedValue(0);
+  const opacityAnim = useSharedValue(1);
 
   const steps = useMemo(() => {
     if (externalSteps && externalSteps.length > 0) {
@@ -161,45 +162,37 @@ export function ThinkingIndicator({ action, message = "", onSkip, externalSteps,
 
   useEffect(() => {
     setStepIndex(0);
-    slideAnim.setValue(0);
-    opacityAnim.setValue(1);
+    slideAnim.value = 0;
+    opacityAnim.value = 1;
   }, [message, action, externalSteps, toolName]);
 
   useEffect(() => {
     const interval = setInterval(() => {
-      Animated.parallel([
-        Animated.timing(slideAnim, {
-          toValue: -20,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacityAnim, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start(() => {
+      // Fade out + slide up
+      slideAnim.value = withTiming(-20, { duration: 200, easing: Easing.out(Easing.cubic) });
+      opacityAnim.value = withTiming(0, { duration: 200, easing: Easing.out(Easing.cubic) });
+
+      // After 200ms timeout, update step index and fade in
+      setTimeout(() => {
         setStepIndex(prev => (prev + 1) % steps.length);
-        slideAnim.setValue(20);
-        opacityAnim.setValue(0);
-        
-        Animated.parallel([
-          Animated.timing(slideAnim, {
-            toValue: 0,
-            duration: 200,
-            useNativeDriver: true,
-          }),
-          Animated.timing(opacityAnim, {
-            toValue: 1,
-            duration: 200,
-            useNativeDriver: true,
-          }),
-        ]).start();
-      });
+        slideAnim.value = 20;
+        opacityAnim.value = 0;
+        slideAnim.value = withTiming(0, { duration: 200, easing: Easing.out(Easing.cubic) });
+        opacityAnim.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) });
+      }, 220);
     }, intervalDuration);
 
     return () => clearInterval(interval);
-  }, [steps.length, slideAnim, opacityAnim, intervalDuration]);
+  }, [steps.length, intervalDuration]);
+
+  const animatedTextStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: slideAnim.value },
+      { perspective: 1000 },
+      { rotateX: `${interpolate(slideAnim.value, [-20, 0, 20], [-15, 0, 15])}deg` },
+    ],
+    opacity: opacityAnim.value,
+  }));
 
   if (action === "generating" || action === "generating_video") {
     return (
@@ -213,19 +206,7 @@ export function ThinkingIndicator({ action, message = "", onSkip, externalSteps,
   return (
     <View style={styles.container}>
       <View style={styles.textWrapper}>
-        <Animated.View
-          style={{
-            transform: [
-              { translateY: slideAnim },
-              { perspective: 1000 },
-              { rotateX: slideAnim.interpolate({
-                inputRange: [-20, 0, 20],
-                outputRange: ['-15deg', '0deg', '15deg'],
-              })},
-            ],
-            opacity: opacityAnim,
-          }}
-        >
+        <Animated.View style={animatedTextStyle}>
           <ThemedText style={[styles.text, { color: theme.textSecondary }]}>
             {steps[stepIndex]}
           </ThemedText>

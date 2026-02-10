@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   View,
   StyleSheet,
@@ -6,7 +6,6 @@ import {
   Pressable,
   FlatList,
   Modal,
-  Animated,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -58,7 +57,6 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
   const [models, setModels] = useState<Model[]>([]);
   const [localModels, setLocalModels] = useState<Model[]>([]);
   const [loading, setLoading] = useState(false);
-  const slideAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible && models.length === 0) {
@@ -66,19 +64,6 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
     }
     if (visible) {
       loadLocalModels();
-    }
-  }, [visible]);
-
-  useEffect(() => {
-    if (visible) {
-      Animated.spring(slideAnim, {
-        toValue: 1,
-        useNativeDriver: true,
-        tension: 65,
-        friction: 11,
-      }).start();
-    } else {
-      slideAnim.setValue(0);
     }
   }, [visible]);
 
@@ -151,7 +136,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
     setSearch("");
   };
 
-  const renderModel = ({ item, index }: { item: Model; index: number }) => {
+  const renderModel = useCallback(({ item, index }: { item: Model; index: number }) => {
     const isHot = HOT_MODELS.includes(item.id);
     const isSelected = item.id === selectedModel;
     const isLocal = item.isLocal;
@@ -201,7 +186,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
         </Pressable>
       </>
     );
-  };
+  }, [selectedModel, theme, localModels.length, search]);
 
   return (
     <>
@@ -269,6 +254,11 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
+              removeClippedSubviews={true}
+              maxToRenderPerBatch={15}
+              windowSize={7}
+              initialNumToRender={20}
+              updateCellsBatchingPeriod={30}
               ListHeaderComponent={
                 search.length === 0 && localModels.length === 0 ? (
                   <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary }]}>

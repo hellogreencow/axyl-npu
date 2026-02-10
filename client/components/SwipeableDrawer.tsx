@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useCallback } from "react";
 import { View, StyleSheet, Dimensions, Pressable, FlatList } from "react-native";
 import { BlurView } from "expo-blur";
 import { Feather } from "@expo/vector-icons";
@@ -26,6 +26,35 @@ const DRAWER_WIDTH = SCREEN_WIDTH * 0.8;
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
+interface ConversationItemProps {
+  item: Conversation;
+  onSelect: (id: number) => void;
+  onDelete: (id: number) => void;
+  theme: any;
+  formatDate: (date: string) => string;
+}
+
+const ConversationItem = React.memo(
+  ({ item, onSelect, onDelete, theme, formatDate }: ConversationItemProps) => (
+    <Pressable
+      style={styles.conversationItem}
+      onPress={() => onSelect(item.id)}
+      onLongPress={() => onDelete(item.id)}
+    >
+      <ThemedText style={[styles.conversationTitle, { color: theme.text }]} numberOfLines={1}>
+        {item.title || "new chat"}
+      </ThemedText>
+      <ThemedText style={[styles.conversationDate, { color: theme.textTertiary }]}>
+        {formatDate(item.updatedAt)}
+      </ThemedText>
+    </Pressable>
+  ),
+  (prev, next) =>
+    prev.item.id === next.item.id &&
+    prev.item.title === next.item.title &&
+    prev.item.updatedAt === next.item.updatedAt
+);
+
 interface SwipeableDrawerProps {
   isOpen: boolean;
   onClose: () => void;
@@ -52,7 +81,7 @@ export function SwipeableDrawer({
   const translateX = useSharedValue(-DRAWER_WIDTH);
 
   useEffect(() => {
-    translateX.value = withTiming(isOpen ? 0 : -DRAWER_WIDTH, { duration: 280, easing: Easing.bezier(0.25, 0.1, 0.25, 1) });
+    translateX.value = withTiming(isOpen ? 0 : -DRAWER_WIDTH, { duration: 280, easing: Easing.out(Easing.cubic) });
   }, [isOpen, translateX]);
 
   const panGesture = Gesture.Pan()
@@ -64,10 +93,10 @@ export function SwipeableDrawer({
     })
     .onEnd((event) => {
       if (event.translationX < -50 || event.velocityX < -500) {
-        translateX.value = withTiming(-DRAWER_WIDTH, { duration: 250, easing: Easing.bezier(0.25, 0.1, 0.25, 1) });
+        translateX.value = withTiming(-DRAWER_WIDTH, { duration: 250, easing: Easing.out(Easing.cubic) });
         runOnJS(onClose)();
       } else {
-        translateX.value = withTiming(0, { duration: 250, easing: Easing.bezier(0.25, 0.1, 0.25, 1) });
+        translateX.value = withTiming(0, { duration: 250, easing: Easing.out(Easing.cubic) });
       }
     });
 
@@ -80,10 +109,10 @@ export function SwipeableDrawer({
     pointerEvents: isOpen ? "auto" : "none",
   }));
 
-  const handleSelectConversation = (id: number) => {
+  const handleSelectConversation = useCallback((id: number) => {
     onSelectConversation(id);
     onClose();
-  };
+  }, [onSelectConversation, onClose]);
 
   const handleNewChat = () => {
     onNewChat();
@@ -100,7 +129,7 @@ export function SwipeableDrawer({
     logout();
   };
 
-  const formatDate = (date: string) => {
+  const formatDate = useCallback((date: string) => {
     const d = new Date(date);
     const now = new Date();
     const diffDays = Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
@@ -108,7 +137,17 @@ export function SwipeableDrawer({
     if (diffDays === 1) return "yesterday";
     if (diffDays < 7) return `${diffDays}d ago`;
     return d.toLocaleDateString();
-  };
+  }, []);
+
+  const renderItem = useCallback(({ item }: { item: Conversation }) => (
+    <ConversationItem
+      item={item}
+      onSelect={handleSelectConversation}
+      onDelete={onDeleteConversation}
+      theme={theme}
+      formatDate={formatDate}
+    />
+  ), [handleSelectConversation, onDeleteConversation, theme, formatDate]);
 
   return (
     <>
@@ -133,6 +172,10 @@ export function SwipeableDrawer({
             keyExtractor={(item) => item.id.toString()}
             contentContainerStyle={[styles.list, { paddingTop: Spacing.md }]}
             showsVerticalScrollIndicator={false}
+            removeClippedSubviews={true}
+            maxToRenderPerBatch={10}
+            windowSize={5}
+            initialNumToRender={15}
             ListEmptyComponent={
               <View style={styles.emptyState}>
                 <ThemedText style={{ color: theme.textSecondary }}>
@@ -140,20 +183,7 @@ export function SwipeableDrawer({
                 </ThemedText>
               </View>
             }
-            renderItem={({ item }) => (
-              <Pressable
-                style={styles.conversationItem}
-                onPress={() => handleSelectConversation(item.id)}
-                onLongPress={() => onDeleteConversation(item.id)}
-              >
-                <ThemedText style={[styles.conversationTitle, { color: theme.text }]} numberOfLines={1}>
-                  {item.title || "new chat"}
-                </ThemedText>
-                <ThemedText style={[styles.conversationDate, { color: theme.textTertiary }]}>
-                  {formatDate(item.updatedAt)}
-                </ThemedText>
-              </Pressable>
-            )}
+            renderItem={renderItem}
           />
 
           <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>

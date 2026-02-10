@@ -58,6 +58,77 @@ import { ScrollView } from "react-native";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
+interface MessageItemProps {
+  item: Message;
+  isNewMessage: boolean;
+  theme: any;
+  onLongPress: (content: string) => void;
+  onImagePress: (url: string) => void;
+}
+
+const MessageItem = React.memo(
+  ({ item, isNewMessage, theme, onLongPress, onImagePress }: MessageItemProps) => {
+    const isUser = item.role === "user";
+
+    if (isUser) {
+      return (
+        <Pressable 
+          style={styles.userMessage}
+          onLongPress={() => onLongPress(item.content)}
+          delayLongPress={400}
+        >
+          <ThemedText style={[styles.messageText, { color: theme.textSecondary }]}>
+            {item.content}
+          </ThemedText>
+        </Pressable>
+      );
+    }
+
+    if (isNewMessage) {
+      return (
+        <Animated.View entering={FadeIn.duration(400)}>
+          <Pressable 
+            style={styles.assistantMessage}
+            onLongPress={() => onLongPress(item.content)}
+            delayLongPress={400}
+          >
+            <MarkdownText 
+              style={{ ...styles.messageText, color: theme.text }}
+              onImagePress={onImagePress}
+            >
+              {item.content}
+            </MarkdownText>
+          </Pressable>
+        </Animated.View>
+      );
+    }
+
+    return (
+      <Pressable 
+        style={styles.assistantMessage}
+        onLongPress={() => onLongPress(item.content)}
+        delayLongPress={400}
+      >
+        <MarkdownText 
+          style={{ ...styles.messageText, color: theme.text }}
+          onImagePress={onImagePress}
+        >
+          {item.content}
+        </MarkdownText>
+      </Pressable>
+    );
+  },
+  (prevProps, nextProps) => {
+    return (
+      prevProps.item.id === nextProps.item.id &&
+      prevProps.item.content === nextProps.item.content &&
+      prevProps.isNewMessage === nextProps.isNewMessage
+    );
+  }
+);
+
+MessageItem.displayName = "MessageItem";
+
 const IMAGE_MODELS = [
   { 
     id: "google/gemini-2.5-flash-image", 
@@ -141,6 +212,8 @@ export default function MainChatScreen() {
   const deleteConversation = useDeleteConversation();
 
   const flatListRef = useRef<FlatList>(null);
+  const messageCountRef = useRef(0);
+  const contentHeightRef = useRef(0);
 
   useEffect(() => {
     const checkWelcomeOffer = async () => {
@@ -536,62 +609,21 @@ export default function MainChatScreen() {
     ? [...fetchedMessages, optimisticMessage]
     : fetchedMessages;
 
-  const renderMessage = ({ item, index }: { item: Message; index: number }) => {
-    const isUser = item.role === "user";
-    
+  const renderMessage = ({ item }: { item: Message }) => {
     // Only animate messages that haven't been rendered before
     const isNewMessage = !renderedMessageIds.current.has(item.id);
     if (isNewMessage) {
       renderedMessageIds.current.add(item.id);
     }
-    
-    if (isUser) {
-      return (
-        <Pressable 
-          style={styles.userMessage}
-          onLongPress={() => handleMessageLongPress(item.content)}
-          delayLongPress={400}
-        >
-          <ThemedText style={[styles.messageText, { color: theme.textSecondary }]}>
-            {item.content}
-          </ThemedText>
-        </Pressable>
-      );
-    }
-
-    // Only animate truly new assistant messages
-    if (isNewMessage) {
-      return (
-        <Animated.View entering={FadeIn.duration(400)}>
-          <Pressable 
-            style={styles.assistantMessage}
-            onLongPress={() => handleMessageLongPress(item.content)}
-            delayLongPress={400}
-          >
-            <MarkdownText 
-              style={{ ...styles.messageText, color: theme.text }}
-              onImagePress={(url) => setSelectedImageUrl(url)}
-            >
-              {item.content}
-            </MarkdownText>
-          </Pressable>
-        </Animated.View>
-      );
-    }
 
     return (
-      <Pressable 
-        style={styles.assistantMessage}
-        onLongPress={() => handleMessageLongPress(item.content)}
-        delayLongPress={400}
-      >
-        <MarkdownText 
-          style={{ ...styles.messageText, color: theme.text }}
-          onImagePress={(url) => setSelectedImageUrl(url)}
-        >
-          {item.content}
-        </MarkdownText>
-      </Pressable>
+      <MessageItem
+        item={item}
+        isNewMessage={isNewMessage}
+        theme={theme}
+        onLongPress={handleMessageLongPress}
+        onImagePress={(url) => setSelectedImageUrl(url)}
+      />
     );
   };
 
@@ -648,17 +680,25 @@ export default function MainChatScreen() {
             inverted={false}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
-            onScrollBeginDrag={Keyboard.dismiss}
-            onContentSizeChange={() => {
-              requestAnimationFrame(() => {
-                flatListRef.current?.scrollToEnd({ animated: true });
-              });
+            onContentSizeChange={(width, height) => {
+              if (messages.length > messageCountRef.current || height > contentHeightRef.current) {
+                messageCountRef.current = messages.length;
+                contentHeightRef.current = height;
+                requestAnimationFrame(() => {
+                  flatListRef.current?.scrollToEnd({ animated: true });
+                });
+              }
             }}
             removeClippedSubviews={Platform.OS !== 'web'}
-            maxToRenderPerBatch={10}
-            windowSize={10}
-            initialNumToRender={15}
-            updateCellsBatchingPeriod={50}
+            maxToRenderPerBatch={8}
+            windowSize={7}
+            initialNumToRender={12}
+            updateCellsBatchingPeriod={30}
+            getItemLayout={(data, index) => ({
+              length: 80,
+              offset: 80 * index,
+              index,
+            })}
             ListFooterComponent={
               isLoading && loadingAction ? (
                 <ThinkingIndicator 
