@@ -26,6 +26,7 @@ interface Model {
     prompt: number;
     completion: number;
   };
+  creditsPerMessage?: number;
   isLocal?: boolean;
 }
 
@@ -136,12 +137,32 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
     setSearch("");
   };
 
+  const getCreditsPerMessage = useCallback((model: Model): number | null => {
+    if (model.isLocal) return null;
+    if (model.creditsPerMessage != null) {
+      return Math.round(model.creditsPerMessage * 100) / 100;
+    }
+    if (model.pricing) {
+      const cost = ((model.pricing.prompt * 1000 + model.pricing.completion * 500) / 1_000_000) / 0.01 / 0.70;
+      return Math.round(cost * 100) / 100;
+    }
+    return null;
+  }, []);
+
+  const getPriceColor = useCallback((credits: number): string => {
+    if (credits < 0.5) return "#22C55E";
+    if (credits <= 2) return theme.textSecondary;
+    if (credits <= 10) return "#F59E0B";
+    return "#EF4444";
+  }, [theme.textSecondary]);
+
   const renderModel = useCallback(({ item, index }: { item: Model; index: number }) => {
     const isHot = HOT_MODELS.includes(item.id);
     const isSelected = item.id === selectedModel;
     const isLocal = item.isLocal;
     const showLocalHeader = isLocal && index === 0 && !search.trim();
     const showCloudHeader = !isLocal && localModels.length > 0 && index === localModels.length && !search.trim();
+    const credits = getCreditsPerMessage(item);
 
     return (
       <>
@@ -178,6 +199,11 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
               {item.provider}
               {item.contextLength ? ` · ${Math.round(item.contextLength / 1000)}k` : ""}
               {isLocal ? " · Free" : ""}
+              {!isLocal && credits != null ? (
+                <ThemedText style={[styles.modelPrice, { color: getPriceColor(credits) }]}>
+                  {` · ~${credits} cr/msg`}
+                </ThemedText>
+              ) : null}
             </ThemedText>
           </View>
           {isSelected ? (
@@ -186,7 +212,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
         </Pressable>
       </>
     );
-  }, [selectedModel, theme, localModels.length, search]);
+  }, [selectedModel, theme, localModels.length, search, getCreditsPerMessage, getPriceColor]);
 
   return (
     <>
@@ -347,6 +373,9 @@ const styles = StyleSheet.create({
   },
   modelMeta: {
     fontSize: 13,
+  },
+  modelPrice: {
+    fontSize: 12,
   },
   loadingContainer: {
     flex: 1,

@@ -1563,7 +1563,7 @@ ${messages.join("\n---\n")}`;
     res.json(imageModels);
   });
 
-  let cachedModels: Array<{ id: string; name: string; provider: string; contextLength?: number; pricing?: { prompt: number; completion: number }; supportsImages?: boolean }> | null = null;
+  let cachedModels: Array<{ id: string; name: string; provider: string; contextLength?: number; pricing?: { prompt: number; completion: number }; creditsPerMessage?: number; supportsImages?: boolean }> | null = null;
   let modelsCacheTime = 0;
   const MODELS_CACHE_DURATION = 1000 * 60 * 60; // 1 hour
 
@@ -1575,7 +1575,6 @@ ${messages.join("\n---\n")}`;
         return res.json(cachedModels);
       }
 
-      // Always use direct OpenRouter API for models list (not the Replit proxy)
       const response = await fetch("https://openrouter.ai/api/v1/models", {
         headers: {
           "HTTP-Referer": "https://axyl.app",
@@ -1593,12 +1592,13 @@ ${messages.join("\n---\n")}`;
         const provider = parts[0] || "Unknown";
         const providerFormatted = provider.charAt(0).toUpperCase() + provider.slice(1).replace(/-/g, " ");
         
-        // Cache the pricing for billing - multiply by 1M to get $/Mtok
         if (model.pricing) {
           const promptPrice = parseFloat(model.pricing.prompt) * 1000000;
           const completionPrice = parseFloat(model.pricing.completion) * 1000000;
           updateDynamicPricing(model.id, promptPrice, completionPrice);
         }
+
+        const creditsPerMessage = calculateCreditsFromTokens(model.id, 1000, 500);
         
         return {
           id: model.id,
@@ -1609,6 +1609,7 @@ ${messages.join("\n---\n")}`;
             prompt: parseFloat(model.pricing.prompt) * 1000000,
             completion: parseFloat(model.pricing.completion) * 1000000,
           } : undefined,
+          creditsPerMessage,
         };
       });
       
@@ -1619,18 +1620,28 @@ ${messages.join("\n---\n")}`;
     } catch (error) {
       console.error("Error fetching models from OpenRouter:", error);
       const fallbackModels = [
-        { id: "x-ai/grok-4.1-fast", name: "Grok 4.1 Fast", provider: "xAI" },
-        { id: "meta-llama/llama-3.3-70b-instruct", name: "Llama 3.3 70B", provider: "Meta" },
-        { id: "anthropic/claude-3.5-sonnet", name: "Claude 3.5 Sonnet", provider: "Anthropic" },
-        { id: "openai/gpt-4o", name: "GPT-4o", provider: "OpenAI" },
-        { id: "openai/gpt-4o-mini", name: "GPT-4o Mini", provider: "OpenAI" },
-        { id: "google/gemini-2.0-flash-001", name: "Gemini 2.0 Flash", provider: "Google" },
-        { id: "mistralai/mistral-large-2411", name: "Mistral Large", provider: "Mistral" },
-        { id: "deepseek/deepseek-chat", name: "DeepSeek Chat", provider: "DeepSeek" },
-        { id: "qwen/qwen-2.5-72b-instruct", name: "Qwen 2.5 72B", provider: "Alibaba" },
+        { id: "x-ai/grok-4.1-fast", name: "Grok 4.1 Fast", provider: "xAI", creditsPerMessage: calculateCreditsFromTokens("x-ai/grok-4.1-fast", 1000, 500) },
+        { id: "meta-llama/llama-3.3-70b-instruct", name: "Llama 3.3 70B", provider: "Meta", creditsPerMessage: calculateCreditsFromTokens("meta-llama/llama-3.3-70b-instruct", 1000, 500) },
+        { id: "anthropic/claude-3.5-sonnet", name: "Claude 3.5 Sonnet", provider: "Anthropic", creditsPerMessage: calculateCreditsFromTokens("anthropic/claude-3.5-sonnet", 1000, 500) },
+        { id: "openai/gpt-4o", name: "GPT-4o", provider: "OpenAI", creditsPerMessage: calculateCreditsFromTokens("openai/gpt-4o", 1000, 500) },
+        { id: "openai/gpt-4o-mini", name: "GPT-4o Mini", provider: "OpenAI", creditsPerMessage: calculateCreditsFromTokens("openai/gpt-4o-mini", 1000, 500) },
+        { id: "google/gemini-2.0-flash-001", name: "Gemini 2.0 Flash", provider: "Google", creditsPerMessage: calculateCreditsFromTokens("google/gemini-2.0-flash-001", 1000, 500) },
+        { id: "mistralai/mistral-large-2411", name: "Mistral Large", provider: "Mistral", creditsPerMessage: calculateCreditsFromTokens("mistralai/mistral-large-2411", 1000, 500) },
+        { id: "deepseek/deepseek-chat", name: "DeepSeek Chat", provider: "DeepSeek", creditsPerMessage: calculateCreditsFromTokens("deepseek/deepseek-chat", 1000, 500) },
+        { id: "qwen/qwen-2.5-72b-instruct", name: "Qwen 2.5 72B", provider: "Alibaba", creditsPerMessage: calculateCreditsFromTokens("qwen/qwen-2.5-72b-instruct", 1000, 500) },
       ];
       res.json(fallbackModels);
     }
+  });
+
+  app.get("/api/pricing/models", (_req: Request, res: Response) => {
+    res.json({
+      chatModels: CHAT_MODELS,
+      imageModels: IMAGE_MODELS,
+      videoModels: VIDEO_MODELS,
+      creditPacks: CREDIT_PACKS,
+      subscriptionTiers: SUBSCRIPTION_TIERS,
+    });
   });
 
   // Web search endpoint - search only
