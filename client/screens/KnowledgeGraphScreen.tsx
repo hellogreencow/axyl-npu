@@ -72,19 +72,8 @@ interface PositionedNode extends GraphNode {
   vy: number;
 }
 
-function getThemedNodeColor(node: GraphNode, primaryAccent: string, textSecondary: string, textTertiary: string): string {
-  switch (node.type) {
-    case "user":
-      return primaryAccent;
-    case "category":
-      return primaryAccent;
-    case "memory":
-      return textSecondary;
-    case "tag":
-      return textTertiary;
-    default:
-      return textSecondary;
-  }
+function getThemedNodeColor(node: GraphNode, primaryAccent: string): string {
+  return primaryAccent;
 }
 
 function getNodeAlpha(node: GraphNode, index: number): number {
@@ -92,13 +81,13 @@ function getNodeAlpha(node: GraphNode, index: number): number {
     case "user":
       return 1;
     case "category":
-      return 0.55 + (index % 4) * 0.1;
+      return 0.7 + (index % 3) * 0.1;
     case "memory":
-      return 0.5;
+      return 0.4 + (index % 5) * 0.06;
     case "tag":
-      return 0.6;
+      return 0.3 + (index % 4) * 0.05;
     default:
-      return 0.7;
+      return 0.5;
   }
 }
 
@@ -318,13 +307,13 @@ export function KnowledgeGraphScreen() {
   useEffect(() => {
     if (graphData && graphData.nodes.length > 0) {
       const laid = layoutGraph(graphData);
-      laid.forEach((node, i) => {
-        node.color = getThemedNodeColor(node, theme.primaryAccent, theme.textSecondary, theme.textTertiary);
+      laid.forEach((node) => {
+        node.color = getThemedNodeColor(node, theme.primaryAccent);
       });
       setPositionedNodes(laid);
       fadeIn.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.ease) });
     }
-  }, [graphData, theme.primaryAccent, theme.textSecondary, theme.textTertiary]);
+  }, [graphData, theme.primaryAccent]);
 
   const fadeInStyle = useAnimatedStyle(() => ({
     opacity: fadeIn.value,
@@ -369,9 +358,9 @@ export function KnowledgeGraphScreen() {
 
   const legendItems = [
     { color: theme.primaryAccent, label: "you", opacity: 1 },
-    { color: theme.primaryAccent, label: "categories", opacity: 0.6 },
-    { color: theme.textSecondary, label: "memories", opacity: 0.5 },
-    { color: theme.textTertiary, label: "themes", opacity: 0.6 },
+    { color: theme.primaryAccent, label: "categories", opacity: 0.75 },
+    { color: theme.primaryAccent, label: "memories", opacity: 0.45 },
+    { color: theme.primaryAccent, label: "themes", opacity: 0.3 },
   ];
 
   if (isLoading) {
