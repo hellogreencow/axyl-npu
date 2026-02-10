@@ -13,6 +13,7 @@ import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./we
 import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS, calculateCreditsFromTokens, updateDynamicPricing } from "./pricing";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
+import { extractMemories, evolveMemories, getRelevantMemories, consolidateMemories } from "./memoryEngine";
 
 // Configure multer for file uploads
 const uploadsDir = path.resolve(process.cwd(), "uploads");
@@ -641,10 +642,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       ];
 
       try {
-        // Get memories for context
+        // Get relevance-scored memories for context
         const allMemories = userId 
-          ? await db.select().from(memories).where(eq(memories.userId, userId)).orderBy(desc(memories.createdAt)).limit(20)
-          : await db.select().from(memories).orderBy(desc(memories.createdAt)).limit(20);
+          ? await getRelevantMemories(userId, content, db, 25)
+          : [];
         const memoryContext = allMemories.length > 0 
           ? `\n\nThings I remember about you:\n${allMemories.map(m => `- ${m.content}`).join('\n')}`
           : "";
@@ -669,10 +670,11 @@ Guidelines:
         const systemPrompt = `${basePrompt}
 
 Memory:
-- You DO have persistent memory across conversations through the Axyl memory system.
-- When someone says "remember that..." or shares important personal info, it gets saved automatically.
-- Any memories you have about this user are listed below - use them naturally in conversation.
-- If asked about your memory capabilities, explain that you can remember things they tell you.
+- You have persistent, evolving memory that learns continuously from every conversation.
+- You automatically notice and remember important details - no need for the user to say "remember this".
+- Your memories grow stronger the more they're reinforced across conversations.
+- Use your memories naturally - weave them into conversation when relevant, don't list them.
+- If asked about your memory, explain you learn organically from conversations and your understanding of the user deepens over time.
 
 Tools:
 - generate_image: Use when asked to create, draw, design, or visualize something
@@ -831,22 +833,14 @@ ${context}`;
         }
       }
 
-      const rememberPatterns = [
-        /remember\s+(?:that\s+)?(?:my\s+)?(.+)/i,
-        /don't forget\s+(?:that\s+)?(.+)/i,
-        /keep in mind\s+(?:that\s+)?(.+)/i,
-        /note\s+(?:that\s+)?(.+)/i,
-      ];
-
-      for (const pattern of rememberPatterns) {
-        const match = content.match(pattern);
-        if (match) {
-          const memoryContent = match[1].trim().replace(/[.!?]+$/, '');
-          if (memoryContent.length > 3) {
-            await db.insert(memories).values({ content: memoryContent, category: "user_preference", userId });
-            break;
+      // Agentic memory: extract and evolve memories from the conversation (non-blocking)
+      if (userId) {
+        const recentMessages = chatMessages.slice(-6).map(m => ({ role: m.role, content: m.content }));
+        extractMemories(recentMessages, userId, openrouter).then(async (extracted) => {
+          if (extracted.length > 0) {
+            await evolveMemories(extracted, userId, db);
           }
-        }
+        }).catch(err => console.error("Memory evolution error:", err));
       }
 
       const responseContent = imageUrl 
@@ -909,11 +903,15 @@ ${context}`;
 
   app.post("/api/memories", async (req: Request, res: Response) => {
     try {
-      const { content, category, userId } = req.body;
-      if (!userId) {
-        return res.status(400).json({ error: "userId required" });
-      }
-      const [memory] = await db.insert(memories).values({ userId, content, category: category || "general" }).returning();
+      const { userId, content, category } = req.body;
+      if (!userId || !content) return res.status(400).json({ error: "userId and content required" });
+      const [memory] = await db.insert(memories).values({ 
+        userId, 
+        content, 
+        category: category || "general",
+        source: "manual",
+        strength: 1,
+      }).returning();
       res.json(memory);
     } catch (error) {
       console.error("Error creating memory:", error);
@@ -933,6 +931,62 @@ ${context}`;
     } catch (error) {
       console.error("Error deleting memory:", error);
       res.status(500).json({ error: "Failed to delete memory" });
+    }
+  });
+
+  // Agentic memory extraction - used by local models to trigger memory learning
+  app.post("/api/memories/extract", async (req: Request, res: Response) => {
+    try {
+      const { messages: conversationMessages, userId } = req.body;
+      
+      if (!userId || !Array.isArray(conversationMessages)) {
+        return res.status(400).json({ error: "userId and messages array required" });
+      }
+
+      const extracted = await extractMemories(conversationMessages, userId, openrouter);
+      if (extracted.length > 0) {
+        await evolveMemories(extracted, userId, db);
+      }
+
+      res.json({ success: true, extractedCount: extracted.length });
+    } catch (error) {
+      console.error("Memory extraction error:", error);
+      res.status(500).json({ error: "Failed to extract memories" });
+    }
+  });
+
+  // Get memories for local model context injection
+  app.get("/api/memories/relevant", async (req: Request, res: Response) => {
+    try {
+      const userId = req.query.userId as string;
+      const context = (req.query.context as string) || "";
+      
+      if (!userId) {
+        return res.status(400).json({ error: "userId required" });
+      }
+
+      const relevantMemories = await getRelevantMemories(userId, context, db, 25);
+      res.json(relevantMemories);
+    } catch (error) {
+      console.error("Error fetching relevant memories:", error);
+      res.status(500).json({ error: "Failed to fetch memories" });
+    }
+  });
+
+  // Consolidate memories - called periodically to merge related memories
+  app.post("/api/memories/consolidate", async (req: Request, res: Response) => {
+    try {
+      const { userId } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "userId required" });
+      }
+
+      const consolidated = await consolidateMemories(userId, db, openrouter);
+      res.json({ success: true, consolidatedCount: consolidated });
+    } catch (error) {
+      console.error("Memory consolidation error:", error);
+      res.status(500).json({ error: "Failed to consolidate memories" });
     }
   });
 
