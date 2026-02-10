@@ -250,10 +250,17 @@ export default function MainChatScreen() {
     const timeSensitive = /\b(latest|current|today|yesterday|this week|news|price|weather|stock|score|results|happening now|right now|2024|2025|2026)\b/i.test(lowerMessage);
     const needsWebSearch = explicitSearch || timeSensitive;
 
+    if (isImageRequest && !isVideoRequest) {
+      setPendingImagePrompt(userMessage);
+      setShowImagePicker(true);
+      setMessage("");
+      lastMessageRef.current = "";
+      setIsLoading(false);
+      return;
+    }
+
     if (isVideoRequest) {
       setLoadingAction("generating_video");
-    } else if (isImageRequest) {
-      setLoadingAction("generating");
     } else if (needsWebSearch) {
       setLoadingAction("searching");
     } else {
@@ -280,9 +287,8 @@ export default function MainChatScreen() {
       lastMessageRef.current = "";
       setAttachedFile(null);
       
-      // Show user message immediately (optimistic update)
       setOptimisticMessage({
-        id: Date.now(), // Temporary ID
+        id: Date.now(),
         conversationId: convId!,
         role: "user",
         content: messageContent,
@@ -290,7 +296,7 @@ export default function MainChatScreen() {
       });
 
       const isLocalModel = selectedModel.startsWith("local:");
-      const isSpecialRequest = isImageRequest || isVideoRequest || needsWebSearch;
+      const isSpecialRequest = isVideoRequest || needsWebSearch;
 
       if (isLocalModel && !isSpecialRequest) {
         const localStatus = llamaService.getStatus();
@@ -392,7 +398,7 @@ export default function MainChatScreen() {
   };
 
   const handleSelectImageModel = async (modelId: string) => {
-    if (!pendingImagePrompt || !currentConversationId) return;
+    if (!pendingImagePrompt) return;
     
     const modelInfo = IMAGE_MODELS.find(m => m.id === modelId);
     const modelName = modelInfo?.name || modelId.split('/').pop() || 'AI';
@@ -404,6 +410,26 @@ export default function MainChatScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
+      let convId = currentConversationId;
+      if (!convId) {
+        const newConv = await createConversation.mutateAsync({
+          title: pendingImagePrompt.slice(0, 50) + (pendingImagePrompt.length > 50 ? "..." : ""),
+          model: selectedModel,
+        });
+        convId = newConv.id;
+        setCurrentConversationId(convId);
+      }
+
+      await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: pendingImagePrompt,
+          role: "user",
+          skipAI: true,
+        }),
+      });
+
       const response = await fetch(`${getApiUrl()}/api/generate-image`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -420,7 +446,7 @@ export default function MainChatScreen() {
       const data = await response.json();
       
       if (data.imageUrl) {
-        await fetch(`${getApiUrl()}/api/conversations/${currentConversationId}/messages`, {
+        await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
