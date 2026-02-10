@@ -599,7 +599,7 @@ export default function SettingsScreen() {
 
       <Pressable 
         style={styles.textRow}
-        onPress={() => (navigation as SettingsNavigationProp).navigate("SystemPrompt")}
+        onPress={() => navigation.navigate("SystemPrompt")}
       >
         <ThemedText style={{ color: theme.text }}>system prompt</ThemedText>
         <ThemedText style={{ color: theme.textTertiary }}>

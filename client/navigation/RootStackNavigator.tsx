@@ -9,6 +9,7 @@ import { AIToolsScreen } from "@/screens/AIToolsScreen";
 import { MemoryScreen } from "@/screens/MemoryScreen";
 import { KnowledgeGraphScreen } from "@/screens/KnowledgeGraphScreen";
 import SettingsScreen from "@/screens/SettingsScreen";
+import SystemPromptScreen from "@/screens/SystemPromptScreen";
 import SubscriptionScreen from "@/screens/SubscriptionScreen";
 import { useTheme } from "@/hooks/useTheme";
 
@@ -20,6 +21,7 @@ export type RootStackParamList = {
   AITools: undefined;
   Memory: undefined;
   KnowledgeGraph: undefined;
+  SystemPrompt: undefined;
   Subscription: undefined;
 };
 
@@ -114,6 +116,19 @@ export default function RootStackNavigator() {
         options={({ navigation }) => ({
           headerShown: true,
           headerTitle: "Knowledge Graph",
+          headerLeft: () => (
+            <HeaderButton onPress={() => navigation.goBack()}>
+              <Feather name="arrow-left" size={22} color={theme.text} />
+            </HeaderButton>
+          ),
+        })}
+      />
+      <Stack.Screen
+        name="SystemPrompt"
+        component={SystemPromptScreen}
+        options={({ navigation }) => ({
+          headerShown: true,
+          headerTitle: "System Prompt",
           headerLeft: () => (
             <HeaderButton onPress={() => navigation.goBack()}>
               <Feather name="arrow-left" size={22} color={theme.text} />
