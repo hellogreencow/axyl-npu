@@ -990,6 +990,200 @@ ${context}`;
     }
   });
 
+  // Generate knowledge graph from user memories
+  app.get("/api/memories/knowledge-graph", async (req: Request, res: Response) => {
+    try {
+      const userId = req.query.userId as string;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "userId required" });
+      }
+
+      // Fetch all memories for the user
+      const userMemories = await db.select().from(memories).where(eq(memories.userId, userId));
+
+      // Color mapping for categories
+      const categoryColors: Record<string, string> = {
+        personality: "#8B5CF6",
+        preference: "#EC4899",
+        fact: "#3B82F6",
+        relationship: "#10B981",
+        skill: "#F59E0B",
+        goal: "#EF4444",
+        interest: "#06B6D4",
+        context: "#6366F1",
+        opinion: "#F97316",
+      };
+
+      const nodes: Array<{
+        id: string;
+        label: string;
+        type: string;
+        size: number;
+        color: string;
+      }> = [];
+
+      const edges: Array<{
+        source: string;
+        target: string;
+        type: string;
+      }> = [];
+
+      // 1. Add central "You" node
+      nodes.push({
+        id: "user",
+        label: "You",
+        type: "user",
+        size: Math.max(50, Math.min(100, userMemories.length * 2)),
+        color: "#C4A052",
+      });
+
+      // 2. Build category clusters and add edges from user to categories
+      const categoriesWithMemories = new Set<string>();
+      const categoryMemoryCount: Record<string, number> = {};
+      const categoryStrengthSum: Record<string, number> = {};
+
+      for (const memory of userMemories) {
+        const category = memory.category || "general";
+        categoriesWithMemories.add(category);
+        categoryMemoryCount[category] = (categoryMemoryCount[category] || 0) + 1;
+        categoryStrengthSum[category] = (categoryStrengthSum[category] || 0) + memory.strength;
+      }
+
+      for (const category of categoriesWithMemories) {
+        const nodeId = `cat_${category}`;
+        const memoryCount = categoryMemoryCount[category];
+        const strength = categoryStrengthSum[category];
+
+        nodes.push({
+          id: nodeId,
+          label: category.charAt(0).toUpperCase() + category.slice(1),
+          type: "category",
+          size: Math.max(30, Math.min(80, memoryCount * 5 + strength)),
+          color: categoryColors[category] || "#9CA3AF",
+        });
+
+        // Add edge from "user" to category
+        edges.push({
+          source: "user",
+          target: nodeId,
+          type: "belongs_to",
+        });
+      }
+
+      // 3. Add memory nodes and edges from categories to memories
+      const tagSet = new Set<string>();
+      const memoryTagMap: Record<number, string[]> = {};
+
+      for (const memory of userMemories) {
+        const category = memory.category || "general";
+        const nodeId = `mem_${memory.id}`;
+        const categoryNodeId = `cat_${category}`;
+
+        // Parse tags if they exist
+        let tags: string[] = [];
+        if (memory.tags) {
+          try {
+            tags = JSON.parse(memory.tags);
+            tags.forEach((tag) => tagSet.add(tag));
+            memoryTagMap[memory.id] = tags;
+          } catch {
+            // Skip if tags are malformed
+          }
+        }
+
+        // Add memory node with size based on strength
+        nodes.push({
+          id: nodeId,
+          label: memory.content.substring(0, 50) + (memory.content.length > 50 ? "..." : ""),
+          type: "memory",
+          size: Math.max(20, Math.min(50, memory.strength * 8)),
+          color: categoryColors[category] || "#9CA3AF",
+        });
+
+        // Add edge from category to memory
+        edges.push({
+          source: categoryNodeId,
+          target: nodeId,
+          type: "contains",
+        });
+      }
+
+      // 4. Add tag nodes and edges from memories to tags
+      for (const tag of tagSet) {
+        const nodeId = `tag_${tag}`;
+        
+        // Count how many memories have this tag
+        let tagCount = 0;
+        for (const memory of userMemories) {
+          const tags = memoryTagMap[memory.id] || [];
+          if (tags.includes(tag)) {
+            tagCount++;
+          }
+        }
+
+        nodes.push({
+          id: nodeId,
+          label: tag,
+          type: "tag",
+          size: Math.max(15, Math.min(40, tagCount * 5)),
+          color: "#64748B",
+        });
+
+        // Add edges from memories to tags
+        for (const memory of userMemories) {
+          const tags = memoryTagMap[memory.id] || [];
+          if (tags.includes(tag)) {
+            edges.push({
+              source: `mem_${memory.id}`,
+              target: nodeId,
+              type: "tagged_with",
+            });
+          }
+        }
+      }
+
+      // 5. Add edges between memories that share relatedIds
+      for (const memory of userMemories) {
+        if (!memory.relatedIds) continue;
+        
+        try {
+          const relatedIds: number[] = JSON.parse(memory.relatedIds);
+          for (const relatedId of relatedIds) {
+            const relatedMemory = userMemories.find((m) => m.id === relatedId);
+            if (relatedMemory && relatedId > memory.id) {
+              // Only add once (when relatedId > memory.id) to avoid duplicates
+              edges.push({
+                source: `mem_${memory.id}`,
+                target: `mem_${relatedId}`,
+                type: "related",
+              });
+            }
+          }
+        } catch {
+          // Skip if relatedIds are malformed
+        }
+      }
+
+      // Calculate stats
+      const stats = {
+        totalMemories: userMemories.length,
+        categories: categoriesWithMemories.size,
+        tags: tagSet.size,
+        connections: edges.length,
+      };
+
+      res.json({
+        nodes,
+        edges,
+        stats,
+      });
+    } catch (error) {
+      console.error("Error generating knowledge graph:", error);
+      res.status(500).json({ error: "Failed to generate knowledge graph" });
+    }
+  });
+
   app.post("/api/import-chatgpt", async (req: Request, res: Response) => {
     try {
       const { data, extractMemories = true, userId } = req.body;
