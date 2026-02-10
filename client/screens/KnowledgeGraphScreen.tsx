@@ -465,18 +465,33 @@ export function KnowledgeGraphScreen() {
                 const sy = source.y + getWobble(source.id, "y");
                 const tx = target.x + getWobble(target.id, "x");
                 const ty = target.y + getWobble(target.id, "y");
+                const edgeOpacity = getEdgeOpacity(edge);
+                const speed = 0.012 + (i % 7) * 0.004;
+                const t = ((wobbleOffset * speed + i * 0.3) % 1);
+                const px = sx + (tx - sx) * t;
+                const py = sy + (ty - sy) * t;
                 return (
-                  <Line
-                    key={`edge-${i}`}
-                    x1={sx}
-                    y1={sy}
-                    x2={tx}
-                    y2={ty}
-                    stroke={theme.border}
-                    strokeWidth={edge.type === "related" ? 1.5 : 0.8}
-                    opacity={getEdgeOpacity(edge)}
-                    strokeDasharray={edge.type === "tagged_with" ? "3,3" : undefined}
-                  />
+                  <G key={`edge-${i}`}>
+                    <Line
+                      x1={sx}
+                      y1={sy}
+                      x2={tx}
+                      y2={ty}
+                      stroke={theme.border}
+                      strokeWidth={edge.type === "related" ? 1.5 : 0.8}
+                      opacity={edgeOpacity}
+                      strokeDasharray={edge.type === "tagged_with" ? "3,3" : undefined}
+                    />
+                    {edgeOpacity > 0.1 ? (
+                      <Circle
+                        cx={px}
+                        cy={py}
+                        r={edge.type === "related" ? 2.5 : 1.8}
+                        fill={theme.primaryAccent}
+                        opacity={edgeOpacity * 0.8}
+                      />
+                    ) : null}
+                  </G>
                 );
               })}
 
