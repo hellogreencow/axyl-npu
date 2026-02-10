@@ -734,9 +734,11 @@ export default function MainChatScreen() {
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             onContentSizeChange={() => {
-              setTimeout(() => {
-                flatListRef.current?.scrollToEnd({ animated: true });
-              }, 100);
+              if (isLoading || optimisticMessage) {
+                setTimeout(() => {
+                  flatListRef.current?.scrollToEnd({ animated: true });
+                }, 100);
+              }
             }}
             removeClippedSubviews={Platform.OS !== 'web'}
             maxToRenderPerBatch={8}
