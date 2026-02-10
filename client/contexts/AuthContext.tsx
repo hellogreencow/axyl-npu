@@ -23,6 +23,7 @@ interface AuthContextType {
   register: (username: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   appleLogin: (params: { identityToken: string; fullName?: { givenName?: string; familyName?: string } | null; email?: string | null }) => Promise<{ success: boolean; error?: string }>;
   walletLogin: (walletAddress: string) => Promise<{ success: boolean; error?: string }>;
+  walletLoginDirect: (userData: { user: User; walletAddress: string }) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   refreshCredits: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
@@ -191,6 +192,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const walletLoginDirect = async (userData: { user: User; walletAddress: string }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      setUser(userData.user);
+      await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user: userData.user }));
+      await refreshCreditsForUser(userData.user.id);
+      return { success: true };
+    } catch (error) {
+      console.error("Wallet login direct error:", error);
+      return { success: false, error: "failed to save login" };
+    }
+  };
+
   const logout = async () => {
     setUser(null);
     setCredits(null);
@@ -213,6 +226,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         register,
         appleLogin,
         walletLogin,
+        walletLoginDirect,
         logout,
         refreshCredits,
         completeOnboarding,

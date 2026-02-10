@@ -3,10 +3,13 @@ import { View, StyleSheet, TextInput, Pressable, ActivityIndicator, KeyboardAvoi
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import * as AppleAuthentication from "expo-apple-authentication";
+import * as WebBrowser from "expo-web-browser";
+import * as Linking from "expo-linking";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { Spacing } from "@/constants/theme";
+import { getApiUrl } from "@/lib/query-client";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
 
@@ -17,7 +20,7 @@ type Props = {
 export default function RegisterScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useTheme();
-  const { register, appleLogin, walletLogin } = useAuth();
+  const { register, appleLogin, walletLoginDirect } = useAuth();
   
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -25,8 +28,6 @@ export default function RegisterScreen({ navigation }: Props) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [walletInput, setWalletInput] = useState("");
-  const [showWalletInput, setShowWalletInput] = useState(false);
 
   const handleRegister = async () => {
     if (!username.trim()) {
@@ -101,27 +102,45 @@ export default function RegisterScreen({ navigation }: Props) {
   };
 
   const handleMetaMaskLogin = async () => {
-    if (showWalletInput) {
-      if (!walletInput.trim() || !walletInput.trim().startsWith("0x") || walletInput.trim().length !== 42) {
-        setError("enter a valid ethereum wallet address");
-        return;
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const redirectUrl = Linking.createURL("metamask-auth");
+      const apiUrl = getApiUrl();
+      const authUrl = `${apiUrl}/auth/metamask?redirect=${encodeURIComponent(redirectUrl)}&scheme=axyl`;
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+
+      if (result.type === "success" && result.url) {
+        const parsed = Linking.parse(result.url);
+        const authData = parsed.queryParams?.metamask_auth || parsed.queryParams?.data;
+
+        if (authData && typeof authData === "string") {
+          const decoded = JSON.parse(decodeURIComponent(authData));
+
+          if (decoded.user) {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            const loginResult = await walletLoginDirect(decoded);
+            
+            if (!loginResult.success) {
+              setError(loginResult.error || "wallet sign in failed");
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            }
+          } else {
+            setError("wallet connection failed");
+          }
+        } else {
+          setError("no wallet data received");
+        }
+      } else if (result.type === "cancel") {
+        setError("");
       }
-
-      setIsLoading(true);
-      setError("");
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-      const result = await walletLogin(walletInput.trim());
-
+    } catch (err) {
+      console.error("MetaMask auth error:", err);
+      setError("wallet connection failed");
+    } finally {
       setIsLoading(false);
-
-      if (!result.success) {
-        setError(result.error || "wallet sign in failed");
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      }
-    } else {
-      setShowWalletInput(true);
-      setError("");
     }
   };
 
@@ -215,38 +234,18 @@ export default function RegisterScreen({ navigation }: Props) {
               />
             ) : null}
 
-            {showWalletInput ? (
-              <View style={styles.walletSection}>
-                <TextInput
-                  style={[styles.walletInput, { color: theme.text, borderColor: theme.border }]}
-                  value={walletInput}
-                  onChangeText={setWalletInput}
-                  placeholder="0x..."
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  placeholderTextColor={theme.textTertiary}
-                  editable={!isLoading}
-                  testID="input-wallet"
-                />
-                <Pressable
-                  style={[styles.walletButton, { backgroundColor: "#F6851B" }]}
-                  onPress={handleMetaMaskLogin}
-                  disabled={isLoading}
-                  testID="button-wallet-submit"
-                >
-                  <ThemedText style={[styles.walletButtonText, { color: "#fff" }]}>connect wallet</ThemedText>
-                </Pressable>
-              </View>
-            ) : (
-              <Pressable
-                style={[styles.metamaskButton, { borderColor: theme.border }]}
-                onPress={handleMetaMaskLogin}
-                disabled={isLoading}
-                testID="button-metamask"
-              >
+            <Pressable
+              style={[styles.metamaskButton, { borderColor: theme.border }]}
+              onPress={handleMetaMaskLogin}
+              disabled={isLoading}
+              testID="button-metamask"
+            >
+              {isLoading ? (
+                <ActivityIndicator size="small" color="#F6851B" />
+              ) : (
                 <ThemedText style={[styles.metamaskText, { color: "#F6851B" }]}>sign in with metamask</ThemedText>
-              </Pressable>
-            )}
+              )}
+            </Pressable>
           </View>
 
           <View style={styles.loginRow}>
@@ -329,32 +328,6 @@ const styles = StyleSheet.create({
   metamaskText: {
     fontSize: 16,
     fontWeight: "500",
-  },
-  walletSection: {
-    width: "100%",
-    alignItems: "center",
-    gap: Spacing.md,
-  },
-  walletInput: {
-    fontSize: 14,
-    fontWeight: "300",
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    width: "100%",
-    borderWidth: 1,
-    borderRadius: 8,
-    textAlign: "center",
-  },
-  walletButton: {
-    width: 240,
-    height: 44,
-    borderRadius: 8,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  walletButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
   },
   loginRow: {
     flexDirection: "row",
