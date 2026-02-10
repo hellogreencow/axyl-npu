@@ -225,17 +225,16 @@ export default function RegisterScreen({ navigation }: Props) {
             <ThemedText style={[styles.dividerText, { color: theme.textTertiary }]}>or</ThemedText>
 
             {Platform.OS === "ios" ? (
-              <AppleAuthentication.AppleAuthenticationButton
-                buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-                buttonStyle={isDark ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-                cornerRadius={8}
+              <Pressable
                 style={styles.appleButton}
                 onPress={handleAppleLogin}
-              />
+              >
+                <ThemedText style={[styles.appleText, { color: theme.text }]}>sign in with apple</ThemedText>
+              </Pressable>
             ) : null}
 
             <Pressable
-              style={[styles.metamaskButton, { borderColor: theme.border }]}
+              style={styles.metamaskButton}
               onPress={handleMetaMaskLogin}
               disabled={isLoading}
               testID="button-metamask"
@@ -313,17 +312,19 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   appleButton: {
-    width: 240,
-    height: 48,
-    marginBottom: Spacing.md,
-  },
-  metamaskButton: {
-    width: 240,
-    height: 48,
-    borderRadius: 8,
-    borderWidth: 1,
     justifyContent: "center",
     alignItems: "center",
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  appleText: {
+    fontSize: 16,
+    fontWeight: "500",
+  },
+  metamaskButton: {
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: Spacing.sm,
   },
   metamaskText: {
     fontSize: 16,
