@@ -44,6 +44,8 @@ export default function RootStackNavigator() {
           backgroundColor: theme.backgroundRoot,
         },
         headerBackVisible: false,
+        animation: 'slide_from_right',
+        animationDuration: 250,
       }}
     >
       <Stack.Screen 

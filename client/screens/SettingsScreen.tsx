@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
-import { View, StyleSheet, Pressable, Alert, ScrollView, Modal, ActivityIndicator, FlatList, Image, Dimensions, TextInput } from "react-native";
+import { View, StyleSheet, Pressable, Alert, ScrollView, Modal, ActivityIndicator, FlatList, Image, Dimensions, TextInput, Platform } from "react-native";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSequence, Easing } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "expo-blur";
@@ -220,7 +220,7 @@ export default function SettingsScreen() {
   const importChatGPT = useImportChatGPT();
   const { downloadedModels, selectedModel, serviceStatus } = useLocalModels();
 
-  const handleImportChatGPT = async () => {
+  const handleImportChatGPT = useCallback(async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: "application/json",
@@ -255,7 +255,7 @@ export default function SettingsScreen() {
       setIsImporting(false);
       Alert.alert("Import Failed", "Could not import the file. Make sure it's a valid ChatGPT export.");
     }
-  };
+  }, [importChatGPT, user?.id]);
 
   const getLocalModelStatus = () => {
     if (serviceStatus.isLoaded && selectedModel) {
@@ -279,6 +279,9 @@ export default function SettingsScreen() {
 
   const handleAccentHueChange = useCallback((value: number) => {
     setAccentHue(value);
+  }, []);
+
+  const handleAccentSlidingComplete = useCallback((value: number) => {
     const color = hslToHex(value, 70, 50);
     setCustomAccent(color);
   }, [setCustomAccent]);
@@ -294,7 +297,7 @@ export default function SettingsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, [setCustomAccent, setCustomText]);
 
-  const handlePickBackgroundImage = async () => {
+  const handlePickBackgroundImage = useCallback(async () => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
@@ -309,7 +312,7 @@ export default function SettingsScreen() {
     } catch (error) {
       console.error("Image picker error:", error);
     }
-  };
+  }, [setBackgroundImage]);
 
   const handleClearBackgroundImage = useCallback(() => {
     setBackgroundImage(undefined);
@@ -331,6 +334,8 @@ export default function SettingsScreen() {
         styles.content,
         { paddingTop: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl },
       ]}
+      removeClippedSubviews={Platform.OS !== 'web'}
+      scrollEventThrottle={16}
     >
       <CreditsSection />
 
@@ -466,6 +471,7 @@ export default function SettingsScreen() {
           maximumValue={360}
           value={accentHue}
           onValueChange={handleAccentHueChange}
+          onSlidingComplete={handleAccentSlidingComplete}
           minimumTrackTintColor={currentAccentColor}
           maximumTrackTintColor={theme.backgroundSecondary}
           thumbTintColor={currentAccentColor}

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import { Text, View, StyleSheet, Linking, TextStyle, Pressable, ScrollView } from "react-native";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
@@ -31,19 +31,19 @@ function extractThinkingAndAnswer(text: string): { thinking: string | null; answ
   return { thinking, answer };
 }
 
-export function MarkdownText({ children, style, onImagePress }: MarkdownTextProps) {
+function MarkdownTextComponent({ children, style, onImagePress }: MarkdownTextProps) {
   const { theme, isDark } = useTheme();
   const [showThinking, setShowThinking] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   
-  const { thinking, answer } = extractThinkingAndAnswer(children);
+  const { thinking, answer } = useMemo(() => extractThinkingAndAnswer(children), [children]);
 
-  const handleCopyCode = async (code: string, index: number) => {
+  const handleCopyCode = useCallback(async (code: string, index: number) => {
     await Clipboard.setStringAsync(code);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setCopiedIndex(index);
     setTimeout(() => setCopiedIndex(null), 2000);
-  };
+  }, []);
 
   const parseTable = (tableText: string): React.ReactNode => {
     const lines = tableText.trim().split('\n').filter(line => line.trim());
@@ -309,6 +309,8 @@ export function MarkdownText({ children, style, onImagePress }: MarkdownTextProp
     return elements.length > 0 ? elements : [text];
   };
 
+  const parsedContent = useMemo(() => parseContent(answer), [answer, theme, isDark, copiedIndex]);
+
   return (
     <View>
       {thinking ? (
@@ -335,10 +337,12 @@ export function MarkdownText({ children, style, onImagePress }: MarkdownTextProp
         </View>
       ) : null}
       
-      {parseContent(answer)}
+      {parsedContent}
     </View>
   );
 }
+
+export const MarkdownText = React.memo(MarkdownTextComponent);
 
 const styles = StyleSheet.create({
   bold: {
