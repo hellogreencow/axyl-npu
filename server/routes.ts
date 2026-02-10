@@ -7,7 +7,8 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { db } from "./db";
-import { conversations, messages, memories, userCredits, creditTransactions, users, passwordResetTokens } from "@shared/schema";
+import { conversations, messages, memories, userCredits, creditTransactions, users, passwordResetTokens, cryptoPayments } from "@shared/schema";
+import { ethers } from "ethers";
 import { eq, desc, sql, inArray } from "drizzle-orm";
 import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./webSearch";
 import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS, calculateCreditsFromTokens, updateDynamicPricing } from "./pricing";
@@ -2211,6 +2212,179 @@ ${context}`;
     } catch (error) {
       console.error("Error creating credits checkout:", error);
       res.status(500).json({ error: "Failed to create checkout session" });
+    }
+  });
+
+  const ETH_PRICE_USD = 2500;
+  const CRYPTO_RECEIVE_WALLET = process.env.CRYPTO_RECEIVE_WALLET || "";
+
+  app.get("/api/crypto/payment-info", async (_req: Request, res: Response) => {
+    try {
+      if (!CRYPTO_RECEIVE_WALLET) {
+        return res.status(503).json({ error: "crypto payments not configured" });
+      }
+
+      const creditPacks = CREDIT_PACKS.map((pack) => ({
+        credits: pack.credits,
+        priceUsd: pack.price,
+        priceEth: parseFloat((pack.price / ETH_PRICE_USD).toFixed(8)),
+      }));
+
+      res.json({
+        walletAddress: CRYPTO_RECEIVE_WALLET,
+        ethPrice: ETH_PRICE_USD,
+        creditPacks,
+      });
+    } catch (error) {
+      console.error("Crypto payment info error:", error);
+      res.status(500).json({ error: "failed to get payment info" });
+    }
+  });
+
+  app.post("/api/crypto/create-payment", async (req: Request, res: Response) => {
+    try {
+      const { userId, credits } = req.body;
+
+      if (!userId || !credits) {
+        return res.status(400).json({ error: "userId and credits required" });
+      }
+
+      if (!CRYPTO_RECEIVE_WALLET) {
+        return res.status(503).json({ error: "crypto payments not configured" });
+      }
+
+      const pack = CREDIT_PACKS.find((p) => p.credits === credits);
+      if (!pack) {
+        return res.status(400).json({ error: "invalid credit pack" });
+      }
+
+      const amountEth = (pack.price / ETH_PRICE_USD).toFixed(8);
+      const amountWei = ethers.parseEther(amountEth).toString();
+
+      const [payment] = await db
+        .insert(cryptoPayments)
+        .values({
+          userId,
+          walletAddress: CRYPTO_RECEIVE_WALLET,
+          amountWei,
+          amountEth,
+          creditsRequested: pack.credits,
+          status: "pending",
+        })
+        .returning();
+
+      res.json({
+        paymentId: payment.id,
+        walletAddress: CRYPTO_RECEIVE_WALLET,
+        amountEth,
+        amountWei,
+      });
+    } catch (error) {
+      console.error("Crypto create payment error:", error);
+      res.status(500).json({ error: "failed to create payment" });
+    }
+  });
+
+  app.post("/api/crypto/verify-payment", async (req: Request, res: Response) => {
+    try {
+      const { paymentId, txHash } = req.body;
+
+      if (!paymentId || !txHash) {
+        return res.status(400).json({ error: "paymentId and txHash required" });
+      }
+
+      const [payment] = await db
+        .select()
+        .from(cryptoPayments)
+        .where(eq(cryptoPayments.id, paymentId));
+
+      if (!payment) {
+        return res.status(404).json({ error: "payment not found" });
+      }
+
+      if (payment.status === "verified") {
+        return res.status(400).json({ error: "payment already verified" });
+      }
+
+      const provider = new ethers.JsonRpcProvider("https://eth.llamarpc.com");
+      const tx = await provider.getTransaction(txHash);
+
+      if (!tx) {
+        return res.status(202).json({
+          success: false,
+          status: "pending",
+          message: "transaction not found yet, it may still be processing",
+        });
+      }
+
+      const receipt = await provider.getTransactionReceipt(txHash);
+      if (!receipt || receipt.status === 0) {
+        return res.status(202).json({
+          success: false,
+          status: "pending",
+          message: "transaction not confirmed yet",
+        });
+      }
+
+      const toAddress = tx.to?.toLowerCase();
+      const expectedAddress = payment.walletAddress.toLowerCase();
+      if (toAddress !== expectedAddress) {
+        return res.status(400).json({
+          error: "transaction recipient does not match expected wallet",
+        });
+      }
+
+      const expectedWei = BigInt(payment.amountWei);
+      const tolerance = expectedWei / BigInt(100);
+      if (tx.value < expectedWei - tolerance) {
+        return res.status(400).json({
+          error: "transaction amount is less than expected",
+        });
+      }
+
+      await db
+        .update(cryptoPayments)
+        .set({
+          status: "verified",
+          txHash,
+          verifiedAt: new Date(),
+        })
+        .where(eq(cryptoPayments.id, paymentId));
+
+      const creditsToAdd = payment.creditsRequested;
+
+      const [userCredit] = await db
+        .select()
+        .from(userCredits)
+        .where(eq(userCredits.visitorId, payment.userId!));
+
+      if (userCredit) {
+        const newCredits = (
+          parseFloat(userCredit.credits) + creditsToAdd
+        ).toFixed(2);
+        await db
+          .update(userCredits)
+          .set({ credits: newCredits, updatedAt: new Date() })
+          .where(eq(userCredits.visitorId, payment.userId!));
+      } else {
+        await db.insert(userCredits).values({
+          visitorId: payment.userId!,
+          credits: creditsToAdd.toString(),
+          subscriptionTier: "free",
+        });
+      }
+
+      await db.insert(creditTransactions).values({
+        visitorId: payment.userId!,
+        amount: creditsToAdd.toString(),
+        action: "purchase",
+        description: `Crypto payment: ${payment.amountEth} ETH for ${creditsToAdd} credits (tx: ${txHash.slice(0, 10)}...)`,
+      });
+
+      res.json({ success: true, creditsAdded: creditsToAdd });
+    } catch (error) {
+      console.error("Crypto verify payment error:", error);
+      res.status(500).json({ error: "failed to verify payment" });
     }
   });
 
