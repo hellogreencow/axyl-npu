@@ -171,6 +171,7 @@ const creditsStyles = StyleSheet.create({
 export default function SettingsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   const { theme, settings, setMode, setPreset, setCustomAccent, setCustomText, setBackgroundImage, setBackgroundBlur, setLogoColor, setCustomBackground, setLiquidGlassEnabled, isDark } = useTheme();
   const [isImporting, setIsImporting] = useState(false);
   const [importStatus, setImportStatus] = useState("");
@@ -217,7 +218,7 @@ export default function SettingsScreen() {
       await new Promise(r => setTimeout(r, 500));
       
       setImportStatus("analyzing with grok 4.1...");
-      const importResult = await importChatGPT.mutateAsync(data);
+      const importResult = await importChatGPT.mutateAsync({ data, userId: user?.id || "" });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setImportResults({

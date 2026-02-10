@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "node:http";
 import OpenAI from "openai";
 import { randomBytes, createHash } from "crypto";
+import bcrypt from "bcryptjs";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -38,8 +39,13 @@ const upload = multer({
   },
 });
 
-function hashPassword(password: string): string {
-  return createHash("sha256").update(password).digest("hex");
+async function hashPassword(password: string): Promise<string> {
+  return bcrypt.hash(password, 12);
+}
+function comparePassword(password: string, hash: string): Promise<boolean> {
+  const sha256Hash = createHash("sha256").update(password).digest("hex");
+  if (hash === sha256Hash) return Promise.resolve(true);
+  return bcrypt.compare(password, hash);
 }
 
 function generateToken(): string {
@@ -195,7 +201,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      const hashedPassword = hashPassword(password);
+      const hashedPassword = await hashPassword(password);
       const [user] = await db.insert(users).values({
         username: username.toLowerCase(),
         email: email?.toLowerCase() || null,
@@ -220,28 +226,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/login", async (req: Request, res: Response) => {
     try {
       const { username, password } = req.body;
-      console.log("Login attempt:", { username, hasPassword: !!password });
       
       if (!username || !password) {
         return res.status(400).json({ error: "username and password required" });
       }
 
       const [user] = await db.select().from(users).where(eq(users.username, username.toLowerCase()));
-      console.log("User lookup for:", username.toLowerCase(), "Found:", !!user);
       
       if (!user) {
         return res.status(401).json({ error: "invalid credentials" });
       }
 
-      const hashedPassword = hashPassword(password);
-      const passwordMatches = user.password === hashedPassword;
-      console.log("Password check:", { matches: passwordMatches });
+      const passwordMatches = await comparePassword(password, user.password);
       
       if (!passwordMatches) {
         return res.status(401).json({ error: "invalid credentials" });
       }
 
-      console.log("Login success for:", user.username);
+      const sha256Hash = createHash("sha256").update(password).digest("hex");
+      if (user.password === sha256Hash) {
+        const newHash = await hashPassword(password);
+        await db.update(users).set({ password: newHash }).where(eq(users.id, user.id));
+      }
+
       res.json({ 
         user: { id: user.id, username: user.username, email: user.email }
       });
@@ -306,7 +313,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "token expired" });
       }
 
-      const hashedPassword = hashPassword(password);
+      const hashedPassword = await hashPassword(password);
       await db.update(users)
         .set({ password: hashedPassword })
         .where(eq(users.id, resetToken.userId));
@@ -344,41 +351,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching credits:", error);
       res.status(500).json({ error: "failed to fetch credits" });
-    }
-  });
-
-  // Admin endpoint to set unlimited credits (temporary for setup)
-  app.post("/api/admin/set-unlimited", async (req: Request, res: Response) => {
-    try {
-      const { userId, secret } = req.body;
-      
-      // Simple secret check - in production, use proper auth
-      if (secret !== "axyl-admin-2024") {
-        return res.status(401).json({ error: "unauthorized" });
-      }
-      
-      const [existing] = await db.select().from(userCredits).where(eq(userCredits.visitorId, userId));
-      
-      if (existing) {
-        await db.update(userCredits)
-          .set({ 
-            subscriptionTier: "unlimited", 
-            credits: "999999",
-            updatedAt: new Date() 
-          })
-          .where(eq(userCredits.visitorId, userId));
-      } else {
-        await db.insert(userCredits).values({
-          visitorId: userId,
-          credits: "999999",
-          subscriptionTier: "unlimited",
-        });
-      }
-      
-      res.json({ success: true, message: "User set to unlimited" });
-    } catch (error) {
-      console.error("Error setting unlimited:", error);
-      res.status(500).json({ error: "failed" });
     }
   });
 
@@ -581,6 +553,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           userMessage: null,
           assistantMessage: newMessage,
         });
+      }
+
+      // Require userId for non-skipAI requests
+      if (!userId) {
+        return res.status(400).json({ error: "userId is required" });
       }
 
       // Pre-check credits before making API calls
