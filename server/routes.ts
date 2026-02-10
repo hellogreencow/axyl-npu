@@ -871,7 +871,7 @@ ${memoryContext}`;
           ],
           tools: webSearchEnabled ? tools : tools, // Always provide tools
           tool_choice: "auto",
-          max_tokens: 2048,
+          max_tokens: 4096,
         });
 
         const message = initialCompletion.choices[0]?.message;
@@ -976,7 +976,7 @@ ${context}`;
                   { role: "system", content: searchSystemPrompt },
                   ...chatMessages,
                 ],
-                max_tokens: 2048,
+                max_tokens: 4096,
               });
 
               fullResponse = searchCompletion.choices[0]?.message?.content || "";

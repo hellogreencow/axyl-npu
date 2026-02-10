@@ -91,6 +91,28 @@ function generateContextualSteps(action: ThinkingAction, message: string, toolNa
     ];
   }
 
+  if (/\b(table|chart|list|organize|data)\b/.test(lower)) {
+    const steps = [`thinking about "${topic}"`, "organizing data", "building table"];
+    if (/\b(code|snippet|sample|example|python|javascript|typescript)\b/.test(lower)) {
+      steps.push("writing code", "formatting snippet");
+    }
+    if (/\b(and|then|also|plus)\b/.test(lower)) {
+      steps.push("preparing next section");
+    }
+    steps.push("polishing response");
+    return steps;
+  }
+
+  if (/\b(snippet|sample|example)\b/.test(lower) && /\b(code|python|javascript|typescript|java|c\+\+|rust|go|ruby|php|swift|html|css)\b/.test(lower)) {
+    return [
+      `thinking about "${topic}"`,
+      "planning the code",
+      "writing snippet",
+      "adding comments",
+      "formatting",
+    ];
+  }
+
   if (isComplex) {
     const steps = [`thinking about "${topic}"`];
     steps.push("breaking down the question");
@@ -158,7 +180,7 @@ export function ThinkingIndicator({ action, message = "", onSkip, externalSteps,
   }, [action, message, externalSteps, toolName]);
 
   const { isComplex } = useMemo(() => analyzeQueryComplexity(message), [message]);
-  const intervalDuration = isComplex ? 2200 : 1600;
+  const intervalDuration = isComplex ? 1800 : 1200;
 
   useEffect(() => {
     setStepIndex(0);

@@ -218,8 +218,22 @@ export default function MainChatScreen() {
   const deleteConversation = useDeleteConversation();
 
   const flatListRef = useRef<FlatList>(null);
-  const messageCountRef = useRef(0);
-  const contentHeightRef = useRef(0);
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 150);
+    }
+  }, [messages.length]);
+
+  useEffect(() => {
+    if (isLoading) {
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 200);
+    }
+  }, [isLoading]);
 
   useEffect(() => {
     const checkWelcomeOffer = async () => {
@@ -706,7 +720,6 @@ export default function MainChatScreen() {
       ) : null}
 
       <Animated.View style={[styles.keyboardView, keyboardTranslateStyle]}>
-        {messages.length > 0 ? (
           <FlatList
             ref={flatListRef}
             data={messages}
@@ -714,30 +727,36 @@ export default function MainChatScreen() {
             keyExtractor={(item) => item.id.toString()}
             contentContainerStyle={[
               styles.messagesList,
-              { paddingTop: totalHeaderHeight + Spacing.md, paddingBottom: Spacing.xl }
+              { paddingTop: totalHeaderHeight + Spacing.md, paddingBottom: Spacing.xl },
+              messages.length === 0 ? { flex: 1 } : undefined,
             ]}
             inverted={false}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
-            onContentSizeChange={(width, height) => {
-              if (messages.length > messageCountRef.current || height > contentHeightRef.current) {
-                messageCountRef.current = messages.length;
-                contentHeightRef.current = height;
-                requestAnimationFrame(() => {
-                  flatListRef.current?.scrollToEnd({ animated: true });
-                });
-              }
+            onContentSizeChange={() => {
+              setTimeout(() => {
+                flatListRef.current?.scrollToEnd({ animated: true });
+              }, 100);
             }}
             removeClippedSubviews={Platform.OS !== 'web'}
             maxToRenderPerBatch={8}
             windowSize={7}
             initialNumToRender={12}
             updateCellsBatchingPeriod={30}
-            getItemLayout={(data, index) => ({
-              length: 80,
-              offset: 80 * index,
-              index,
-            })}
+            ListEmptyComponent={
+              !isLoading ? (
+                <Pressable style={styles.emptyState} onPress={Keyboard.dismiss}>
+                  <View style={styles.emptyStateContent}>
+                    <ThemedText type="h2" style={styles.greeting}>
+                      hi there
+                    </ThemedText>
+                    <ThemedText type="body" style={{ color: theme.textSecondary }}>
+                      where should we start?
+                    </ThemedText>
+                  </View>
+                </Pressable>
+              ) : null
+            }
             ListFooterComponent={
               isLoading && loadingAction ? (
                 <ThinkingIndicator 
@@ -747,26 +766,6 @@ export default function MainChatScreen() {
               ) : null
             }
           />
-        ) : (
-          <Pressable style={styles.emptyState} onPress={Keyboard.dismiss}>
-            <View style={styles.emptyStateContent}>
-              <ThemedText type="h2" style={styles.greeting}>
-                hi there
-              </ThemedText>
-              <ThemedText type="body" style={{ color: theme.textSecondary }}>
-                where should we start?
-              </ThemedText>
-            </View>
-            {isLoading && loadingAction ? (
-              <View style={styles.emptyStateThinking}>
-                <ThinkingIndicator 
-                  action={loadingAction} 
-                  message={pendingMessage}
-                />
-              </View>
-            ) : null}
-          </Pressable>
-        )}
 
         {showImagePicker ? (
           <Animated.View 
