@@ -62,6 +62,26 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${f(0)}${f(8)}${f(4)}`;
 }
 
+function hexToHue(hex: string): number {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if (!result) return 160;
+  let r = parseInt(result[1], 16) / 255;
+  let g = parseInt(result[2], 16) / 255;
+  let b = parseInt(result[3], 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  if (max !== min) {
+    const d = max - min;
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) * 60; break;
+      case g: h = ((b - r) / d + 2) * 60; break;
+      case b: h = ((r - g) / d + 4) * 60; break;
+    }
+  }
+  return Math.round(h);
+}
+
 function CreditsSection() {
   const navigation = useNavigation<NavigationProp>();
   const { theme } = useTheme();
@@ -144,14 +164,17 @@ const creditsStyles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.md + 4,
   },
   balanceLabel: {
     fontSize: 12,
+    lineHeight: 16,
+    marginBottom: 2,
   },
   balance: {
     fontSize: 42,
     fontWeight: "200",
+    lineHeight: 48,
   },
   tierBadge: {
     paddingHorizontal: Spacing.md,
@@ -178,7 +201,7 @@ export default function SettingsScreen() {
   const [showResultsModal, setShowResultsModal] = useState(false);
   const [importResults, setImportResults] = useState<{ conversations: number; memories: string[] }>({ conversations: 0, memories: [] });
   
-  const [accentHue, setAccentHue] = useState(160);
+  const [accentHue, setAccentHue] = useState(() => settings.customAccent ? hexToHue(settings.customAccent) : 160);
   const [textHue, setTextHue] = useState(0);
   const [textLightness, setTextLightness] = useState(90);
   const [blurAmount, setBlurAmount] = useState(settings.backgroundBlur ?? 20);

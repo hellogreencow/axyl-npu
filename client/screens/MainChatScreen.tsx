@@ -536,7 +536,7 @@ export default function MainChatScreen() {
     // Only animate truly new assistant messages
     if (isNewMessage) {
       return (
-        <Animated.View entering={FadeIn.duration(200)}>
+        <Animated.View entering={FadeIn.duration(400)}>
           <Pressable 
             style={styles.assistantMessage}
             onLongPress={() => handleMessageLongPress(item.content)}
@@ -625,7 +625,7 @@ export default function MainChatScreen() {
             onScrollBeginDrag={Keyboard.dismiss}
             onContentSizeChange={() => {
               requestAnimationFrame(() => {
-                flatListRef.current?.scrollToEnd({ animated: false });
+                flatListRef.current?.scrollToEnd({ animated: true });
               });
             }}
             removeClippedSubviews={Platform.OS !== 'web'}
