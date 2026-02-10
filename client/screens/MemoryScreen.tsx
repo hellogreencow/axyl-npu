@@ -292,7 +292,7 @@ export function MemoryScreen() {
                 // no memories yet
               </ThemedText>
               <ThemedText style={{ color: theme.textTertiary, fontSize: 12, marginTop: Spacing.xs }}>
-                // axyl continuously learns from every conversation
+                // Axyl continuously learns from every conversation
               </ThemedText>
               <ThemedText style={{ color: theme.textTertiary, fontSize: 12 }}>
                 // memories evolve, strengthen, and consolidate over time

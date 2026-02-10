@@ -75,7 +75,7 @@ export default function SystemPromptScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <ThemedText style={[styles.description, { color: theme.textSecondary }]}>
-        customize how axyl responds. leave empty to use the default personality.
+        customize how Axyl responds. leave empty to use the default personality.
       </ThemedText>
 
       <View style={[styles.defaultBox, { backgroundColor: theme.backgroundSecondary }]}>

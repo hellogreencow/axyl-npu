@@ -990,6 +990,7 @@ const styles = StyleSheet.create({
     left: "50%",
     marginTop: -100,
     marginLeft: -100,
+    borderRadius: 32,
     opacity: 0.15,
     zIndex: 0,
   },

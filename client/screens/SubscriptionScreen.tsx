@@ -9,10 +9,10 @@ import { Spacing } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
 
 const TIERS = [
-  { name: "free", displayName: "free", price: 0, credits: 50, features: ["50 credits/month", "all chat models", "basic images"] },
-  { name: "pro", displayName: "pro", price: 9.99, credits: 1000, features: ["1,000 credits/month", "all image models", "priority support"] },
-  { name: "power", displayName: "power", price: 19.99, credits: 3000, features: ["3,000 credits/month", "mcp servers", "unlimited chats"] },
-  { name: "creator", displayName: "creator", price: 49.99, credits: 10000, features: ["10,000 credits/month", "video generation", "commercial license"] },
+  { name: "free", displayName: "Axyl Free", price: 0, credits: 50, features: ["50 credits/month", "all chat models", "basic images"] },
+  { name: "pro", displayName: "Axyl Pro", price: 9.99, credits: 1000, features: ["1,000 credits/month", "all image models", "priority support"] },
+  { name: "power", displayName: "Axyl Power", price: 19.99, credits: 3000, features: ["3,000 credits/month", "mcp servers", "unlimited chats"] },
+  { name: "creator", displayName: "Axyl Creator", price: 49.99, credits: 10000, features: ["10,000 credits/month", "video generation", "commercial license"] },
 ];
 
 const CREDIT_PACKS = [

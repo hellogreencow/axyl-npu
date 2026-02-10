@@ -47,7 +47,7 @@ async function seedStripeProducts() {
 
   // Create Creator Plan (includes video)
   const creatorPlan = await stripe.products.create({
-    name: 'Creator',
+    name: 'Axyl Creator',
     description: 'For creators - 5000 credits/month + Video generation',
     metadata: {
       tier: 'creator',
@@ -67,7 +67,7 @@ async function seedStripeProducts() {
 
   // Create Credit Packs (one-time purchases)
   const creditPack100 = await stripe.products.create({
-    name: '100 Credits',
+    name: 'Axyl 100 Credits',
     description: 'One-time purchase of 100 credits',
     metadata: {
       type: 'credit_pack',
@@ -84,7 +84,7 @@ async function seedStripeProducts() {
   console.log(`Created 100 Credits Pack: ${creditPack100.id} with price ${creditPack100Price.id}`);
 
   const creditPack500 = await stripe.products.create({
-    name: '500 Credits',
+    name: 'Axyl 500 Credits',
     description: 'One-time purchase of 500 credits - 20% bonus',
     metadata: {
       type: 'credit_pack',
@@ -101,7 +101,7 @@ async function seedStripeProducts() {
   console.log(`Created 500 Credits Pack: ${creditPack500.id} with price ${creditPack500Price.id}`);
 
   const creditPack1000 = await stripe.products.create({
-    name: '1000 Credits',
+    name: 'Axyl 1000 Credits',
     description: 'One-time purchase of 1000 credits - 50% bonus',
     metadata: {
       type: 'credit_pack',
