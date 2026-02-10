@@ -22,6 +22,7 @@ interface AuthContextType {
   login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
   register: (username: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   appleLogin: (params: { identityToken: string; fullName?: { givenName?: string; familyName?: string } | null; email?: string | null }) => Promise<{ success: boolean; error?: string }>;
+  walletLogin: (walletAddress: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   refreshCredits: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
@@ -165,6 +166,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const walletLogin = async (walletAddress: string): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const response = await fetch(new URL("/api/auth/wallet", getApiUrl()).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ walletAddress }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        return { success: false, error: data.error || "wallet sign in failed" };
+      }
+
+      setUser(data.user);
+      await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user: data.user }));
+      await refreshCreditsForUser(data.user.id);
+
+      return { success: true };
+    } catch (error) {
+      console.error("Wallet login error:", error);
+      return { success: false, error: "connection failed" };
+    }
+  };
+
   const logout = async () => {
     setUser(null);
     setCredits(null);
@@ -186,6 +212,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         register,
         appleLogin,
+        walletLogin,
         logout,
         refreshCredits,
         completeOnboarding,

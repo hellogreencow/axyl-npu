@@ -17,7 +17,7 @@ type Props = {
 export default function RegisterScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useTheme();
-  const { register, appleLogin } = useAuth();
+  const { register, appleLogin, walletLogin } = useAuth();
   
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -25,6 +25,8 @@ export default function RegisterScreen({ navigation }: Props) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [walletInput, setWalletInput] = useState("");
+  const [showWalletInput, setShowWalletInput] = useState(false);
 
   const handleRegister = async () => {
     if (!username.trim()) {
@@ -77,7 +79,10 @@ export default function RegisterScreen({ navigation }: Props) {
 
       const result = await appleLogin({
         identityToken: credential.identityToken,
-        fullName: credential.fullName,
+        fullName: credential.fullName ? {
+          givenName: credential.fullName.givenName ?? undefined,
+          familyName: credential.fullName.familyName ?? undefined,
+        } : null,
         email: credential.email,
       });
 
@@ -92,6 +97,31 @@ export default function RegisterScreen({ navigation }: Props) {
         return;
       }
       setError("apple sign in failed");
+    }
+  };
+
+  const handleMetaMaskLogin = async () => {
+    if (showWalletInput) {
+      if (!walletInput.trim() || !walletInput.trim().startsWith("0x") || walletInput.trim().length !== 42) {
+        setError("enter a valid ethereum wallet address");
+        return;
+      }
+
+      setIsLoading(true);
+      setError("");
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      const result = await walletLogin(walletInput.trim());
+
+      setIsLoading(false);
+
+      if (!result.success) {
+        setError(result.error || "wallet sign in failed");
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      }
+    } else {
+      setShowWalletInput(true);
+      setError("");
     }
   };
 
@@ -117,6 +147,7 @@ export default function RegisterScreen({ navigation }: Props) {
             autoCorrect={false}
             placeholderTextColor={theme.textTertiary}
             editable={!isLoading}
+            testID="input-username"
           />
 
           <ThemedText style={[styles.label, { color: theme.textTertiary, marginTop: Spacing.xl }]}>email</ThemedText>
@@ -129,6 +160,7 @@ export default function RegisterScreen({ navigation }: Props) {
             keyboardType="email-address"
             placeholderTextColor={theme.textTertiary}
             editable={!isLoading}
+            testID="input-email"
           />
 
           <ThemedText style={[styles.label, { color: theme.textTertiary, marginTop: Spacing.xl }]}>password</ThemedText>
@@ -139,6 +171,7 @@ export default function RegisterScreen({ navigation }: Props) {
             secureTextEntry
             placeholderTextColor={theme.textTertiary}
             editable={!isLoading}
+            testID="input-password"
           />
 
           <ThemedText style={[styles.label, { color: theme.textTertiary, marginTop: Spacing.xl }]}>confirm password</ThemedText>
@@ -149,6 +182,7 @@ export default function RegisterScreen({ navigation }: Props) {
             secureTextEntry
             placeholderTextColor={theme.textTertiary}
             editable={!isLoading}
+            testID="input-confirm-password"
           />
 
           {error ? (
@@ -159,6 +193,7 @@ export default function RegisterScreen({ navigation }: Props) {
             style={styles.button}
             onPress={handleRegister}
             disabled={isLoading}
+            testID="button-register"
           >
             {isLoading ? (
               <ActivityIndicator size="small" color={theme.text} />
@@ -167,9 +202,10 @@ export default function RegisterScreen({ navigation }: Props) {
             )}
           </Pressable>
 
-          {Platform.OS === "ios" ? (
-            <View style={styles.appleSection}>
-              <ThemedText style={[styles.dividerText, { color: theme.textTertiary }]}>or</ThemedText>
+          <View style={styles.altLoginSection}>
+            <ThemedText style={[styles.dividerText, { color: theme.textTertiary }]}>or</ThemedText>
+
+            {Platform.OS === "ios" ? (
               <AppleAuthentication.AppleAuthenticationButton
                 buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
                 buttonStyle={isDark ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
@@ -177,8 +213,41 @@ export default function RegisterScreen({ navigation }: Props) {
                 style={styles.appleButton}
                 onPress={handleAppleLogin}
               />
-            </View>
-          ) : null}
+            ) : null}
+
+            {showWalletInput ? (
+              <View style={styles.walletSection}>
+                <TextInput
+                  style={[styles.walletInput, { color: theme.text, borderColor: theme.border }]}
+                  value={walletInput}
+                  onChangeText={setWalletInput}
+                  placeholder="0x..."
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  placeholderTextColor={theme.textTertiary}
+                  editable={!isLoading}
+                  testID="input-wallet"
+                />
+                <Pressable
+                  style={[styles.walletButton, { backgroundColor: "#F6851B" }]}
+                  onPress={handleMetaMaskLogin}
+                  disabled={isLoading}
+                  testID="button-wallet-submit"
+                >
+                  <ThemedText style={[styles.walletButtonText, { color: "#fff" }]}>connect wallet</ThemedText>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                style={[styles.metamaskButton, { borderColor: theme.border }]}
+                onPress={handleMetaMaskLogin}
+                disabled={isLoading}
+                testID="button-metamask"
+              >
+                <ThemedText style={[styles.metamaskText, { color: "#F6851B" }]}>sign in with metamask</ThemedText>
+              </Pressable>
+            )}
+          </View>
 
           <View style={styles.loginRow}>
             <ThemedText style={{ color: theme.textTertiary }}>already have an account? </ThemedText>
@@ -233,9 +302,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "500",
   },
-  appleSection: {
+  altLoginSection: {
     alignItems: "center",
     marginTop: Spacing.xl,
+    width: "100%",
   },
   dividerText: {
     fontSize: 14,
@@ -246,6 +316,45 @@ const styles = StyleSheet.create({
   appleButton: {
     width: 240,
     height: 48,
+    marginBottom: Spacing.md,
+  },
+  metamaskButton: {
+    width: 240,
+    height: 48,
+    borderRadius: 8,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  metamaskText: {
+    fontSize: 16,
+    fontWeight: "500",
+  },
+  walletSection: {
+    width: "100%",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  walletInput: {
+    fontSize: 14,
+    fontWeight: "300",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    width: "100%",
+    borderWidth: 1,
+    borderRadius: 8,
+    textAlign: "center",
+  },
+  walletButton: {
+    width: 240,
+    height: 44,
+    borderRadius: 8,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  walletButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
   },
   loginRow: {
     flexDirection: "row",

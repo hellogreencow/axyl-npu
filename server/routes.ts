@@ -348,6 +348,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/auth/wallet", async (req: Request, res: Response) => {
+    try {
+      const { walletAddress, signature, message } = req.body;
+
+      if (!walletAddress) {
+        return res.status(400).json({ error: "wallet address required" });
+      }
+
+      const normalizedAddress = walletAddress.toLowerCase();
+
+      const [existingWalletUser] = await db.select().from(users).where(eq(users.walletAddress, normalizedAddress));
+      if (existingWalletUser) {
+        return res.json({
+          user: { id: existingWalletUser.id, username: existingWalletUser.username, email: existingWalletUser.email },
+        });
+      }
+
+      const shortAddr = normalizedAddress.slice(0, 6) + normalizedAddress.slice(-4);
+      let username = "wallet_" + shortAddr;
+
+      const existingUsername = await db.select().from(users).where(eq(users.username, username));
+      if (existingUsername.length > 0) {
+        username = username + "_" + Math.floor(Math.random() * 10000);
+      }
+
+      const [newUser] = await db.insert(users).values({
+        username,
+        email: null,
+        password: null,
+        walletAddress: normalizedAddress,
+      }).returning();
+
+      await db.insert(userCredits).values({
+        visitorId: newUser.id,
+        credits: "50",
+        subscriptionTier: "free",
+      });
+
+      res.status(201).json({
+        user: { id: newUser.id, username: newUser.username, email: newUser.email },
+      });
+    } catch (error) {
+      console.error("Wallet auth error:", error);
+      res.status(500).json({ error: "wallet sign in failed" });
+    }
+  });
+
   app.post("/api/auth/forgot-password", async (req: Request, res: Response) => {
     try {
       const { email } = req.body;
