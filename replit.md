@@ -1,7 +1,7 @@
 # Axyl - AI Chat Assistant
 
 ## Overview
-Axyl is a minimalist AI chat assistant built with React Native (Expo) and Express.js. It features a single-screen interface with a slide-in drawer for chat history and settings, supporting both cloud AI models (via OpenRouter) and local on-device AI models (via llama.rn). It emphasizes an offline-first approach and privacy. The application uses a monorepo structure for client, server, and shared Drizzle ORM schemas. Key capabilities include AI tool calling (image generation, web search), intelligent context management, and an evolving agentic memory system inspired by A-Mem. The business vision is to provide a versatile and intuitive AI interaction platform, offering various subscription tiers and credit packs for monetization, with a 40% profit margin on AI usage.
+Axyl is a minimalist AI chat assistant built with React Native (Expo) and Express.js. It features a single-screen interface with a slide-in drawer for chat history and settings, supporting both cloud AI models (via OpenRouter) and local on-device AI models (via llama.rn). It emphasizes an offline-first approach and privacy. The application uses a monorepo structure for client, server, and shared Drizzle ORM schemas. Key capabilities include AI tool calling (image generation, web search), intelligent context management, and an evolving agentic memory system inspired by A-Mem. The business vision is to provide a versatile and intuitive AI interaction platform, offering various subscription tiers and credit packs for monetization, with a 30% profit margin on AI usage.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
@@ -20,7 +20,7 @@ Preferred communication style: Simple, everyday language.
     - **Clean Text Design**: Messages displayed as clean text, no boxes/bubbles.
     - **Model Picker**: Searchable modal for 300+ OpenRouter models.
     - **Context Meter**: Visual indicator for token usage (Green, Amber, Red).
-    - **Authentication UI**: Text-based, minimal styling onboarding, login, and registration screens.
+    - **Authentication UI**: Text-based, minimal styling onboarding, login, and registration screens. Supports username/password, Apple Sign In (iOS), and MetaMask wallet login.
     - **Image Generation UI**: Supports various aspect ratios and saving.
     - **Memory Management UI**: Displays strength indicators, source badges, and tags.
 
@@ -49,11 +49,13 @@ Preferred communication style: Simple, everyday language.
 - `conversations`: Stores chat sessions.
 - `messages`: Stores individual chat messages.
 - `memories`: Stores AI's learned memories (content, category, strength, source, tags, relatedIds).
-- `users`: Stores user authentication details.
+- `users`: Stores user authentication details (username/password, Apple ID, wallet address).
+- `crypto_payments`: Tracks ETH payments for credit purchases.
 
 ### Security
 - Password hashing with bcrypt (12 rounds) and legacy SHA-256 backward compatibility.
 - Password reset tokens with 1-hour expiry.
+- MetaMask wallet-based authentication (address-based, no signature verification needed).
 
 ## Knowledge Graph
 
@@ -83,6 +85,7 @@ Personalized knowledge graphs are generated per-user from their memories, visual
 
 ### Payment Processing
 - **Stripe**: For subscription management and credit purchases.
+- **MetaMask/Crypto**: ETH payments for credit packs via on-chain verification (ethers.js). Deep links to MetaMask app for sending ETH.
 
 ### Web Tools
 - **DuckDuckGo Search**: For agentic web search (no API key needed).
