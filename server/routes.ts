@@ -443,6 +443,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/admin/set-credits", async (req: Request, res: Response) => {
+    try {
+      const { adminUsername, adminPassword, targetUsername, credits, subscriptionTier } = req.body;
+
+      if (!adminUsername || !adminPassword || !targetUsername) {
+        return res.status(400).json({ error: "missing fields" });
+      }
+
+      const [admin] = await db.select().from(users).where(eq(users.username, adminUsername.toLowerCase()));
+      if (!admin || !admin.password) {
+        return res.status(401).json({ error: "unauthorized" });
+      }
+
+      const adminPassMatch = await comparePassword(adminPassword, admin.password);
+      if (!adminPassMatch) {
+        return res.status(401).json({ error: "unauthorized" });
+      }
+
+      const [adminCredits] = await db.select().from(userCredits).where(eq(userCredits.visitorId, admin.id));
+      if (!adminCredits || adminCredits.subscriptionTier !== "unlimited") {
+        return res.status(403).json({ error: "not admin" });
+      }
+
+      const [targetUser] = await db.select().from(users).where(eq(users.username, targetUsername.toLowerCase()));
+      if (!targetUser) {
+        return res.status(404).json({ error: "target user not found" });
+      }
+
+      const updateData: Record<string, unknown> = { updatedAt: new Date() };
+      if (credits !== undefined) updateData.credits = credits.toString();
+      if (subscriptionTier) updateData.subscriptionTier = subscriptionTier;
+
+      await db.update(userCredits)
+        .set(updateData)
+        .where(eq(userCredits.visitorId, targetUser.id));
+
+      res.json({ success: true, targetUserId: targetUser.id });
+    } catch (error) {
+      console.error("Admin set-credits error:", error);
+      res.status(500).json({ error: "failed" });
+    }
+  });
+
   // File upload endpoint - supports multiple files, any type, up to 100MB each
   app.post("/api/upload", upload.array("files", 10), async (req: Request, res: Response) => {
     try {
