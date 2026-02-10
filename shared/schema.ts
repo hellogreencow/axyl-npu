@@ -56,7 +56,12 @@ export const memories = pgTable("memories", {
   userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }),
   content: text("content").notNull(),
   category: text("category").default("general"),
+  strength: integer("strength").default(1).notNull(),
+  source: text("source").default("extracted").notNull(),
+  tags: text("tags"),
+  relatedIds: text("related_ids"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
 export const mcpServers = pgTable("mcp_servers", {
@@ -84,6 +89,7 @@ export const insertMessageSchema = createInsertSchema(messages).omit({
 export const insertMemorySchema = createInsertSchema(memories).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
 });
 
 export const insertMcpServerSchema = createInsertSchema(mcpServers).omit({
