@@ -11,6 +11,7 @@ interface MarkdownTextProps {
   children: string;
   style?: TextStyle;
   onImagePress?: (imageUrl: string) => void;
+  selectable?: boolean;
 }
 
 const IMAGE_SIZE = 280;
@@ -31,7 +32,7 @@ function extractThinkingAndAnswer(text: string): { thinking: string | null; answ
   return { thinking, answer };
 }
 
-function MarkdownTextComponent({ children, style, onImagePress }: MarkdownTextProps) {
+function MarkdownTextComponent({ children, style, onImagePress, selectable }: MarkdownTextProps) {
   const { theme, isDark } = useTheme();
   const [showThinking, setShowThinking] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
@@ -124,7 +125,7 @@ function MarkdownTextComponent({ children, style, onImagePress }: MarkdownTextPr
       if (currentPos < block.start) {
         const segment = text.slice(currentPos, block.start);
         if (segment.trim()) {
-          elements.push(...parseTextSegment(segment, key, style, theme, imageRegex, onImagePress));
+          elements.push(...parseTextSegment(segment, key, style, theme, imageRegex, onImagePress, selectable));
           key += 10;
         }
       }
@@ -145,7 +146,7 @@ function MarkdownTextComponent({ children, style, onImagePress }: MarkdownTextPr
               </Pressable>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.codeScroll}>
-              <Text style={[styles.codeText, { color: isDark ? "#e6e6e6" : "#24292e" }]}>
+              <Text selectable={selectable} style={[styles.codeText, { color: isDark ? "#e6e6e6" : "#24292e" }]}>
                 {block.code}
               </Text>
             </ScrollView>
@@ -164,14 +165,14 @@ function MarkdownTextComponent({ children, style, onImagePress }: MarkdownTextPr
     if (currentPos < text.length) {
       const segment = text.slice(currentPos);
       if (segment.trim()) {
-        elements.push(...parseTextSegment(segment, key, style, theme, imageRegex, onImagePress));
+        elements.push(...parseTextSegment(segment, key, style, theme, imageRegex, onImagePress, selectable));
       }
     }
 
-    return elements.length > 0 ? elements : [<Text key={0} style={style}>{text}</Text>];
+    return elements.length > 0 ? elements : [<Text key={0} selectable={selectable} style={style}>{text}</Text>];
   };
   
-  const parseTextSegment = (segment: string, startKey: number, textStyle: TextStyle | undefined, themeColors: typeof theme, imageRegex: RegExp, imageHandler?: (url: string) => void): React.ReactNode[] => {
+  const parseTextSegment = (segment: string, startKey: number, textStyle: TextStyle | undefined, themeColors: typeof theme, imageRegex: RegExp, imageHandler?: (url: string) => void, isSelectable?: boolean): React.ReactNode[] => {
     const elements: React.ReactNode[] = [];
     let key = startKey;
     
@@ -192,25 +193,25 @@ function MarkdownTextComponent({ children, style, onImagePress }: MarkdownTextPr
             
             if (h3Match) {
               elements.push(
-                <Text key={key++} style={[textStyle, styles.heading3, { color: themeColors.text }]}>
+                <Text key={key++} selectable={isSelectable} style={[textStyle, styles.heading3, { color: themeColors.text }]}>
                   {h3Match[1]}
                 </Text>
               );
             } else if (h2Match) {
               elements.push(
-                <Text key={key++} style={[textStyle, styles.heading2, { color: themeColors.text }]}>
+                <Text key={key++} selectable={isSelectable} style={[textStyle, styles.heading2, { color: themeColors.text }]}>
                   {h2Match[1]}
                 </Text>
               );
             } else if (h1Match) {
               elements.push(
-                <Text key={key++} style={[textStyle, styles.heading1, { color: themeColors.text }]}>
+                <Text key={key++} selectable={isSelectable} style={[textStyle, styles.heading1, { color: themeColors.text }]}>
                   {h1Match[1]}
                 </Text>
               );
             } else {
               elements.push(
-                <Text key={key++} style={textStyle}>
+                <Text key={key++} selectable={isSelectable} style={textStyle}>
                   {parseInlineMarkdown(line, textStyle, themeColors)}
                 </Text>
               );
@@ -309,7 +310,7 @@ function MarkdownTextComponent({ children, style, onImagePress }: MarkdownTextPr
     return elements.length > 0 ? elements : [text];
   };
 
-  const parsedContent = useMemo(() => parseContent(answer), [answer, theme, isDark, copiedIndex]);
+  const parsedContent = useMemo(() => parseContent(answer), [answer, theme, isDark, copiedIndex, selectable]);
 
   return (
     <View>
@@ -331,7 +332,7 @@ function MarkdownTextComponent({ children, style, onImagePress }: MarkdownTextPr
       
       {thinking && showThinking ? (
         <View style={[styles.thinkingContent, { backgroundColor: theme.backgroundSecondary }]}>
-          <Text style={[styles.thinkingText, { color: theme.textSecondary }]}>
+          <Text selectable={selectable} style={[styles.thinkingText, { color: theme.textSecondary }]}>
             {thinking}
           </Text>
         </View>

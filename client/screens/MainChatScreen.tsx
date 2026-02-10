@@ -77,7 +77,7 @@ const MessageItem = React.memo(
           onLongPress={() => onLongPress(item.content)}
           delayLongPress={400}
         >
-          <ThemedText style={[styles.messageText, { color: theme.textSecondary }]}>
+          <ThemedText selectable style={[styles.messageText, { color: theme.textSecondary }]}>
             {item.content}
           </ThemedText>
         </Pressable>
@@ -95,6 +95,7 @@ const MessageItem = React.memo(
             <MarkdownText 
               style={{ ...styles.messageText, color: theme.text }}
               onImagePress={onImagePress}
+              selectable
             >
               {item.content}
             </MarkdownText>
@@ -112,6 +113,7 @@ const MessageItem = React.memo(
         <MarkdownText 
           style={{ ...styles.messageText, color: theme.text }}
           onImagePress={onImagePress}
+          selectable
         >
           {item.content}
         </MarkdownText>
