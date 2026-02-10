@@ -15,7 +15,12 @@ interface Memory {
   id: number;
   content: string;
   category: string | null;
+  strength: number;
+  source: string;
+  tags: string | null;
+  relatedIds: string | null;
   createdAt: string;
+  updatedAt: string;
 }
 
 export function MemoryScreen() {
@@ -95,27 +100,33 @@ export function MemoryScreen() {
 
   const getCategorySymbol = (category: string | null): string => {
     switch (category) {
-      case "user_preference":
-        return "*";
-      case "fact":
-        return "!";
-      case "context":
-        return ">";
-      default:
-        return "-";
+      case "personality": return "~";
+      case "preference": return "*";
+      case "user_preference": return "*";
+      case "fact": return "!";
+      case "relationship": return "&";
+      case "skill": return "#";
+      case "goal": return ">";
+      case "interest": return "+";
+      case "context": return "?";
+      case "opinion": return "^";
+      default: return "-";
     }
   };
 
   const getCategoryColor = (category: string | null) => {
     switch (category) {
-      case "user_preference":
-        return theme.destructive;
-      case "fact":
-        return theme.infoText;
-      case "context":
-        return theme.primaryAccent;
-      default:
-        return theme.textSecondary;
+      case "personality": return theme.primaryAccent;
+      case "preference": 
+      case "user_preference": return theme.destructive;
+      case "fact": return theme.infoText;
+      case "relationship": return "#E879F9";
+      case "skill": return "#34D399";
+      case "goal": return "#FBBF24";
+      case "interest": return "#60A5FA";
+      case "context": return theme.textSecondary;
+      case "opinion": return "#FB923C";
+      default: return theme.textTertiary;
     }
   };
 
@@ -136,19 +147,38 @@ export function MemoryScreen() {
 
   const getCategoryLabel = (category: string | null) => {
     switch (category) {
-      case "user_preference":
-        return "preference";
-      case "fact":
-        return "fact";
-      case "context":
-        return "context";
-      default:
-        return category || "general";
+      case "personality": return "personality";
+      case "preference":
+      case "user_preference": return "preference";
+      case "fact": return "fact";
+      case "relationship": return "relationship";
+      case "skill": return "skill";
+      case "goal": return "goal";
+      case "interest": return "interest";
+      case "context": return "context";
+      case "opinion": return "opinion";
+      default: return category || "general";
+    }
+  };
+
+  const getStrengthDots = (strength: number): string => {
+    const capped = Math.min(strength, 5);
+    return "|".repeat(capped);
+  };
+
+  const getSourceLabel = (source: string): string => {
+    switch (source) {
+      case "extracted": return "auto";
+      case "manual": return "manual";
+      case "consolidated": return "merged";
+      case "imported": return "imported";
+      default: return source;
     }
   };
 
   const stats = {
     total: memories.length,
+    totalStrength: memories.reduce((sum, m) => sum + (m.strength || 1), 0),
     byCategory: memories.reduce((acc, m) => {
       const cat = m.category || "general";
       acc[cat] = (acc[cat] || 0) + 1;
@@ -158,6 +188,7 @@ export function MemoryScreen() {
 
   const renderMemory = ({ item }: { item: Memory }) => {
     const categoryColor = getCategoryColor(item.category);
+    const tags = item.tags ? JSON.parse(item.tags) as string[] : [];
     
     return (
       <View style={styles.memoryRow}>
@@ -169,8 +200,14 @@ export function MemoryScreen() {
             <ThemedText style={{ color: categoryColor, fontSize: 11 }}>
               {getCategoryLabel(item.category)}
             </ThemedText>
+            <ThemedText style={{ color: theme.primaryAccent, fontSize: 10, letterSpacing: 1 }}>
+              {getStrengthDots(item.strength)}
+            </ThemedText>
+            <ThemedText style={{ color: theme.textTertiary, fontSize: 10 }}>
+              {getSourceLabel(item.source)}
+            </ThemedText>
             <ThemedText style={{ color: theme.textTertiary, fontSize: 11 }}>
-              {formatDate(item.createdAt)}
+              {formatDate(item.updatedAt || item.createdAt)}
             </ThemedText>
             <Pressable onPress={() => handleDeleteMemory(item)} hitSlop={8}>
               <ThemedText style={{ color: theme.textTertiary, fontSize: 11 }}>[x]</ThemedText>
@@ -179,6 +216,15 @@ export function MemoryScreen() {
           <ThemedText style={{ marginTop: 2 }} numberOfLines={3}>
             {item.content}
           </ThemedText>
+          {tags.length > 0 ? (
+            <View style={styles.tagsRow}>
+              {tags.slice(0, 4).map((tag, i) => (
+                <ThemedText key={i} style={{ color: theme.textTertiary, fontSize: 10 }}>
+                  #{tag}
+                </ThemedText>
+              ))}
+            </View>
+          ) : null}
         </View>
       </View>
     );
@@ -211,15 +257,11 @@ export function MemoryScreen() {
             {memories.length > 0 ? (
               <View style={styles.statsRow}>
                 <ThemedText style={{ color: theme.textSecondary, fontSize: 12 }}>
-                  {stats.total} total
-                </ThemedText>
-                <ThemedText style={{ color: theme.textTertiary, fontSize: 12 }}>|</ThemedText>
-                <ThemedText style={{ color: theme.destructive, fontSize: 12 }}>
-                  {stats.byCategory.user_preference || 0} prefs
+                  {stats.total} memories
                 </ThemedText>
                 <ThemedText style={{ color: theme.textTertiary, fontSize: 12 }}>|</ThemedText>
                 <ThemedText style={{ color: theme.primaryAccent, fontSize: 12 }}>
-                  {stats.byCategory.general || 0} general
+                  strength: {stats.totalStrength}
                 </ThemedText>
               </View>
             ) : null}
@@ -250,10 +292,10 @@ export function MemoryScreen() {
                 // no memories yet
               </ThemedText>
               <ThemedText style={{ color: theme.textTertiary, fontSize: 12, marginTop: Spacing.xs }}>
-                // as you chat, important information
+                // axyl continuously learns from every conversation
               </ThemedText>
               <ThemedText style={{ color: theme.textTertiary, fontSize: 12 }}>
-                // will be automatically remembered here
+                // memories evolve, strengthen, and consolidate over time
               </ThemedText>
             </View>
           )
@@ -304,5 +346,11 @@ const styles = StyleSheet.create({
   },
   emptyState: {
     paddingVertical: Spacing.lg,
+  },
+  tagsRow: {
+    flexDirection: "row" as const,
+    gap: Spacing.xs,
+    marginTop: 3,
+    flexWrap: "wrap" as const,
   },
 });
