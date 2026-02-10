@@ -557,6 +557,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/pricing", (_req: Request, res: Response) => {
+    res.json({
+      subscriptions: SUBSCRIPTION_TIERS.map(t => ({
+        name: t.name,
+        displayName: t.displayName,
+        price: t.priceMonthly,
+        appStorePrice: t.appStorePriceMonthly,
+        credits: t.creditsMonthly,
+        features: t.features,
+        hasVideoAccess: t.hasVideoAccess,
+      })),
+      creditPacks: CREDIT_PACKS,
+      models: {
+        chat: CHAT_MODELS,
+        image: IMAGE_MODELS,
+        video: VIDEO_MODELS,
+      },
+    });
+  });
+
   app.get("/api/conversations", async (req: Request, res: Response) => {
     try {
       const userId = req.query.userId as string;
