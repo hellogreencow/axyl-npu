@@ -14,7 +14,7 @@ import {
   Dimensions,
   Modal,
 } from "react-native";
-import Animated, { FadeIn, SlideInDown, SlideOutDown, FadeOut, Layout, useAnimatedStyle, interpolate, Extrapolation } from "react-native-reanimated";
+import Animated, { FadeIn, SlideInDown, SlideOutDown, FadeOut, Layout, useAnimatedStyle, interpolate, Extrapolation, runOnJS, useSharedValue } from "react-native-reanimated";
 import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
@@ -251,16 +251,21 @@ export default function MainChatScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, []);
 
+  const edgeSwipeStartX = useSharedValue(0);
+
+  const openDrawerFromSwipe = useCallback(() => {
+    setDrawerOpen(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
+
   const edgeSwipeGesture = Gesture.Pan()
-    .activeOffsetX(20)
+    .activeOffsetX(15)
     .onStart((event) => {
-      if (event.x < 30 && !drawerOpen) {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      }
+      edgeSwipeStartX.value = event.absoluteX - event.translationX;
     })
     .onEnd((event) => {
-      if (event.x < 50 && event.translationX > 50 && !drawerOpen) {
-        setDrawerOpen(true);
+      if (edgeSwipeStartX.value < 40 && event.translationX > 40 && !drawerOpen) {
+        runOnJS(openDrawerFromSwipe)();
       }
     });
 
