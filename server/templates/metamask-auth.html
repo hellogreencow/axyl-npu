@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>axyl - connect wallet</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a0a;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .container {
+      text-align: center;
+      max-width: 380px;
+      width: 100%;
+    }
+    .logo {
+      font-size: 36px;
+      font-weight: 200;
+      letter-spacing: 6px;
+      margin-bottom: 48px;
+      opacity: 0.9;
+    }
+    .status {
+      font-size: 16px;
+      font-weight: 300;
+      color: #999;
+      margin-bottom: 32px;
+      min-height: 24px;
+    }
+    .connect-btn {
+      background: #F6851B;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 16px 48px;
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      max-width: 280px;
+      transition: opacity 0.2s;
+    }
+    .connect-btn:hover { opacity: 0.9; }
+    .connect-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .error {
+      color: #ff6b6b;
+      font-size: 14px;
+      margin-top: 16px;
+      font-weight: 400;
+    }
+    .success {
+      color: #51cf66;
+      font-size: 14px;
+      margin-top: 16px;
+    }
+    .address {
+      font-size: 13px;
+      color: #666;
+      margin-top: 12px;
+      word-break: break-all;
+      font-family: monospace;
+    }
+    .no-metamask {
+      margin-top: 24px;
+    }
+    .no-metamask a {
+      color: #F6851B;
+      text-decoration: none;
+      font-size: 14px;
+    }
+    .spinner {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="logo">axyl</div>
+    <div class="status" id="status">connect your wallet to sign in</div>
+    <button class="connect-btn" id="connectBtn" onclick="connectWallet()">
+      connect metamask
+    </button>
+    <div id="message"></div>
+    <div id="noMetamask" class="no-metamask" style="display:none;">
+      <a href="https://metamask.io/download/" target="_blank">install metamask</a>
+    </div>
+  </div>
+
+  <script>
+    const redirectScheme = '{{REDIRECT_SCHEME}}';
+    const redirectUrl = '{{REDIRECT_URL}}';
+    const serverUrl = '{{SERVER_URL}}';
+
+    async function connectWallet() {
+      const btn = document.getElementById('connectBtn');
+      const status = document.getElementById('status');
+      const message = document.getElementById('message');
+
+      if (typeof window.ethereum === 'undefined') {
+        document.getElementById('noMetamask').style.display = 'block';
+        message.innerHTML = '<div class="error">metamask not detected in this browser</div>';
+
+        const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+        if (isMobile) {
+          const currentUrl = window.location.href;
+          const metamaskDeepLink = 'https://metamask.app.link/dapp/' + currentUrl.replace(/^https?:\/\//, '');
+          message.innerHTML = '<div class="error">opening metamask app...</div>';
+          window.location.href = metamaskDeepLink;
+        }
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>connecting...';
+      status.textContent = 'approve the connection in metamask';
+      message.innerHTML = '';
+
+      try {
+        const accounts = await window.ethereum.request({
+          method: 'eth_requestAccounts'
+        });
+
+        if (!accounts || accounts.length === 0) {
+          throw new Error('no accounts returned');
+        }
+
+        const walletAddress = accounts[0];
+        status.textContent = 'signing in...';
+
+        const response = await fetch(serverUrl + '/api/auth/wallet', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ walletAddress })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'authentication failed');
+        }
+
+        status.textContent = 'connected!';
+        message.innerHTML = '<div class="success">wallet connected successfully</div>' +
+          '<div class="address">' + walletAddress + '</div>';
+        btn.innerHTML = 'connected';
+
+        const resultData = encodeURIComponent(JSON.stringify({
+          user: data.user,
+          walletAddress: walletAddress
+        }));
+
+        if (redirectUrl) {
+          setTimeout(() => {
+            window.location.href = redirectUrl + '?metamask_auth=' + resultData;
+          }, 800);
+        } else if (redirectScheme && redirectScheme !== '{{REDIRECT_SCHEME}}') {
+          setTimeout(() => {
+            window.location.href = redirectScheme + '://metamask-auth?data=' + resultData;
+          }, 800);
+        }
+
+      } catch (err) {
+        console.error('Connection error:', err);
+        btn.disabled = false;
+        btn.innerHTML = 'connect metamask';
+        status.textContent = 'connect your wallet to sign in';
+
+        if (err.code === 4001) {
+          message.innerHTML = '<div class="error">connection request was rejected</div>';
+        } else {
+          message.innerHTML = '<div class="error">' + (err.message || 'connection failed') + '</div>';
+        }
+      }
+    }
+
+    window.addEventListener('load', () => {
+      if (typeof window.ethereum !== 'undefined') {
+        document.getElementById('status').textContent = 'metamask detected - tap to connect';
+      }
+    });
+  </script>
+</body>
+</html>

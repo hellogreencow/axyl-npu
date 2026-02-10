@@ -205,6 +205,32 @@ function configureExpoAndLanding(app: express.Application) {
     next();
   });
 
+  const metamaskTemplatePath = path.resolve(
+    process.cwd(),
+    "server",
+    "templates",
+    "metamask-auth.html",
+  );
+  const metamaskTemplate = fs.readFileSync(metamaskTemplatePath, "utf-8");
+
+  app.get("/auth/metamask", (req: Request, res: Response) => {
+    const forwardedProto = req.header("x-forwarded-proto");
+    const protocol = forwardedProto || req.protocol || "https";
+    const forwardedHost = req.header("x-forwarded-host");
+    const host = forwardedHost || req.get("host");
+    const serverUrl = `${protocol}://${host}`;
+    const redirectUrl = (req.query.redirect as string) || "";
+    const scheme = (req.query.scheme as string) || "axyl";
+
+    const html = metamaskTemplate
+      .replace(/\{\{SERVER_URL\}\}/g, serverUrl)
+      .replace(/\{\{REDIRECT_URL\}\}/g, redirectUrl)
+      .replace(/\{\{REDIRECT_SCHEME\}\}/g, scheme);
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.status(200).send(html);
+  });
+
   app.use("/assets", express.static(path.resolve(process.cwd(), "assets")));
   app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
   app.use(express.static(path.resolve(process.cwd(), "static-build")));
