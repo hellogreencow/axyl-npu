@@ -15,7 +15,7 @@ import {
   Modal,
 } from "react-native";
 import Animated, { FadeIn, SlideInDown, SlideOutDown, FadeOut, Layout, useAnimatedStyle, interpolate, Extrapolation, runOnJS, useSharedValue } from "react-native-reanimated";
-import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
@@ -175,6 +175,10 @@ export default function MainChatScreen() {
       paddingBottom: bottomPadding,
     };
   });
+
+  const keyboardTranslateStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: keyboardHeight.value }],
+  }));
 
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
@@ -699,11 +703,7 @@ export default function MainChatScreen() {
         />
       ) : null}
 
-      <KeyboardAvoidingView 
-        style={styles.keyboardView} 
-        behavior="padding"
-        keyboardVerticalOffset={0}
-      >
+      <Animated.View style={[styles.keyboardView, keyboardTranslateStyle]}>
         {messages.length > 0 ? (
           <FlatList
             ref={flatListRef}
@@ -847,7 +847,7 @@ export default function MainChatScreen() {
             </View>
           </Animated.View>
         )}
-      </KeyboardAvoidingView>
+      </Animated.View>
 
       <View style={[styles.headerOverlay, { height: totalHeaderHeight + 24 }]} pointerEvents="box-none">
         <MaskedView
