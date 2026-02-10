@@ -269,6 +269,7 @@ function NodeTooltip({ node, theme, nx, ny, nodeSize }: { node: PositionedNode; 
           fontSize={i === 0 ? 9 : 10}
           fill={i === 0 ? theme.textTertiary : theme.text}
           fontWeight={i === 1 ? "600" : "normal"}
+          fontFamily={i === 1 ? "Manrope_600SemiBold" : "Manrope_400Regular"}
         >
           {line}
         </SvgText>
@@ -555,7 +556,7 @@ export function KnowledgeGraphScreen() {
                         fontSize={node.type === "user" ? 12 : 10}
                         fill={theme.textSecondary}
                         textAnchor="middle"
-                        fontWeight={node.type === "user" ? "bold" : "normal"}
+                        fontFamily={node.type === "user" ? "Manrope_600SemiBold" : "Manrope_400Regular"}
                       >
                         {node.label}
                       </SvgText>
