@@ -326,6 +326,7 @@ export default function MainChatScreen() {
           provider: "local",
           model: selectedModel.replace("local:", ""),
           systemPrompt: settings.customSystemPrompt,
+          userId: user?.id,
         });
 
         await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
@@ -337,6 +338,17 @@ export default function MainChatScreen() {
             skipAI: true,
           }),
         });
+
+        if (user?.id) {
+          fetch(`${getApiUrl()}/api/memories/extract`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              messages: existingMessages.map(m => ({ role: m.role, content: m.content })),
+              userId: user.id,
+            }),
+          }).catch(() => {});
+        }
 
         await refetchConversation();
         setOptimisticMessage(null);

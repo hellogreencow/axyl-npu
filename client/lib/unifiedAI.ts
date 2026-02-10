@@ -19,6 +19,19 @@ import {
 } from "./pluginSystem";
 import { getApiUrl } from "./query-client";
 
+async function fetchServerMemories(userId: string, context: string): Promise<string> {
+  try {
+    const params = new URLSearchParams({ userId, context: context.slice(0, 200) });
+    const response = await fetch(new URL(`/api/memories/relevant?${params}`, getApiUrl()).toString());
+    if (!response.ok) return "";
+    const memories = await response.json();
+    if (!Array.isArray(memories) || memories.length === 0) return "";
+    return `\nThings I remember about you:\n${memories.map((m: any) => `- ${m.content}`).join('\n')}`;
+  } catch {
+    return "";
+  }
+}
+
 export type AIProvider = "apple" | "local" | "cloud";
 
 export interface AIMessage {
@@ -42,6 +55,7 @@ export interface GenerationOptions {
   useTools?: boolean;
   maxTokens?: number;
   temperature?: number;
+  userId?: string;
 }
 
 export interface GenerationResult {
@@ -131,9 +145,16 @@ export async function generateResponse(
   if (options.useMemory !== false) {
     const lastUserMessage = messages.filter(m => m.role === "user").pop();
     if (lastUserMessage) {
-      const context = await getRelevantContext(lastUserMessage.content);
-      if (context) {
-        systemPrompt = `${systemPrompt}\n\n${context}`;
+      if (options.userId) {
+        const serverContext = await fetchServerMemories(options.userId, lastUserMessage.content);
+        if (serverContext) {
+          systemPrompt = `${systemPrompt}\n${serverContext}`;
+        }
+      } else {
+        const context = await getRelevantContext(lastUserMessage.content);
+        if (context) {
+          systemPrompt = `${systemPrompt}\n\n${context}`;
+        }
       }
     }
   }
