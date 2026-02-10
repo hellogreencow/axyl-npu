@@ -154,6 +154,20 @@ export const modelPricing = pgTable("model_pricing", {
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
+export const cryptoPayments = pgTable("crypto_payments", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }),
+  walletAddress: text("wallet_address").notNull(),
+  txHash: text("tx_hash").unique(),
+  network: text("network").default("ethereum").notNull(),
+  amountWei: text("amount_wei").notNull(),
+  amountEth: text("amount_eth").notNull(),
+  creditsRequested: integer("credits_requested").notNull(),
+  status: text("status").default("pending").notNull(),
+  verifiedAt: timestamp("verified_at"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
 export const insertSubscriptionTierSchema = createInsertSchema(subscriptionTiers).omit({ id: true, createdAt: true });
 export const insertUserCreditsSchema = createInsertSchema(userCredits).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertCreditTransactionSchema = createInsertSchema(creditTransactions).omit({ id: true, createdAt: true });
