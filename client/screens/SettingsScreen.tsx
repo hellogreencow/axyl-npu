@@ -452,9 +452,11 @@ export default function SettingsScreen() {
               maximumValue={360}
               value={backgroundHue}
               onValueChange={handleBackgroundHueChange}
-              minimumTrackTintColor={settings.customBackground || theme.backgroundRoot}
-              maximumTrackTintColor={theme.backgroundSecondary}
-              thumbTintColor={settings.customBackground || "#333"}
+              {...(Platform.OS !== "ios" ? {
+                minimumTrackTintColor: settings.customBackground || theme.backgroundRoot,
+                maximumTrackTintColor: theme.backgroundSecondary,
+                thumbTintColor: settings.customBackground || "#333",
+              } : {})}
             />
           </View>
         </>
@@ -472,9 +474,11 @@ export default function SettingsScreen() {
           value={accentHue}
           onValueChange={handleAccentHueChange}
           onSlidingComplete={handleAccentSlidingComplete}
-          minimumTrackTintColor={currentAccentColor}
-          maximumTrackTintColor={theme.backgroundSecondary}
-          thumbTintColor={currentAccentColor}
+          {...(Platform.OS !== "ios" ? {
+            minimumTrackTintColor: currentAccentColor,
+            maximumTrackTintColor: theme.backgroundSecondary,
+            thumbTintColor: currentAccentColor,
+          } : {})}
         />
       </View>
 
@@ -492,9 +496,11 @@ export default function SettingsScreen() {
             setTextLightness(v);
             handleTextChange(textHue, v);
           }}
-          minimumTrackTintColor={theme.textSecondary}
-          maximumTrackTintColor={theme.backgroundSecondary}
-          thumbTintColor={currentTextColor}
+          {...(Platform.OS !== "ios" ? {
+            minimumTrackTintColor: theme.textSecondary,
+            maximumTrackTintColor: theme.backgroundSecondary,
+            thumbTintColor: currentTextColor,
+          } : {})}
         />
       </View>
 
@@ -551,9 +557,11 @@ export default function SettingsScreen() {
             maximumValue={100}
             value={blurAmount}
             onValueChange={handleBlurChange}
-            minimumTrackTintColor={theme.primaryAccent}
-            maximumTrackTintColor={theme.backgroundSecondary}
-            thumbTintColor={theme.primaryAccent}
+            {...(Platform.OS !== "ios" ? {
+              minimumTrackTintColor: theme.primaryAccent,
+              maximumTrackTintColor: theme.backgroundSecondary,
+              thumbTintColor: theme.primaryAccent,
+            } : {})}
           />
           
           <View style={styles.backgroundButtonRow}>

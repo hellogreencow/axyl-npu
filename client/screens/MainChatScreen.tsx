@@ -958,7 +958,7 @@ const styles = StyleSheet.create({
     left: "50%",
     marginTop: -100,
     marginLeft: -100,
-    opacity: 0.04,
+    opacity: 0.15,
     zIndex: 0,
   },
   customBackgroundImage: {
