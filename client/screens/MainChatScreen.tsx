@@ -949,15 +949,31 @@ export default function MainChatScreen() {
                 onPress={async () => {
                   if (selectedImageUrl) {
                     try {
-                      if (Platform.OS === "ios") {
-                        const filename = `axyl-image-${Date.now()}.png`;
-                        const fileUri = FileSystem.cacheDirectory + filename;
-                        const download = await FileSystem.downloadAsync(selectedImageUrl, fileUri);
-                        await Share.share({ url: download.uri });
-                      } else {
-                        await Share.share({ message: selectedImageUrl });
+                      if (Platform.OS === "web") {
+                        await Clipboard.setStringAsync(selectedImageUrl);
+                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                        Alert.alert("Copied", "Image URL copied to clipboard.");
+                        return;
                       }
+                      const MediaLibrary = await import("expo-media-library");
+                      const { status } = await MediaLibrary.requestPermissionsAsync();
+                      if (status !== "granted") {
+                        Alert.alert("Permission needed", "Please allow access to save images.");
+                        return;
+                      }
+                      const filename = `axyl-image-${Date.now()}.png`;
+                      const fileUri = FileSystem.cacheDirectory + filename;
+                      if (selectedImageUrl.startsWith("data:image")) {
+                        const base64Data = selectedImageUrl.split(",")[1];
+                        await FileSystem.writeAsStringAsync(fileUri, base64Data, {
+                          encoding: FileSystem.EncodingType.Base64,
+                        });
+                      } else {
+                        await FileSystem.downloadAsync(selectedImageUrl, fileUri);
+                      }
+                      await MediaLibrary.saveToLibraryAsync(fileUri);
                       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                      Alert.alert("Saved", "Image saved to your photo library.");
                     } catch (e) {
                       Alert.alert("Error", "Could not save image");
                     }
