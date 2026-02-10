@@ -26,7 +26,7 @@ export interface UseLocalModelsReturn {
   refreshDownloadedModels: () => Promise<void>;
   downloadModelById: (modelId: string) => Promise<void>;
   deleteModelById: (modelId: string) => Promise<void>;
-  selectModel: (modelId: string) => Promise<void>;
+  selectModel: (modelId: string) => Promise<boolean>;
   loadSelectedModel: () => Promise<boolean>;
   generate: (messages: ChatMessage[], onToken?: (token: string) => void) => Promise<string>;
   unloadModel: () => Promise<void>;
@@ -68,10 +68,22 @@ export function useLocalModels(): UseLocalModelsReturn {
 
   useEffect(() => {
     refreshDownloadedModels();
-    loadSelectedModelFromStorage();
-    llamaService.checkAvailability().then(() => {
+    const initModel = async () => {
+      await loadSelectedModelFromStorage();
+      const available = await llamaService.checkAvailability();
       setServiceStatus(llamaService.getStatus());
-    });
+      if (available) {
+        const storedId = await AsyncStorage.getItem(SELECTED_LOCAL_MODEL_KEY);
+        if (storedId) {
+          const model = LOCAL_MODELS.find((m) => m.id === storedId);
+          if (model && await isModelDownloaded(model)) {
+            await llamaService.loadModel(model);
+            setServiceStatus(llamaService.getStatus());
+          }
+        }
+      }
+    };
+    initModel();
   }, [refreshDownloadedModels, loadSelectedModelFromStorage]);
 
   const downloadModelById = useCallback(async (modelId: string) => {
@@ -110,12 +122,21 @@ export function useLocalModels(): UseLocalModelsReturn {
     setServiceStatus(llamaService.getStatus());
   }, [refreshDownloadedModels, selectedModel]);
 
-  const selectModel = useCallback(async (modelId: string) => {
+  const selectModel = useCallback(async (modelId: string): Promise<boolean> => {
     const model = LOCAL_MODELS.find((m) => m.id === modelId);
     if (!model) throw new Error("Model not found");
 
     setSelectedModel(model);
     await AsyncStorage.setItem(SELECTED_LOCAL_MODEL_KEY, modelId);
+
+    try {
+      const success = await llamaService.loadModel(model);
+      setServiceStatus(llamaService.getStatus());
+      return success;
+    } catch (error) {
+      setServiceStatus(llamaService.getStatus());
+      return false;
+    }
   }, []);
 
   const loadSelectedModel = useCallback(async (): Promise<boolean> => {

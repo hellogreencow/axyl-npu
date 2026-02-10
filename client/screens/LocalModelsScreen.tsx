@@ -43,7 +43,9 @@ function ModelCard({
   model,
   isDownloaded,
   isSelected,
+  isLoaded,
   isDownloading,
+  isSelectLoading,
   downloadProgress,
   isRecommended,
   onDownload,
@@ -53,7 +55,9 @@ function ModelCard({
   model: LocalModelConfig;
   isDownloaded: boolean;
   isSelected: boolean;
+  isLoaded: boolean;
   isDownloading: boolean;
+  isSelectLoading: boolean;
   downloadProgress: number;
   isRecommended: boolean;
   onDownload: () => void;
@@ -107,7 +111,12 @@ function ModelCard({
           </View>
         ) : isDownloaded ? (
           <View style={styles.downloadedActions}>
-            {isSelected ? (
+            {isSelectLoading ? (
+              <View style={[styles.actionButton, { backgroundColor: theme.link }]}>
+                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ThemedText type="small" style={{ color: "#FFFFFF", marginLeft: 6, fontWeight: "600" }}>Loading...</ThemedText>
+              </View>
+            ) : isSelected && isLoaded ? (
               <View style={[styles.selectedBadge, { backgroundColor: theme.localIndicator }]}>
                 <Feather name="check" size={14} color="#FFFFFF" />
                 <ThemedText type="small" style={{ color: "#FFFFFF", marginLeft: 4, fontWeight: "600" }}>Active Model</ThemedText>
@@ -151,10 +160,9 @@ export default function LocalModelsScreen() {
     downloadModelById,
     deleteModelById,
     selectModel,
-    loadSelectedModel,
   } = useLocalModels();
 
-  const [isLoading, setIsLoading] = useState(false);
+  const [loadingModelId, setLoadingModelId] = useState<string | null>(null);
 
   const deviceRAM = getDeviceRAM();
 
@@ -209,27 +217,18 @@ export default function LocalModelsScreen() {
 
   const handleSelect = async (modelId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await selectModel(modelId);
-  };
-
-  const handleLoadModel = async () => {
-    if (!selectedModel) return;
-    
-    setIsLoading(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    
+    setLoadingModelId(modelId);
     try {
-      const success = await loadSelectedModel();
+      const success = await selectModel(modelId);
       if (success) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        Alert.alert("Model Loaded", `${selectedModel.name} is now ready for offline chat!`);
       } else {
         Alert.alert("Failed to Load", serviceStatus.error || "Could not load the model");
       }
     } catch (error) {
       Alert.alert("Error", error instanceof Error ? error.message : "Unknown error");
     } finally {
-      setIsLoading(false);
+      setLoadingModelId(null);
     }
   };
 
@@ -245,7 +244,9 @@ export default function LocalModelsScreen() {
         model={item}
         isDownloaded={isDownloadedModel}
         isSelected={isSelectedModel}
+        isLoaded={isSelectedModel && serviceStatus.isLoaded}
         isDownloading={downloading}
+        isSelectLoading={loadingModelId === item.id}
         downloadProgress={progress}
         isRecommended={isRecommended}
         onDownload={() => handleDownload(item.id)}
@@ -303,37 +304,6 @@ export default function LocalModelsScreen() {
                 <ThemedText type="small" style={{ color: theme.cloudIndicator, marginLeft: Spacing.sm, flex: 1 }}>
                   local ai requires a development build
                 </ThemedText>
-              </View>
-            ) : null}
-
-            {selectedModel && serviceStatus.isAvailable ? (
-              <View style={styles.loadSection}>
-                <View style={[styles.selectedModelBox, { backgroundColor: theme.backgroundDefault }]}>
-                  <View style={[styles.statusDot, { backgroundColor: serviceStatus.isLoaded ? theme.localIndicator : theme.textSecondary }]} />
-                  <View style={{ flex: 1 }}>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>selected model</ThemedText>
-                    <ThemedText type="body" style={{ fontWeight: "600" }}>{selectedModel.name}</ThemedText>
-                  </View>
-                  <Pressable
-                    onPress={handleLoadModel}
-                    disabled={isLoading || serviceStatus.isLoaded}
-                    style={[
-                      styles.loadButton,
-                      { backgroundColor: serviceStatus.isLoaded ? theme.localIndicator : theme.link },
-                    ]}
-                  >
-                    {isLoading ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <>
-                        <Feather name={serviceStatus.isLoaded ? "check" : "play"} size={16} color="#FFFFFF" />
-                        <ThemedText type="small" style={{ color: "#FFFFFF", marginLeft: 6, fontWeight: "600" }}>
-                          {serviceStatus.isLoaded ? "loaded" : "load"}
-                        </ThemedText>
-                      </>
-                    )}
-                  </Pressable>
-                </View>
               </View>
             ) : null}
 
@@ -468,28 +438,6 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     marginTop: Spacing.lg,
-  },
-  loadSection: {
-    marginTop: Spacing.xl,
-  },
-  selectedModelBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: Spacing.lg,
-    borderRadius: BorderRadius.sm,
-  },
-  statusDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: Spacing.md,
-  },
-  loadButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.full,
   },
   sectionLabel: {
     fontWeight: "600",

@@ -374,15 +374,47 @@ export default function MainChatScreen() {
       if (isLocalModel && !isSpecialRequest) {
         const localStatus = llamaService.getStatus();
         if (!localStatus.isLoaded) {
-          Alert.alert(
-            "No Model Loaded",
-            "Please load a model first from the Local Models screen before sending messages.",
-          );
-          setIsLoading(false);
-          setLoadingAction(null);
-          setPendingMessage("");
-          setOptimisticMessage(null);
-          return;
+          try {
+            const AsyncStorageMod = (await import("@react-native-async-storage/async-storage")).default;
+            const storedId = await AsyncStorageMod.getItem("@jarvis/selected_local_model");
+            if (storedId) {
+              const { LOCAL_MODELS, isModelDownloaded } = await import("@/lib/localLLM");
+              const model = LOCAL_MODELS.find((m) => m.id === storedId);
+              if (model && await isModelDownloaded(model)) {
+                const loaded = await llamaService.loadModel(model);
+                if (!loaded) {
+                  const status = llamaService.getStatus();
+                  Alert.alert("Failed to Load Model", status.error || "Could not load the local model. Please try again from the Local Models screen.");
+                  setIsLoading(false);
+                  setLoadingAction(null);
+                  setPendingMessage("");
+                  setOptimisticMessage(null);
+                  return;
+                }
+              } else {
+                Alert.alert("No Model Available", "Please download and select a model from the Local Models screen.");
+                setIsLoading(false);
+                setLoadingAction(null);
+                setPendingMessage("");
+                setOptimisticMessage(null);
+                return;
+              }
+            } else {
+              Alert.alert("No Model Selected", "Please select a model from the Local Models screen.");
+              setIsLoading(false);
+              setLoadingAction(null);
+              setPendingMessage("");
+              setOptimisticMessage(null);
+              return;
+            }
+          } catch (loadError) {
+            Alert.alert("Failed to Load Model", loadError instanceof Error ? loadError.message : "Could not load the local model.");
+            setIsLoading(false);
+            setLoadingAction(null);
+            setPendingMessage("");
+            setOptimisticMessage(null);
+            return;
+          }
         }
 
         await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
