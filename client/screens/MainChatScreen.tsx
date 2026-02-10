@@ -14,7 +14,7 @@ import {
   Dimensions,
   Modal,
 } from "react-native";
-import Animated, { FadeIn, useAnimatedStyle, interpolate, Extrapolation } from "react-native-reanimated";
+import Animated, { FadeIn, SlideInDown, SlideOutDown, FadeOut, Layout, useAnimatedStyle, interpolate, Extrapolation } from "react-native-reanimated";
 import { KeyboardAvoidingView, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
@@ -72,16 +72,16 @@ const IMAGE_MODELS = [
     credits: 8,
   },
   { 
-    id: "black-forest-labs/flux.2-pro", 
-    name: "FLUX.2 Pro", 
+    id: "black-forest-labs/flux.2-max", 
+    name: "FLUX.2 Max", 
     description: "Highest quality, artistic",
     credits: 7,
   },
   { 
-    id: "black-forest-labs/flux.2-klein-4b", 
-    name: "FLUX.2 Klein", 
-    description: "Budget-friendly, fast",
-    credits: 2,
+    id: "bytedance-seed/seedream-4.5", 
+    name: "Seedream 4.5", 
+    description: "Great portraits, multi-image",
+    credits: 4,
   },
 ];
 
@@ -664,7 +664,11 @@ export default function MainChatScreen() {
         )}
 
         {showImagePicker ? (
-          <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle, { paddingTop: Spacing.md }]}>
+          <Animated.View 
+            entering={SlideInDown.duration(300).damping(20)}
+            exiting={SlideOutDown.duration(200)}
+            style={[styles.inputBlurInner, inputInnerPaddingStyle, { paddingTop: Spacing.md }]}
+          >
             <View style={styles.imagePickerHeader}>
               <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
                 choose a model
@@ -677,21 +681,25 @@ export default function MainChatScreen() {
               </Pressable>
             </View>
             <View style={styles.imageModelList}>
-              {IMAGE_MODELS.map((model) => (
-                <Pressable
+              {IMAGE_MODELS.map((model, index) => (
+                <Animated.View 
                   key={model.id}
-                  onPress={() => handleSelectImageModel(model.id)}
-                  style={[styles.imageModelCard, { backgroundColor: theme.backgroundSecondary + "60" }]}
+                  entering={FadeIn.delay(index * 60).duration(200)}
                 >
-                  <View style={styles.imageModelInfo}>
-                    <ThemedText style={[styles.imageModelName, { color: theme.text }]}>{model.name}</ThemedText>
-                    <ThemedText style={[styles.imageModelDesc, { color: theme.textSecondary }]}>{model.description}</ThemedText>
-                  </View>
-                  <View style={styles.imageModelCredits}>
-                    <Feather name="zap" size={12} color={theme.primaryAccent} />
-                    <ThemedText style={[styles.imageModelCreditsText, { color: theme.textSecondary }]}>{model.credits}</ThemedText>
-                  </View>
-                </Pressable>
+                  <Pressable
+                    onPress={() => handleSelectImageModel(model.id)}
+                    style={[styles.imageModelCard, { backgroundColor: theme.backgroundSecondary + "60" }]}
+                  >
+                    <View style={styles.imageModelInfo}>
+                      <ThemedText style={[styles.imageModelName, { color: theme.text }]}>{model.name}</ThemedText>
+                      <ThemedText style={[styles.imageModelDesc, { color: theme.textSecondary }]}>{model.description}</ThemedText>
+                    </View>
+                    <View style={styles.imageModelCredits}>
+                      <Feather name="zap" size={12} color={theme.primaryAccent} />
+                      <ThemedText style={[styles.imageModelCreditsText, { color: theme.textSecondary }]}>{model.credits}</ThemedText>
+                    </View>
+                  </Pressable>
+                </Animated.View>
               ))}
             </View>
           </Animated.View>

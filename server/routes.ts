@@ -1313,7 +1313,6 @@ ${messages.join("\n---\n")}`;
     }
   });
 
-  // Image generation endpoint using OpenRouter Responses API
   app.post("/api/generate-image", async (req: Request, res: Response) => {
     try {
       const { prompt, model = "google/gemini-2.5-flash-image" } = req.body;
@@ -1322,65 +1321,95 @@ ${messages.join("\n---\n")}`;
         return res.status(400).json({ error: "Prompt is required" });
       }
 
-      // Use user's own OpenRouter API key for direct access to Responses API
-      const apiKey = process.env.OPENROUTER_API_KEY;
+      const apiKey = process.env.OPENROUTER_API_KEY || process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY;
       if (!apiKey) {
         return res.status(400).json({ 
-          error: "Image generation requires an OpenRouter API key. Please add OPENROUTER_API_KEY to your secrets." 
+          error: "Image generation requires an OpenRouter API key." 
         });
       }
 
-      // Call OpenRouter Responses API directly
-      const response = await fetch("https://openrouter.ai/api/v1/responses", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model,
-          input: prompt,
-          modalities: ["text", "image"],
-        }),
-      });
+      const multimodalModels = [
+        "google/gemini-2.5-flash-image",
+        "google/gemini-3-pro-image",
+        "openai/gpt-5-image",
+        "openai/gpt-5-image-mini",
+        "openai/gpt-image-1",
+      ];
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("Image generation error:", errorText);
-        return res.status(response.status).json({ error: `Image generation failed: ${errorText}` });
-      }
-
-      const data = await response.json() as {
-        output?: Array<{ 
-          type?: string;
-          result?: string;
-          content?: Array<{ type: string; text?: string }>;
-        }>;
-        output_text?: string;
-      };
+      const isMultimodal = multimodalModels.some(m => model.startsWith(m));
 
       let imageUrl = "";
-      let textResponse = data.output_text || "";
+      let textResponse = "";
 
-      if (data.output) {
-        for (const item of data.output) {
-          // Check for image_generation_call with result (base64 data URL)
-          if (item.type === "image_generation_call" && item.result) {
-            imageUrl = item.result;
-          }
-          // Check for text content
-          if (item.content) {
-            for (const part of item.content) {
-              if (part.type === "output_text" && part.text) {
-                textResponse = part.text;
+      if (isMultimodal) {
+        const response = await fetch("https://openrouter.ai/api/v1/responses", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            input: prompt,
+            modalities: ["text", "image"],
+          }),
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error("Image generation error:", errorText);
+          return res.status(response.status).json({ error: `Image generation failed: ${errorText}` });
+        }
+
+        const data = await response.json() as any;
+        textResponse = data.output_text || "";
+
+        if (data.output) {
+          for (const item of data.output) {
+            if (item.type === "image_generation_call" && item.result) {
+              imageUrl = item.result;
+            }
+            if (item.content) {
+              for (const part of item.content) {
+                if (part.type === "output_text" && part.text) {
+                  textResponse = part.text;
+                }
               }
             }
           }
         }
+      } else {
+        const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            messages: [{ role: "user", content: prompt }],
+            modalities: ["image"],
+          }),
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error("Image generation error:", errorText);
+          return res.status(response.status).json({ error: `Image generation failed: ${errorText}` });
+        }
+
+        const data = await response.json() as any;
+        
+        const img = data.choices?.[0]?.message?.images?.[0];
+        if (img) {
+          imageUrl = typeof img === "string" ? img : img.image_url?.url || img.url || "";
+        }
+        if (data.choices?.[0]?.message?.content) {
+          textResponse = data.choices[0].message.content;
+        }
       }
 
       if (!imageUrl) {
-        console.log("No image in response:", JSON.stringify(data, null, 2));
         return res.status(400).json({ error: "No image generated", textResponse });
       }
 
