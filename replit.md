@@ -55,6 +55,23 @@ Preferred communication style: Simple, everyday language.
 - Password hashing with bcrypt (12 rounds) and legacy SHA-256 backward compatibility.
 - Password reset tokens with 1-hour expiry.
 
+## Knowledge Graph
+
+Personalized knowledge graphs are generated per-user from their memories, visualizing how their unique qualities, preferences, and traits connect together.
+
+### How it Works
+- **Automatic Generation**: Graph is built from the user's memory data (categories, tags, relatedIds)
+- **Node Types**: Central "You" node, category clusters, individual memory nodes, and tag/theme nodes
+- **Edge Types**: belongs_to (user-to-category), contains (category-to-memory), tagged_with (memory-to-tag), related (memory-to-memory)
+- **Interactive Visualization**: SVG-based force-directed graph with tap-to-inspect nodes, filter chips, and legend
+
+### API Endpoint
+- `GET /api/memories/knowledge-graph?userId=X` - Returns `{ nodes, edges, stats }`
+
+### Key Files
+- `client/screens/KnowledgeGraphScreen.tsx` - Interactive graph visualization
+- `server/routes.ts` - Knowledge graph generation endpoint
+
 ## External Dependencies
 
 ### AI Services
