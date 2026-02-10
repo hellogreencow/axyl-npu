@@ -7,6 +7,7 @@ import ChatHistoryScreen from "@/screens/ChatHistoryScreen";
 import LocalModelsScreen from "@/screens/LocalModelsScreen";
 import { AIToolsScreen } from "@/screens/AIToolsScreen";
 import { MemoryScreen } from "@/screens/MemoryScreen";
+import { KnowledgeGraphScreen } from "@/screens/KnowledgeGraphScreen";
 import SettingsScreen from "@/screens/SettingsScreen";
 import SubscriptionScreen from "@/screens/SubscriptionScreen";
 import { useTheme } from "@/hooks/useTheme";
@@ -18,6 +19,7 @@ export type RootStackParamList = {
   LocalModels: undefined;
   AITools: undefined;
   Memory: undefined;
+  KnowledgeGraph: undefined;
   Subscription: undefined;
 };
 
@@ -97,6 +99,19 @@ export default function RootStackNavigator() {
         options={({ navigation }) => ({
           headerShown: true,
           headerTitle: "Memory",
+          headerLeft: () => (
+            <HeaderButton onPress={() => navigation.goBack()}>
+              <Feather name="arrow-left" size={22} color={theme.text} />
+            </HeaderButton>
+          ),
+        })}
+      />
+      <Stack.Screen
+        name="KnowledgeGraph"
+        component={KnowledgeGraphScreen}
+        options={({ navigation }) => ({
+          headerShown: true,
+          headerTitle: "Knowledge Graph",
           headerLeft: () => (
             <HeaderButton onPress={() => navigation.goBack()}>
               <Feather name="arrow-left" size={22} color={theme.text} />

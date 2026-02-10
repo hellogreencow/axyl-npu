@@ -582,7 +582,7 @@ export default function SettingsScreen() {
 
       <Pressable 
         style={styles.textRow}
-        onPress={() => (navigation as SettingsNavigationProp).navigate("KnowledgeGraph")}
+        onPress={() => navigation.navigate("KnowledgeGraph")}
       >
         <ThemedText style={{ color: theme.text }}>knowledge graph</ThemedText>
         <ThemedText style={{ color: theme.textTertiary }}>your unique map</ThemedText>
