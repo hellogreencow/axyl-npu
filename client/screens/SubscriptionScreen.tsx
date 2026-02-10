@@ -8,19 +8,26 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Spacing } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
 
+const isIOS = Platform.OS === "ios";
+
 const TIERS = [
-  { name: "free", displayName: "Axyl Free", price: 0, credits: 50, features: ["50 credits/month", "all chat models", "basic images"] },
-  { name: "pro", displayName: "Axyl Pro", price: 9.99, credits: 1000, features: ["1,000 credits/month", "all image models", "priority support"] },
-  { name: "power", displayName: "Axyl Power", price: 19.99, credits: 3000, features: ["3,000 credits/month", "mcp servers", "unlimited chats"] },
-  { name: "creator", displayName: "Axyl Creator", price: 49.99, credits: 10000, features: ["10,000 credits/month", "video generation", "commercial license"] },
+  { name: "free", displayName: "Axyl Free", price: 0, appStorePrice: 0, credits: 50, features: ["50 credits/month", "all chat models", "basic images"] },
+  { name: "pro", displayName: "Axyl Pro", price: 9.99, appStorePrice: 14.99, credits: 1000, features: ["1,000 credits/month", "all image models", "priority support"] },
+  { name: "power", displayName: "Axyl Power", price: 19.99, appStorePrice: 29.99, credits: 3000, features: ["3,000 credits/month", "mcp servers", "unlimited chats"] },
+  { name: "creator", displayName: "Axyl Creator", price: 49.99, appStorePrice: 74.99, credits: 10000, features: ["10,000 credits/month", "video generation", "commercial license"] },
 ];
 
 const CREDIT_PACKS = [
-  { credits: 100, price: 1.99 },
-  { credits: 500, price: 7.99 },
-  { credits: 1000, price: 14.99 },
-  { credits: 5000, price: 49.99 },
+  { credits: 100, price: 1.99, appStorePrice: 2.99 },
+  { credits: 500, price: 7.99, appStorePrice: 11.99 },
+  { credits: 1000, price: 14.99, appStorePrice: 19.99 },
+  { credits: 5000, price: 49.99, appStorePrice: 74.99 },
 ];
+
+function displayPrice(directPrice: number, appStorePrice: number): string {
+  if (directPrice === 0) return "free";
+  return isIOS ? `$${appStorePrice}` : `$${directPrice}`;
+}
 
 const ETH_RATE = 2500;
 
@@ -256,7 +263,7 @@ export default function SubscriptionScreen() {
               </ThemedText>
               {tier.price > 0 ? (
                 <ThemedText style={[styles.tierPrice, { color: theme.textSecondary }]}>
-                  ${tier.price}/mo
+                  {displayPrice(tier.price, tier.appStorePrice)}/mo
                 </ThemedText>
               ) : null}
             </View>
@@ -310,7 +317,7 @@ export default function SubscriptionScreen() {
             <ActivityIndicator size="small" color={theme.text} />
           ) : (
             <ThemedText style={[styles.packPrice, { color: theme.textSecondary }]}>
-              ${pack.price}
+              {displayPrice(pack.price, pack.appStorePrice)}
             </ThemedText>
           )}
         </Pressable>

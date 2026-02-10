@@ -83,9 +83,11 @@ Personalized knowledge graphs are generated per-user from their memories, visual
 ### Database
 - **PostgreSQL**: Primary data store.
 
-### Payment Processing
-- **Stripe**: For subscription management and credit purchases.
+### Payment Processing & Pricing Strategy
+- **Stripe**: For subscription management and credit purchases (direct web/desktop).
 - **MetaMask/Crypto**: ETH payments for credit packs via on-chain verification (ethers.js). Deep links to MetaMask app for sending ETH.
+- **App Store (iOS)**: Prices are ~43% higher than direct prices to cover Apple's 30% commission while maintaining our 30% profit margin. Formula: `appStorePrice = directPrice / 0.70`. All pricing tiers and credit packs have both `price` (direct) and `appStorePrice` (iOS) fields in `server/pricing.ts`.
+- **Margin guarantee**: Every payment channel ensures minimum 30% profit margin on AI costs. Crypto has 0% fees (highest margin), Stripe ~3%, App Store 30% (absorbed by higher iOS prices).
 
 ### Web Tools
 - **DuckDuckGo Search**: For agentic web search (no API key needed).

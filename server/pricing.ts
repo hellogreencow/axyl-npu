@@ -1,5 +1,17 @@
 // Pricing configuration with 30% margin
 // Formula: credits = apiCost / 0.7 (we keep 30%, pass through 70%)
+//
+// PAYMENT CHANNELS & MARGIN STRATEGY:
+// ┌──────────────┬──────────┬──────────┬──────────────────────────────────┐
+// │ Channel      │ Fee      │ We keep  │ Pricing formula                  │
+// ├──────────────┼──────────┼──────────┼──────────────────────────────────┤
+// │ Stripe/Web   │ ~3%      │ ~67%     │ Base price (directPrice)         │
+// │ Crypto/ETH   │ 0%       │ 70%      │ Base price (directPrice)         │
+// │ App Store    │ 30%      │ ~40%     │ directPrice / 0.70 (appStorePrice)│
+// └──────────────┴──────────┴──────────┴──────────────────────────────────┘
+//
+// App Store pricing ensures we STILL keep our 30% margin on AI costs
+// after Apple takes their 30% cut. The user sees a higher price on iOS.
 
 export interface ModelPrice {
   modelId: string;
@@ -18,10 +30,20 @@ export interface ModelPrice {
 export const CREDIT_VALUE = 0.01; // $0.01 per credit
 export const MARGIN = 0.30; // 30% margin
 export const COST_RATIO = 1 - MARGIN; // 0.70
+export const APPLE_FEE = 0.30; // Apple's 30% App Store commission
+export const APPLE_KEEP_RATIO = 1 - APPLE_FEE; // 0.70 — what we receive after Apple's cut
 
 // Calculate credits needed for a given API cost (with 30% margin)
 export function calculateCredits(apiCost: number): number {
   return Math.ceil((apiCost / CREDIT_VALUE) / COST_RATIO * 100) / 100;
+}
+
+// Calculate App Store price from direct price
+// Formula: appStorePrice = directPrice / 0.70 (so after Apple takes 30%, we still get directPrice)
+// Rounds UP to nearest $0.99 to match App Store pricing tiers
+export function appStorePrice(directPrice: number): number {
+  const raw = directPrice / APPLE_KEEP_RATIO;
+  return Math.ceil(raw) - 0.01; // e.g. $14.27 → $14.99
 }
 
 // Dynamic pricing cache from OpenRouter - stores $/Mtok for all 300+ models
@@ -125,11 +147,14 @@ export const VIDEO_MODELS: ModelPrice[] = [
 ];
 
 // Subscription tiers
+// directPrice = what user pays via Stripe/crypto (our 30% margin on AI costs)
+// appStorePrice = directPrice / 0.70 rounded to App Store tier (covers Apple's 30% + our 30%)
 export const SUBSCRIPTION_TIERS = [
   {
     name: "free",
     displayName: "Free",
     priceMonthly: 0,
+    appStorePriceMonthly: 0,
     creditsMonthly: 50,
     features: ["50 credits/month", "Access to all chat models", "Basic image generation", "Web search"],
     hasVideoAccess: false,
@@ -138,6 +163,7 @@ export const SUBSCRIPTION_TIERS = [
     name: "pro",
     displayName: "Pro",
     priceMonthly: 9.99,
+    appStorePriceMonthly: 14.99, // $9.99 / 0.70 = $14.27 → $14.99 (Apple gets $4.50, we keep $10.49)
     creditsMonthly: 1000,
     features: ["1,000 credits/month", "All chat models", "All image models", "Priority support", "Memory system"],
     hasVideoAccess: false,
@@ -146,6 +172,7 @@ export const SUBSCRIPTION_TIERS = [
     name: "power",
     displayName: "Power",
     priceMonthly: 19.99,
+    appStorePriceMonthly: 29.99, // $19.99 / 0.70 = $28.56 → $29.99 (Apple gets $9.00, we keep $20.99)
     creditsMonthly: 3000,
     features: ["3,000 credits/month", "Everything in Pro", "MCP server support", "Unlimited conversations"],
     hasVideoAccess: false,
@@ -154,18 +181,19 @@ export const SUBSCRIPTION_TIERS = [
     name: "creator",
     displayName: "Creator",
     priceMonthly: 49.99,
+    appStorePriceMonthly: 74.99, // $49.99 / 0.70 = $71.41 → $74.99 (Apple gets $22.50, we keep $52.49)
     creditsMonthly: 10000,
     features: ["10,000 credits/month", "Everything in Power", "Video generation (Veo 3.1)", "Commercial use license"],
     hasVideoAccess: true,
   },
 ];
 
-// Credit top-up packs
+// Credit top-up packs (directPrice = Stripe/crypto, appStorePrice = iOS in-app purchase)
 export const CREDIT_PACKS = [
-  { credits: 100, price: 1.99, label: "100 Credits" },
-  { credits: 500, price: 7.99, label: "500 Credits" },
-  { credits: 1000, price: 12.99, label: "1,000 Credits" },
-  { credits: 5000, price: 49.99, label: "5,000 Credits" },
+  { credits: 100, price: 1.99, appStorePrice: 2.99, label: "100 Credits" },     // $1.99/0.70=$2.84→$2.99
+  { credits: 500, price: 7.99, appStorePrice: 11.99, label: "500 Credits" },    // $7.99/0.70=$11.41→$11.99
+  { credits: 1000, price: 12.99, appStorePrice: 19.99, label: "1,000 Credits" }, // $12.99/0.70=$18.56→$19.99
+  { credits: 5000, price: 49.99, appStorePrice: 74.99, label: "5,000 Credits" }, // $49.99/0.70=$71.41→$74.99
 ];
 
 // Get model pricing by ID
