@@ -7,7 +7,7 @@ import {
   Pressable,
   ScrollView,
 } from "react-native";
-import Svg, { Circle, Line, Text as SvgText, G, Defs, RadialGradient, Stop } from "react-native-svg";
+import Svg, { Circle, Line, Text as SvgText, G, Defs, RadialGradient, Stop, Rect } from "react-native-svg";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -215,38 +215,65 @@ function layoutGraph(data: GraphData): PositionedNode[] {
   return nodes;
 }
 
-function NodeDetail({ node, theme }: { node: PositionedNode | null; theme: any }) {
-  if (!node) return null;
+const TOOLTIP_MAX_WIDTH = 140;
 
+function truncateLabel(label: string, maxLen: number): string {
+  if (label.length <= maxLen) return label;
+  return label.slice(0, maxLen - 1) + "...";
+}
+
+function NodeTooltip({ node, theme, nx, ny, nodeSize }: { node: PositionedNode; theme: any; nx: number; ny: number; nodeSize: number }) {
   const typeLabels: Record<string, string> = {
     user: "You",
     category: "Category",
     memory: "Memory",
     tag: "Tag",
   };
+  const typeLabel = typeLabels[node.type] || node.type;
+  const label = truncateLabel(node.label, 40);
+  const strengthText = node.strength ? "|".repeat(Math.min(node.strength, 5)) : "";
+  const lines: string[] = [typeLabel, label];
+  if (strengthText) lines.push(strengthText);
+  if (node.category) lines.push(node.category);
+
+  const lineHeight = 13;
+  const paddingH = 8;
+  const paddingV = 6;
+  const tooltipH = lines.length * lineHeight + paddingV * 2;
+  const tooltipW = TOOLTIP_MAX_WIDTH;
+  let tx = nx - tooltipW / 2;
+  let ty = ny - nodeSize - tooltipH - 8;
+  if (ty < 5) ty = ny + nodeSize + 8;
+  if (tx < 5) tx = 5;
+  if (tx + tooltipW > GRAPH_WIDTH - 5) tx = GRAPH_WIDTH - tooltipW - 5;
 
   return (
-    <View style={[styles.detailPanel, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
-      <View style={styles.detailHeader}>
-        <View style={[styles.detailDot, { backgroundColor: node.color }]} />
-        <ThemedText style={[styles.detailType, { color: theme.textTertiary }]}>
-          {typeLabels[node.type] || node.type}
-        </ThemedText>
-      </View>
-      <ThemedText style={[styles.detailLabel, { color: theme.text }]} numberOfLines={3}>
-        {node.label}
-      </ThemedText>
-      {node.strength ? (
-        <ThemedText style={[styles.detailMeta, { color: theme.textTertiary }]}>
-          strength: {"|".repeat(Math.min(node.strength, 5))}
-        </ThemedText>
-      ) : null}
-      {node.category ? (
-        <ThemedText style={[styles.detailMeta, { color: theme.textTertiary }]}>
-          {node.category}
-        </ThemedText>
-      ) : null}
-    </View>
+    <G>
+      <Rect
+        x={tx}
+        y={ty}
+        width={tooltipW}
+        height={tooltipH}
+        rx={6}
+        ry={6}
+        fill={theme.backgroundSecondary}
+        stroke={theme.border}
+        strokeWidth={1}
+        opacity={0.95}
+      />
+      {lines.map((line, i) => (
+        <SvgText
+          key={i}
+          x={tx + paddingH}
+          y={ty + paddingV + (i + 1) * lineHeight - 2}
+          fontSize={i === 0 ? 9 : 10}
+          fill={i === 0 ? theme.textTertiary : theme.text}
+          fontWeight={i === 1 ? "600" : "normal"}
+        >
+          {line}
+        </SvgText>
+      ))}
+    </G>
   );
 }
 
@@ -521,7 +548,7 @@ export function KnowledgeGraphScreen() {
                         opacity={0.5}
                       />
                     ) : null}
-                    {showLabels && (node.type === "user" || node.type === "category") ? (
+                    {showLabels && !isSelected && (node.type === "user" || node.type === "category") ? (
                       <SvgText
                         x={nx}
                         y={ny + nodeSize + 12}
@@ -536,6 +563,14 @@ export function KnowledgeGraphScreen() {
                   </G>
                 );
               })}
+
+              {selectedNode && nodeMap.has(selectedNode.id) ? (() => {
+                const sn = selectedNode;
+                const snSize = Math.max(sn.size * 0.35, sn.type === "user" ? 22 : sn.type === "category" ? 14 : sn.type === "tag" ? 6 : 8);
+                const snx = sn.x + (sn.type === "user" ? 0 : getWobble(sn.id, "x"));
+                const sny = sn.y + (sn.type === "user" ? 0 : getWobble(sn.id, "y"));
+                return <NodeTooltip node={sn} theme={theme} nx={snx} ny={sny} nodeSize={snSize} />;
+              })() : null}
             </Svg>
           </View>
         </Animated.View>
@@ -585,8 +620,6 @@ export function KnowledgeGraphScreen() {
             </Pressable>
           </ScrollView>
         </View>
-
-        <NodeDetail node={selectedNode} theme={theme} />
 
         <View style={styles.legendSection}>
           <ThemedText style={[styles.legendTitle, { color: theme.textTertiary }]}>
@@ -678,36 +711,6 @@ const styles = StyleSheet.create({
   },
   filterText: {
     fontSize: 12,
-  },
-  detailPanel: {
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-  },
-  detailHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing.xs,
-  },
-  detailDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  detailType: {
-    fontSize: 11,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  detailLabel: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  detailMeta: {
-    fontSize: 12,
-    marginTop: Spacing.xs,
   },
   legendSection: {
     marginTop: Spacing.sm,
