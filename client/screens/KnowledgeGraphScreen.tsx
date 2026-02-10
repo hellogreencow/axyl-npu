@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   View,
   StyleSheet,
@@ -6,13 +6,11 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  Platform,
 } from "react-native";
 import Svg, { Circle, Line, Text as SvgText, G, Defs, RadialGradient, Stop } from "react-native-svg";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
   withTiming,
   withRepeat,
   withSequence,
@@ -72,6 +70,36 @@ interface PositionedNode extends GraphNode {
   y: number;
   vx: number;
   vy: number;
+}
+
+function getThemedNodeColor(node: GraphNode, primaryAccent: string, textSecondary: string, textTertiary: string): string {
+  switch (node.type) {
+    case "user":
+      return primaryAccent;
+    case "category":
+      return primaryAccent;
+    case "memory":
+      return textSecondary;
+    case "tag":
+      return textTertiary;
+    default:
+      return textSecondary;
+  }
+}
+
+function getNodeAlpha(node: GraphNode, index: number): number {
+  switch (node.type) {
+    case "user":
+      return 1;
+    case "category":
+      return 0.55 + (index % 4) * 0.1;
+    case "memory":
+      return 0.5;
+    case "tag":
+      return 0.6;
+    default:
+      return 0.7;
+  }
 }
 
 function layoutGraph(data: GraphData): PositionedNode[] {
@@ -244,8 +272,10 @@ export function KnowledgeGraphScreen() {
   const [positionedNodes, setPositionedNodes] = useState<PositionedNode[]>([]);
   const [showLabels, setShowLabels] = useState(true);
   const [filterType, setFilterType] = useState<string | null>(null);
+  const [wobbleOffset, setWobbleOffset] = useState(0);
 
   const pulseAnim = useSharedValue(1);
+  const fadeIn = useSharedValue(0);
 
   useEffect(() => {
     pulseAnim.value = withRepeat(
@@ -257,6 +287,22 @@ export function KnowledgeGraphScreen() {
       true
     );
   }, []);
+
+  useEffect(() => {
+    let frame = 0;
+    const interval = setInterval(() => {
+      frame += 1;
+      setWobbleOffset(frame);
+    }, 80);
+    return () => clearInterval(interval);
+  }, []);
+
+  const getWobble = useCallback((nodeId: string, axis: "x" | "y") => {
+    const hash = nodeId.charCodeAt(0) + (nodeId.charCodeAt(1) || 0);
+    const speed = 0.04 + (hash % 10) * 0.003;
+    const phase = hash * 0.7 + (axis === "y" ? 1.5 : 0);
+    return Math.sin(wobbleOffset * speed + phase) * 1.5;
+  }, [wobbleOffset]);
 
   const { data: graphData, isLoading, error } = useQuery<GraphData>({
     queryKey: ["/api/memories/knowledge-graph", { userId }],
@@ -272,9 +318,17 @@ export function KnowledgeGraphScreen() {
   useEffect(() => {
     if (graphData && graphData.nodes.length > 0) {
       const laid = layoutGraph(graphData);
+      laid.forEach((node, i) => {
+        node.color = getThemedNodeColor(node, theme.primaryAccent, theme.textSecondary, theme.textTertiary);
+      });
       setPositionedNodes(laid);
+      fadeIn.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.ease) });
     }
-  }, [graphData]);
+  }, [graphData, theme.primaryAccent, theme.textSecondary, theme.textTertiary]);
+
+  const fadeInStyle = useAnimatedStyle(() => ({
+    opacity: fadeIn.value,
+  }));
 
   const handleNodePress = useCallback((node: PositionedNode) => {
     setSelectedNode((prev) => (prev?.id === node.id ? null : node));
@@ -312,6 +366,13 @@ export function KnowledgeGraphScreen() {
     );
     return connected ? 1 : 0.15;
   };
+
+  const legendItems = [
+    { color: theme.primaryAccent, label: "you", opacity: 1 },
+    { color: theme.primaryAccent, label: "categories", opacity: 0.6 },
+    { color: theme.textSecondary, label: "memories", opacity: 0.5 },
+    { color: theme.textTertiary, label: "themes", opacity: 0.6 },
+  ];
 
   if (isLoading) {
     return (
@@ -386,85 +447,94 @@ export function KnowledgeGraphScreen() {
           </View>
         </View>
 
-        <View style={[styles.graphContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
-          <Svg width={GRAPH_WIDTH - Spacing.lg * 2} height={GRAPH_HEIGHT} viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`}>
-            <Defs>
-              <RadialGradient id="userGlow" cx="50%" cy="50%" r="50%">
-                <Stop offset="0%" stopColor={theme.primaryAccent} stopOpacity="0.3" />
-                <Stop offset="100%" stopColor={theme.primaryAccent} stopOpacity="0" />
-              </RadialGradient>
-            </Defs>
+        <Animated.View style={fadeInStyle}>
+          <View style={[styles.graphContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+            <Svg width={GRAPH_WIDTH - Spacing.lg * 2} height={GRAPH_HEIGHT} viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`}>
+              <Defs>
+                <RadialGradient id="userGlow" cx="50%" cy="50%" r="50%">
+                  <Stop offset="0%" stopColor={theme.primaryAccent} stopOpacity="0.3" />
+                  <Stop offset="100%" stopColor={theme.primaryAccent} stopOpacity="0" />
+                </RadialGradient>
+              </Defs>
 
-            {filteredEdges.map((edge, i) => {
-              const source = nodeMap.get(edge.source);
-              const target = nodeMap.get(edge.target);
-              if (!source || !target) return null;
-              return (
-                <Line
-                  key={`edge-${i}`}
-                  x1={source.x}
-                  y1={source.y}
-                  x2={target.x}
-                  y2={target.y}
-                  stroke={edge.type === "related" ? "#F59E0B" : theme.textTertiary}
-                  strokeWidth={edge.type === "related" ? 1.5 : 0.8}
-                  opacity={getEdgeOpacity(edge)}
-                  strokeDasharray={edge.type === "tagged_with" ? "3,3" : undefined}
-                />
-              );
-            })}
-
-            {filteredNodes.map((node) => {
-              const opacity = getNodeOpacity(node);
-              const isSelected = selectedNode?.id === node.id;
-              const nodeSize = Math.max(node.size * 0.35, node.type === "user" ? 22 : node.type === "category" ? 14 : node.type === "tag" ? 6 : 8);
-
-              return (
-                <G key={node.id} opacity={opacity}>
-                  {node.type === "user" ? (
-                    <Circle
-                      cx={node.x}
-                      cy={node.y}
-                      r={nodeSize * 2.5}
-                      fill="url(#userGlow)"
-                    />
-                  ) : null}
-                  <Circle
-                    cx={node.x}
-                    cy={node.y}
-                    r={isSelected ? nodeSize + 3 : nodeSize}
-                    fill={node.color}
-                    opacity={node.type === "tag" ? 0.6 : 0.85}
-                    onPress={() => handleNodePress(node)}
+              {filteredEdges.map((edge, i) => {
+                const source = nodeMap.get(edge.source);
+                const target = nodeMap.get(edge.target);
+                if (!source || !target) return null;
+                const sx = source.x + getWobble(source.id, "x");
+                const sy = source.y + getWobble(source.id, "y");
+                const tx = target.x + getWobble(target.id, "x");
+                const ty = target.y + getWobble(target.id, "y");
+                return (
+                  <Line
+                    key={`edge-${i}`}
+                    x1={sx}
+                    y1={sy}
+                    x2={tx}
+                    y2={ty}
+                    stroke={theme.border}
+                    strokeWidth={edge.type === "related" ? 1.5 : 0.8}
+                    opacity={getEdgeOpacity(edge)}
+                    strokeDasharray={edge.type === "tagged_with" ? "3,3" : undefined}
                   />
-                  {isSelected ? (
+                );
+              })}
+
+              {filteredNodes.map((node, idx) => {
+                const opacity = getNodeOpacity(node);
+                const isSelected = selectedNode?.id === node.id;
+                const nodeSize = Math.max(node.size * 0.35, node.type === "user" ? 22 : node.type === "category" ? 14 : node.type === "tag" ? 6 : 8);
+                const nx = node.x + (node.type === "user" ? 0 : getWobble(node.id, "x"));
+                const ny = node.y + (node.type === "user" ? 0 : getWobble(node.id, "y"));
+                const alpha = getNodeAlpha(node, idx);
+
+                return (
+                  <G key={node.id} opacity={opacity}>
+                    {node.type === "user" ? (
+                      <Circle
+                        cx={nx}
+                        cy={ny}
+                        r={nodeSize * 2.5}
+                        fill="url(#userGlow)"
+                      />
+                    ) : null}
                     <Circle
-                      cx={node.x}
-                      cy={node.y}
-                      r={nodeSize + 6}
-                      fill="none"
-                      stroke={node.color}
-                      strokeWidth={1.5}
-                      opacity={0.5}
+                      cx={nx}
+                      cy={ny}
+                      r={isSelected ? nodeSize + 3 : nodeSize}
+                      fill={node.color}
+                      opacity={alpha}
+                      onPress={() => handleNodePress(node)}
                     />
-                  ) : null}
-                  {showLabels && (node.type === "user" || node.type === "category") ? (
-                    <SvgText
-                      x={node.x}
-                      y={node.y + nodeSize + 12}
-                      fontSize={node.type === "user" ? 12 : 10}
-                      fill={theme.textSecondary}
-                      textAnchor="middle"
-                      fontWeight={node.type === "user" ? "bold" : "normal"}
-                    >
-                      {node.label}
-                    </SvgText>
-                  ) : null}
-                </G>
-              );
-            })}
-          </Svg>
-        </View>
+                    {isSelected ? (
+                      <Circle
+                        cx={nx}
+                        cy={ny}
+                        r={nodeSize + 6}
+                        fill="none"
+                        stroke={node.color}
+                        strokeWidth={1.5}
+                        opacity={0.5}
+                      />
+                    ) : null}
+                    {showLabels && (node.type === "user" || node.type === "category") ? (
+                      <SvgText
+                        x={nx}
+                        y={ny + nodeSize + 12}
+                        fontSize={node.type === "user" ? 12 : 10}
+                        fill={theme.textSecondary}
+                        textAnchor="middle"
+                        fontWeight={node.type === "user" ? "bold" : "normal"}
+                      >
+                        {node.label}
+                      </SvgText>
+                    ) : null}
+                  </G>
+                );
+              })}
+            </Svg>
+          </View>
+        </Animated.View>
 
         <View style={styles.filterRow}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
@@ -519,21 +589,9 @@ export function KnowledgeGraphScreen() {
             legend
           </ThemedText>
           <View style={styles.legendGrid}>
-            {[
-              { color: theme.primaryAccent, label: "you" },
-              { color: "#8B5CF6", label: "personality" },
-              { color: "#EC4899", label: "preference" },
-              { color: "#3B82F6", label: "fact" },
-              { color: "#10B981", label: "relationship" },
-              { color: "#F59E0B", label: "skill" },
-              { color: "#EF4444", label: "goal" },
-              { color: "#06B6D4", label: "interest" },
-              { color: "#6366F1", label: "context" },
-              { color: "#F97316", label: "opinion" },
-              { color: "#64748B", label: "theme/tag" },
-            ].map((item) => (
+            {legendItems.map((item) => (
               <View key={item.label} style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: item.color }]} />
+                <View style={[styles.legendDot, { backgroundColor: item.color, opacity: item.opacity }]} />
                 <ThemedText style={[styles.legendLabel, { color: theme.textTertiary }]}>
                   {item.label}
                 </ThemedText>
