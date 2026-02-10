@@ -46,7 +46,7 @@ The app uses username/password authentication with a text-based interface design
 3. **Main App**: After authentication, users access the full chat interface
 
 ### Key Features
-- Password hashing with SHA-256
+- Password hashing with bcrypt (12 rounds), with legacy SHA-256 backward compatibility and auto-upgrade on login
 - Password reset tokens (1-hour expiry)
 - 50 free credits on registration
 - Persistent login via AsyncStorage
