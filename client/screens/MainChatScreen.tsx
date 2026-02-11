@@ -1028,6 +1028,7 @@ export default function MainChatScreen() {
         onNewChat={handleNewChat}
         onDeleteConversation={handleDeleteConversation}
         credits={credits ? parseInt(credits.credits, 10) : undefined}
+        subscriptionTier={credits?.subscriptionTier}
       />
 
       <Modal

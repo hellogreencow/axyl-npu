@@ -63,6 +63,7 @@ interface SwipeableDrawerProps {
   onNewChat: () => void;
   onDeleteConversation: (id: number) => void;
   credits?: number;
+  subscriptionTier?: string;
 }
 
 export function SwipeableDrawer({
@@ -73,6 +74,7 @@ export function SwipeableDrawer({
   onNewChat,
   onDeleteConversation,
   credits,
+  subscriptionTier,
 }: SwipeableDrawerProps) {
   const { theme, isDark } = useTheme();
   const { logout } = useAuth();
@@ -163,7 +165,7 @@ export function SwipeableDrawer({
           <View style={[styles.creditsContainer, { marginTop: insets.top + Spacing.lg }]}>
             <ThemedText style={[styles.creditsLabel, { color: theme.textSecondary }]}>credits</ThemedText>
             <ThemedText style={[styles.creditsValue, { color: theme.text }]}>
-              {credits !== undefined ? credits.toLocaleString() : "—"}
+              {subscriptionTier === "unlimited" ? "unlimited" : credits !== undefined ? credits.toLocaleString() : "—"}
             </ThemedText>
           </View>
 
