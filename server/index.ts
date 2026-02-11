@@ -235,6 +235,13 @@ function configureExpoAndLanding(app: express.Application) {
   app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
   app.use(express.static(path.resolve(process.cwd(), "static-build")));
 
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path.startsWith("/api")) {
+      return next();
+    }
+    return serveLandingPage({ req, res, landingPageTemplate, appName });
+  });
+
   log("Expo routing: Checking expo-platform header on / and /manifest");
 }
 
