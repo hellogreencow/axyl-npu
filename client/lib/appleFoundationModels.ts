@@ -27,31 +27,51 @@ interface ChatMessage {
 
 let FoundationModelsModule: any = null;
 let moduleLoadAttempted = false;
+let moduleLoadFailed = false;
 
 function getFoundationModelsModule(): any {
   if (moduleLoadAttempted) return FoundationModelsModule;
   moduleLoadAttempted = true;
 
-  if (Platform.OS !== "ios") return null;
+  if (Platform.OS !== "ios") {
+    moduleLoadFailed = true;
+    return null;
+  }
 
   try {
     const expoModulesCore = require("expo-modules-core");
     if (expoModulesCore && typeof expoModulesCore.requireNativeModule === "function") {
-      FoundationModelsModule = expoModulesCore.requireNativeModule("FoundationModels");
+      try {
+        FoundationModelsModule = expoModulesCore.requireNativeModule("FoundationModels");
+      } catch (innerError) {
+        console.log("FoundationModels native module not registered");
+        FoundationModelsModule = null;
+        moduleLoadFailed = true;
+      }
+    } else {
+      moduleLoadFailed = true;
     }
   } catch (e) {
     console.log("FoundationModels native module not available (requires dev build with iOS 26+)");
     FoundationModelsModule = null;
+    moduleLoadFailed = true;
   }
 
   return FoundationModelsModule;
 }
 
-export async function isAppleFoundationModelsAvailable(): Promise<boolean> {
-  const mod = getFoundationModelsModule();
-  if (!mod) return false;
-  
+export function isModuleInstalled(): boolean {
   try {
+    return getFoundationModelsModule() !== null;
+  } catch {
+    return false;
+  }
+}
+
+export async function isAppleFoundationModelsAvailable(): Promise<boolean> {
+  try {
+    const mod = getFoundationModelsModule();
+    if (!mod) return false;
     return await mod.isAvailable();
   } catch (e) {
     return false;
@@ -59,19 +79,18 @@ export async function isAppleFoundationModelsAvailable(): Promise<boolean> {
 }
 
 export async function getAppleFoundationModelsAvailability(): Promise<AvailabilityResult> {
-  const mod = getFoundationModelsModule();
-  if (!mod) {
-    return {
-      isAvailable: false,
-      status: "not_installed",
-      reason: Platform.OS !== "ios" 
-        ? "Apple Foundation Models only available on iOS" 
-        : "Requires development build with iOS 26+",
-      iosVersion: "N/A",
-    };
-  }
-  
   try {
+    const mod = getFoundationModelsModule();
+    if (!mod) {
+      return {
+        isAvailable: false,
+        status: "not_installed",
+        reason: Platform.OS !== "ios" 
+          ? "Apple Foundation Models only available on iOS" 
+          : "Requires development build with iOS 26+",
+        iosVersion: "N/A",
+      };
+    }
     return await mod.getAvailability();
   } catch (e) {
     return {
@@ -135,8 +154,4 @@ export async function chatWithAppleFoundationModels(
   }
   
   return await mod.chat(messages, systemPrompt ?? null);
-}
-
-export function isModuleInstalled(): boolean {
-  return getFoundationModelsModule() !== null;
 }

@@ -81,7 +81,13 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
       return;
     }
     try {
-      const available = await isAppleFoundationModelsAvailable();
+      let available = false;
+      try {
+        available = await isAppleFoundationModelsAvailable();
+      } catch {
+        setAppleModels([]);
+        return;
+      }
       if (available) {
         setAppleModels([
           {

@@ -183,10 +183,6 @@ export default function MainChatScreen() {
     transform: [{ translateY: keyboardHeight.value }],
   }));
 
-  const listBottomPaddingStyle = useAnimatedStyle(() => ({
-    paddingBottom: -keyboardHeight.value + Spacing.xl + 80,
-  }));
-
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const lastMessageRef = useRef("");
@@ -229,12 +225,15 @@ export default function MainChatScreen() {
   useEffect(() => {
     if (defaultModelChecked.current) return;
     defaultModelChecked.current = true;
-    if (Platform.OS === "ios" && isModuleInstalled()) {
-      isAppleFoundationModelsAvailable().then((available) => {
-        if (available) {
-          setSelectedModel("apple:foundation-model");
-        }
-      }).catch(() => {});
+    try {
+      if (Platform.OS === "ios" && isModuleInstalled()) {
+        isAppleFoundationModelsAvailable().then((available) => {
+          if (available) {
+            setSelectedModel("apple:foundation-model");
+          }
+        }).catch(() => {});
+      }
+    } catch {
     }
   }, []);
 
@@ -739,6 +738,9 @@ export default function MainChatScreen() {
     setTimeout(() => {
       flatListRef.current?.scrollToEnd({ animated });
     }, 250);
+    setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated });
+    }, 500);
   }, []);
 
   useEffect(() => {
@@ -747,6 +749,15 @@ export default function MainChatScreen() {
       scrollToBottom();
     }
   }, [messages.length, scrollToBottom]);
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      const lastMsg = messages[messages.length - 1];
+      if (lastMsg) {
+        scrollToBottom();
+      }
+    }
+  }, [messages, scrollToBottom]);
 
   useEffect(() => {
     if (isLoading) {
@@ -815,14 +826,14 @@ export default function MainChatScreen() {
         style={styles.keyboardView}
         contentContainerStyle={[
           styles.messagesList,
-          { paddingTop: totalHeaderHeight + Spacing.md, paddingBottom: Spacing.xl + 80 },
+          { paddingTop: totalHeaderHeight + Spacing.md, paddingBottom: insets.bottom + 80 + Spacing.md },
           messages.length === 0 ? { flex: 1 } : undefined,
         ]}
         inverted={false}
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => {
-          if (isLoading || optimisticMessage) {
+          if (isLoading || optimisticMessage || messages.length > 0) {
             scrollToBottom();
           }
         }}
