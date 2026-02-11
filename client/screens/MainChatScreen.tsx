@@ -33,6 +33,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getApiUrl } from "@/lib/query-client";
 import { generateResponse } from "@/lib/unifiedAI";
 import type { AIMessage } from "@/lib/unifiedAI";
+import { isAppleFoundationModelsAvailable } from "@/lib/appleFoundationModels";
 import { llamaService } from "@/lib/llamaService";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -196,6 +197,7 @@ export default function MainChatScreen() {
   const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | "generating_video" | null>(null);
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
   const [selectedModel, setSelectedModel] = useState("x-ai/grok-4.1-fast");
+  const defaultModelChecked = useRef(false);
   const [pendingMessage, setPendingMessage] = useState("");
   const [creditsModalVisible, setCreditsModalVisible] = useState(false);
   const [creditsModalType, setCreditsModalType] = useState<"out_of_credits" | "welcome_offer">("out_of_credits");
@@ -234,6 +236,18 @@ export default function MainChatScreen() {
       }, 200);
     }
   }, [isLoading]);
+
+  useEffect(() => {
+    if (defaultModelChecked.current) return;
+    defaultModelChecked.current = true;
+    if (Platform.OS === "ios") {
+      isAppleFoundationModelsAvailable().then((available) => {
+        if (available) {
+          setSelectedModel("apple:foundation-model");
+        }
+      }).catch(() => {});
+    }
+  }, []);
 
   useEffect(() => {
     const checkWelcomeOffer = async () => {
