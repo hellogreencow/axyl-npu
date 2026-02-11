@@ -15,7 +15,7 @@ import {
   Modal,
 } from "react-native";
 import Animated, { FadeIn, SlideInDown, SlideOutDown, FadeOut, Layout, useAnimatedStyle, interpolate, Extrapolation, runOnJS, useSharedValue } from "react-native-reanimated";
-import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { SafeGlassView, safeIsLiquidGlassAvailable } from "@/lib/glassEffect";
@@ -165,23 +165,7 @@ export default function MainChatScreen() {
   const isMinimal = settings.preset === "oled";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
-  const { height: keyboardHeight, progress: keyboardProgress } = useReanimatedKeyboardAnimation();
-
-  const inputInnerPaddingStyle = useAnimatedStyle(() => {
-    const bottomPadding = interpolate(
-      keyboardProgress.value,
-      [0, 1],
-      [insets.bottom + Spacing.md, Spacing.sm],
-      Extrapolation.CLAMP
-    );
-    return {
-      paddingBottom: bottomPadding,
-    };
-  });
-
-  const keyboardTranslateStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: keyboardHeight.value }],
-  }));
+  const inputBottomPadding = insets.bottom + Spacing.md;
 
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
@@ -797,7 +781,7 @@ export default function MainChatScreen() {
         />
       ) : null}
 
-      <Animated.View style={[styles.keyboardView, keyboardTranslateStyle]}>
+      <KeyboardAvoidingView style={styles.keyboardView} behavior="padding" keyboardVerticalOffset={0}>
           <FlatList
             ref={flatListRef}
             data={messages}
@@ -851,7 +835,7 @@ export default function MainChatScreen() {
           <Animated.View 
             entering={SlideInDown.duration(300).damping(20)}
             exiting={SlideOutDown.duration(200)}
-            style={[styles.inputBlurInner, inputInnerPaddingStyle, { paddingTop: Spacing.md }]}
+            style={[styles.inputBlurInner, { paddingBottom: inputBottomPadding, paddingTop: Spacing.md }]}
           >
             <View style={styles.imagePickerHeader}>
               <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
@@ -888,7 +872,7 @@ export default function MainChatScreen() {
             </View>
           </Animated.View>
         ) : (
-          <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle]}>
+          <View style={[styles.inputBlurInner, { paddingBottom: inputBottomPadding }]}>
             {attachedFile ? (
               <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
                 <Feather name="file" size={14} color={theme.textSecondary} />
@@ -926,9 +910,9 @@ export default function MainChatScreen() {
                 <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
               </Pressable>
             </View>
-          </Animated.View>
+          </View>
         )}
-      </Animated.View>
+      </KeyboardAvoidingView>
 
       <View style={[styles.headerOverlay, { height: totalHeaderHeight + 24 }]} pointerEvents="box-none">
         <MaskedView
