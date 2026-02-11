@@ -26,27 +26,41 @@ interface ChatMessage {
 }
 
 let FoundationModelsModule: any = null;
+let moduleLoadAttempted = false;
 
-try {
-  if (Platform.OS === "ios") {
-    FoundationModelsModule = require("expo-modules-core").requireNativeModule("FoundationModels");
+function getFoundationModelsModule(): any {
+  if (moduleLoadAttempted) return FoundationModelsModule;
+  moduleLoadAttempted = true;
+
+  if (Platform.OS !== "ios") return null;
+
+  try {
+    const expoModulesCore = require("expo-modules-core");
+    if (expoModulesCore && typeof expoModulesCore.requireNativeModule === "function") {
+      FoundationModelsModule = expoModulesCore.requireNativeModule("FoundationModels");
+    }
+  } catch (e) {
+    console.log("FoundationModels native module not available (requires dev build with iOS 26+)");
+    FoundationModelsModule = null;
   }
-} catch (e) {
-  console.log("FoundationModels native module not available (requires dev build with iOS 26+)");
+
+  return FoundationModelsModule;
 }
 
 export async function isAppleFoundationModelsAvailable(): Promise<boolean> {
-  if (!FoundationModelsModule) return false;
+  const mod = getFoundationModelsModule();
+  if (!mod) return false;
   
   try {
-    return await FoundationModelsModule.isAvailable();
+    return await mod.isAvailable();
   } catch (e) {
     return false;
   }
 }
 
 export async function getAppleFoundationModelsAvailability(): Promise<AvailabilityResult> {
-  if (!FoundationModelsModule) {
+  const mod = getFoundationModelsModule();
+  if (!mod) {
     return {
       isAvailable: false,
       status: "not_installed",
@@ -58,7 +72,7 @@ export async function getAppleFoundationModelsAvailability(): Promise<Availabili
   }
   
   try {
-    return await FoundationModelsModule.getAvailability();
+    return await mod.getAvailability();
   } catch (e) {
     return {
       isAvailable: false,
@@ -76,11 +90,12 @@ export async function generateWithAppleFoundationModels(
     maxTokens?: number;
   }
 ): Promise<GenerationResult> {
-  if (!FoundationModelsModule) {
+  const mod = getFoundationModelsModule();
+  if (!mod) {
     throw new Error("Apple Foundation Models not available");
   }
   
-  return await FoundationModelsModule.generateText(
+  return await mod.generateText(
     prompt,
     options?.systemPrompt ?? null,
     options?.maxTokens ?? null
@@ -98,11 +113,12 @@ export async function generateWithTools(
     systemPrompt?: string;
   }
 ): Promise<GenerationResult> {
-  if (!FoundationModelsModule) {
+  const mod = getFoundationModelsModule();
+  if (!mod) {
     throw new Error("Apple Foundation Models not available");
   }
   
-  return await FoundationModelsModule.generateWithTools(
+  return await mod.generateWithTools(
     prompt,
     options?.systemPrompt ?? null,
     tools
@@ -113,13 +129,14 @@ export async function chatWithAppleFoundationModels(
   messages: ChatMessage[],
   systemPrompt?: string
 ): Promise<GenerationResult> {
-  if (!FoundationModelsModule) {
+  const mod = getFoundationModelsModule();
+  if (!mod) {
     throw new Error("Apple Foundation Models not available");
   }
   
-  return await FoundationModelsModule.chat(messages, systemPrompt ?? null);
+  return await mod.chat(messages, systemPrompt ?? null);
 }
 
 export function isModuleInstalled(): boolean {
-  return FoundationModelsModule !== null;
+  return getFoundationModelsModule() !== null;
 }

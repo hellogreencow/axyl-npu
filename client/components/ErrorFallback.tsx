@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { reloadAppAsync } from "expo";
 import {
   StyleSheet,
@@ -6,11 +6,9 @@ import {
   Pressable,
   ScrollView,
   Text,
-  Modal,
   useColorScheme,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
-import { Spacing, BorderRadius, Fonts } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 
 export type ErrorFallbackProps = {
   error: Error;
@@ -37,7 +35,6 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const colors = isDark ? darkColors : lightColors;
-  const [isModalVisible, setIsModalVisible] = useState(false);
 
   const handleRestart = async () => {
     try {
@@ -48,39 +45,26 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
     }
   };
 
-  const formatErrorDetails = (): string => {
-    let details = `Error: ${error.message}\n\n`;
-    if (error.stack) {
-      details += `Stack Trace:\n${error.stack}`;
-    }
-    return details;
-  };
-
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {__DEV__ ? (
-        <Pressable
-          onPress={() => setIsModalVisible(true)}
-          style={({ pressed }) => [
-            styles.topButton,
-            {
-              backgroundColor: colors.backgroundDefault,
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-        >
-          <Feather name="alert-circle" size={20} color={colors.text} />
-        </Pressable>
-      ) : null}
-
       <View style={styles.content}>
         <Text style={[styles.title, { color: colors.text }]}>
-          Something went wrong
+          Axyl hit a snag
         </Text>
 
         <Text style={[styles.message, { color: colors.text }]}>
-          Please reload the app to continue.
+          Something unexpected happened. Tap below to restart.
         </Text>
+
+        {__DEV__ ? (
+          <ScrollView style={styles.devErrorScroll} contentContainerStyle={styles.devErrorContent}>
+            <View style={[styles.errorContainer, { backgroundColor: colors.backgroundDefault }]}>
+              <Text style={[styles.errorText, { color: colors.text }]} selectable>
+                {error.message}
+              </Text>
+            </View>
+          </ScrollView>
+        ) : null}
 
         <Pressable
           onPress={handleRestart}
@@ -94,64 +78,10 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
           ]}
         >
           <Text style={[styles.buttonText, { color: colors.buttonText }]}>
-            Try Again
+            Restart Axyl
           </Text>
         </Pressable>
       </View>
-
-      {__DEV__ ? (
-        <Modal
-          visible={isModalVisible}
-          animationType="slide"
-          transparent={true}
-          onRequestClose={() => setIsModalVisible(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
-              <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: colors.text }]}>
-                  Error Details
-                </Text>
-                <Pressable
-                  onPress={() => setIsModalVisible(false)}
-                  style={({ pressed }) => [
-                    styles.closeButton,
-                    { opacity: pressed ? 0.6 : 1 },
-                  ]}
-                >
-                  <Feather name="x" size={24} color={colors.text} />
-                </Pressable>
-              </View>
-
-              <ScrollView
-                style={styles.modalScrollView}
-                contentContainerStyle={styles.modalScrollContent}
-                showsVerticalScrollIndicator
-              >
-                <View
-                  style={[
-                    styles.errorContainer,
-                    { backgroundColor: colors.backgroundDefault },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.errorText,
-                      {
-                        color: colors.text,
-                        fontFamily: Fonts?.mono || "monospace",
-                      },
-                    ]}
-                    selectable
-                  >
-                    {formatErrorDetails()}
-                  </Text>
-                </View>
-              </ScrollView>
-            </View>
-          </View>
-        </Modal>
-      ) : null}
     </View>
   );
 }
@@ -184,18 +114,6 @@ const styles = StyleSheet.create({
     opacity: 0.7,
     lineHeight: 24,
   },
-  topButton: {
-    position: "absolute",
-    top: Spacing["2xl"] + Spacing.lg,
-    right: Spacing.lg,
-    width: 44,
-    height: 44,
-    borderRadius: BorderRadius.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 10,
-  },
   button: {
     paddingVertical: Spacing.lg,
     borderRadius: BorderRadius.md,
@@ -215,39 +133,12 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 16,
   },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    justifyContent: "flex-end",
-  },
-  modalContainer: {
+  devErrorScroll: {
+    maxHeight: 200,
     width: "100%",
-    height: "90%",
-    borderTopLeftRadius: BorderRadius.lg,
-    borderTopRightRadius: BorderRadius.lg,
   },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(128, 128, 128, 0.2)",
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: "600",
-  },
-  closeButton: {
-    padding: Spacing.xs,
-  },
-  modalScrollView: {
-    flex: 1,
-  },
-  modalScrollContent: {
-    padding: Spacing.lg,
+  devErrorContent: {
+    padding: 0,
   },
   errorContainer: {
     width: "100%",
@@ -259,5 +150,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     width: "100%",
+    fontFamily: "monospace",
   },
 });
