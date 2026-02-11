@@ -8,6 +8,7 @@ import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Feather } from "@expo/vector-icons";
+import { StripeProvider } from "@stripe/stripe-react-native";
 import {
   useFonts,
   Manrope_300Light,
@@ -21,7 +22,7 @@ import {
 SplashScreen.preventAutoHideAsync();
 
 import { QueryClientProvider } from "@tanstack/react-query";
-import { queryClient } from "@/lib/query-client";
+import { queryClient, getApiUrl } from "@/lib/query-client";
 
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
@@ -116,6 +117,13 @@ function AppNavigator() {
   );
 }
 
+function MaybeStripeProvider({ stripeKey, children }: { stripeKey: string | null, children: React.ReactNode }) {
+  if (stripeKey) {
+    return <StripeProvider publishableKey={stripeKey}>{children}</StripeProvider>;
+  }
+  return <>{children}</>;
+}
+
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
     Manrope_300Light,
@@ -125,6 +133,15 @@ export default function App() {
     Manrope_700Bold,
     Manrope_800ExtraBold,
   });
+
+  const [stripeKey, setStripeKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(new URL('/api/stripe/publishable-key', getApiUrl()).toString())
+      .then(r => r.json())
+      .then(d => setStripeKey(d.publishableKey))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
@@ -139,20 +156,22 @@ export default function App() {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <AuthProvider>
-            <SafeAreaProvider>
-              <GestureHandlerRootView style={styles.root}>
-                <KeyboardProvider>
-                  <AuthGate>
-                    <AppNavigator />
-                  </AuthGate>
-                  <StatusBar style="auto" />
-                </KeyboardProvider>
-              </GestureHandlerRootView>
-            </SafeAreaProvider>
-          </AuthProvider>
-        </ThemeProvider>
+        <MaybeStripeProvider stripeKey={stripeKey}>
+          <ThemeProvider>
+            <AuthProvider>
+              <SafeAreaProvider>
+                <GestureHandlerRootView style={styles.root}>
+                  <KeyboardProvider>
+                    <AuthGate>
+                      <AppNavigator />
+                    </AuthGate>
+                    <StatusBar style="auto" />
+                  </KeyboardProvider>
+                </GestureHandlerRootView>
+              </SafeAreaProvider>
+            </AuthProvider>
+          </ThemeProvider>
+        </MaybeStripeProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   );

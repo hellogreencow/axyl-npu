@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as WebBrowser from "expo-web-browser";
+import { useStripe } from "@stripe/stripe-react-native";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
@@ -40,6 +41,7 @@ export default function SubscriptionScreen() {
   const { theme } = useTheme();
   const { user, credits, refreshCredits } = useAuth();
   const [isLoading, setIsLoading] = useState<string | null>(null);
+  const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
   const visitorId = user?.id || "";
 
@@ -212,6 +214,73 @@ export default function SubscriptionScreen() {
     }
   };
 
+  const handleBuyCreditsInApp = async (packCredits: number) => {
+    setIsLoading(`inapp_${packCredits}`);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    try {
+      const response = await fetch(new URL("/api/stripe/create-payment-sheet", getApiUrl()).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credits: packCredits, visitorId }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        Alert.alert("Error", data.error || "Could not initialize payment.");
+        return;
+      }
+
+      const { error: initError } = await initPaymentSheet({
+        merchantDisplayName: "Axyl",
+        customerId: data.customer,
+        customerEphemeralKeySecret: data.ephemeralKey,
+        paymentIntentClientSecret: data.paymentIntent,
+        defaultBillingDetails: { name: user?.username || "" },
+      });
+
+      if (initError) {
+        Alert.alert("Error", initError.message);
+        return;
+      }
+
+      const { error: presentError } = await presentPaymentSheet();
+
+      if (presentError) {
+        if (presentError.code !== "Canceled") {
+          Alert.alert("Payment Failed", presentError.message);
+        }
+        return;
+      }
+
+      const confirmResponse = await fetch(new URL("/api/stripe/confirm-payment-sheet", getApiUrl()).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          paymentIntentId: data.paymentIntent.split('_secret_')[0],
+          visitorId,
+        }),
+      });
+
+      const confirmData = await confirmResponse.json();
+
+      if (confirmResponse.ok && confirmData.success) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        Alert.alert("Success", `${packCredits.toLocaleString()} credits added to your account!`);
+        await refreshCredits();
+      } else {
+        Alert.alert("Warning", "Payment processed but credits may take a moment to appear. Pull to refresh.");
+        await refreshCredits();
+      }
+    } catch (error) {
+      console.error("In-app payment error:", error);
+      Alert.alert("Error", "Payment failed. Please try again.");
+    } finally {
+      setIsLoading(null);
+    }
+  };
+
   const handleManageSubscription = async () => {
     setIsLoading("manage");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -361,26 +430,45 @@ export default function SubscriptionScreen() {
       <View style={[styles.divider, { backgroundColor: theme.border, marginTop: Spacing['2xl'] }]} />
 
       <ThemedText style={[styles.sectionTitle, { color: theme.textTertiary }]}>buy more credits</ThemedText>
-      <ThemedText style={[styles.subtitle, { color: theme.textTertiary }]}>one-time purchase, never expires</ThemedText>
+      <ThemedText style={[styles.subtitle, { color: theme.textTertiary }]}>one-time purchase, never expires. pay in-app or via stripe</ThemedText>
 
       {CREDIT_PACKS.map((pack) => (
-        <Pressable
-          key={pack.credits}
-          style={styles.packRow}
-          onPress={() => handleBuyCredits(pack.credits)}
-          disabled={isLoading !== null}
-        >
-          <ThemedText style={[styles.packCredits, { color: theme.text }]}>
-            {pack.credits.toLocaleString()} credits
-          </ThemedText>
-          {isLoading === `credits_${pack.credits}` ? (
-            <ActivityIndicator size="small" color={theme.text} />
-          ) : (
-            <ThemedText style={[styles.packPrice, { color: theme.textSecondary }]}>
+        <View key={pack.credits} style={styles.packRow}>
+          <View style={styles.packInfo}>
+            <ThemedText style={[styles.packCredits, { color: theme.text }]}>
+              {pack.credits.toLocaleString()} credits
+            </ThemedText>
+            <ThemedText style={[styles.packPriceLabel, { color: theme.textTertiary }]}>
               {displayPrice(pack.price, pack.appStorePrice)}
             </ThemedText>
-          )}
-        </Pressable>
+          </View>
+          <View style={styles.packActions}>
+            <Pressable
+              style={[styles.payButton, { backgroundColor: theme.primaryAccent }]}
+              onPress={() => handleBuyCreditsInApp(pack.credits)}
+              disabled={isLoading !== null}
+              testID={`button-inapp-${pack.credits}`}
+            >
+              {isLoading === `inapp_${pack.credits}` ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <ThemedText style={styles.payButtonText}>pay in-app</ThemedText>
+              )}
+            </Pressable>
+            <Pressable
+              style={[styles.stripeButton, { borderColor: theme.border }]}
+              onPress={() => handleBuyCredits(pack.credits)}
+              disabled={isLoading !== null}
+              testID={`button-stripe-${pack.credits}`}
+            >
+              {isLoading === `credits_${pack.credits}` ? (
+                <ActivityIndicator size="small" color={theme.text} />
+              ) : (
+                <ThemedText style={[styles.stripeButtonText, { color: theme.textSecondary }]}>stripe</ThemedText>
+              )}
+            </Pressable>
+          </View>
+        </View>
       ))}
 
       <View style={[styles.divider, { backgroundColor: theme.border, marginTop: Spacing['2xl'] }]} />
@@ -547,6 +635,41 @@ const styles = StyleSheet.create({
   packCredits: {
     fontSize: 16,
     lineHeight: 22,
+  },
+  packInfo: {
+    flex: 1,
+  },
+  packPriceLabel: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  packActions: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  payButton: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: 8,
+    minWidth: 80,
+    alignItems: "center",
+  },
+  payButtonText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  stripeButton: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: 8,
+    minWidth: 60,
+    alignItems: "center",
+    borderWidth: 1,
+  },
+  stripeButtonText: {
+    fontSize: 13,
+    fontWeight: "500",
   },
   packPrice: {
     fontSize: 14,
