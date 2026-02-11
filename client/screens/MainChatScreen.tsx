@@ -394,9 +394,57 @@ export default function MainChatScreen() {
       });
 
       const isLocalModel = selectedModel.startsWith("local:");
+      const isAppleModel = selectedModel.startsWith("apple:");
       const isSpecialRequest = isVideoRequest || needsWebSearch;
 
-      if (isLocalModel && !isSpecialRequest) {
+      if (isAppleModel && !isSpecialRequest) {
+        await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: messageContent,
+            role: "user",
+            skipAI: true,
+          }),
+        });
+
+        const existingMessages: AIMessage[] = (currentConversation?.messages || []).map((m) => ({
+          role: m.role as "user" | "assistant" | "system",
+          content: m.content,
+        }));
+        existingMessages.push({ role: "user", content: messageContent });
+
+        const result = await generateResponse(existingMessages, {
+          provider: "apple",
+          systemPrompt: settings.customSystemPrompt,
+          userId: user?.id,
+        });
+
+        await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: result.text,
+            role: "assistant",
+            skipAI: true,
+          }),
+        });
+
+        if (user?.id) {
+          fetch(`${getApiUrl()}/api/memories/extract`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              messages: existingMessages.map(m => ({ role: m.role, content: m.content })),
+              userId: user.id,
+            }),
+          }).catch(() => {});
+        }
+
+        await refetchConversation();
+        setOptimisticMessage(null);
+        refetchConversations();
+      } else if (isLocalModel && !isSpecialRequest) {
         const localStatus = llamaService.getStatus();
         if (!localStatus.isLoaded) {
           try {

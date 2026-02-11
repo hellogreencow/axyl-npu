@@ -6,6 +6,7 @@ import {
   Pressable,
   FlatList,
   Modal,
+  Platform,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,6 +17,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { Spacing } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
 import { LOCAL_MODELS, getDownloadedModels, LocalModelConfig } from "@/lib/localLLM";
+import { isAppleFoundationModelsAvailable } from "@/lib/appleFoundationModels";
 
 interface Model {
   id: string;
@@ -57,6 +59,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
   const [search, setSearch] = useState("");
   const [models, setModels] = useState<Model[]>([]);
   const [localModels, setLocalModels] = useState<Model[]>([]);
+  const [appleModels, setAppleModels] = useState<Model[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -65,8 +68,43 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
     }
     if (visible) {
       loadLocalModels();
+      loadAppleModels();
     }
   }, [visible]);
+
+  const loadAppleModels = async () => {
+    if (Platform.OS !== "ios") {
+      setAppleModels([]);
+      return;
+    }
+    try {
+      const available = await isAppleFoundationModelsAvailable();
+      if (available) {
+        setAppleModels([
+          {
+            id: "apple:foundation-model",
+            name: "Apple Intelligence",
+            provider: "Apple",
+            contextLength: 4096,
+            isLocal: true,
+          },
+        ]);
+      } else {
+        setAppleModels([
+          {
+            id: "apple:foundation-model",
+            name: "Apple Intelligence",
+            provider: "Apple · iOS 26+",
+            contextLength: 4096,
+            isLocal: true,
+          },
+        ]);
+      }
+    } catch (error) {
+      console.error("Failed to load apple models:", error);
+      setAppleModels([]);
+    }
+  };
 
   const loadLocalModels = async () => {
     try {
@@ -112,8 +150,8 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
 
     hot.sort((a, b) => HOT_MODELS.indexOf(a.id) - HOT_MODELS.indexOf(b.id));
 
-    return [...localModels, ...hot, ...rest];
-  }, [models, localModels]);
+    return [...appleModels, ...localModels, ...hot, ...rest];
+  }, [models, localModels, appleModels]);
 
   const filteredModels = useMemo(() => {
     if (!search.trim()) return sortedModels;
@@ -126,7 +164,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
     );
   }, [sortedModels, search]);
 
-  const allModels = [...localModels, ...models];
+  const allModels = [...appleModels, ...localModels, ...models];
   const selectedModelData = allModels.find((m) => m.id === selectedModel);
   const displayName = selectedModelData?.name || selectedModel.split("/").pop()?.replace("local:", "") || "Select Model";
 
@@ -160,14 +198,21 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
     const isHot = HOT_MODELS.includes(item.id);
     const isSelected = item.id === selectedModel;
     const isLocal = item.isLocal;
-    const showLocalHeader = isLocal && index === 0 && !search.trim();
-    const showCloudHeader = !isLocal && localModels.length > 0 && index === localModels.length && !search.trim();
+    const isApple = item.id.startsWith("apple:");
+    const showAppleHeader = isApple && index === 0 && !search.trim();
+    const showLocalHeader = isLocal && !isApple && index === appleModels.length && localModels.length > 0 && !search.trim();
+    const showCloudHeader = !isLocal && (appleModels.length > 0 || localModels.length > 0) && index === appleModels.length + localModels.length && !search.trim();
     const credits = getCreditsPerMessage(item);
 
     return (
       <>
-        {showLocalHeader ? (
+        {showAppleHeader ? (
           <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary, marginTop: 0 }]}>
+            apple intelligence
+          </ThemedText>
+        ) : null}
+        {showLocalHeader ? (
+          <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary, marginTop: Spacing.lg }]}>
             on device
           </ThemedText>
         ) : null}
@@ -182,7 +227,9 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
         >
           <View style={styles.modelInfo}>
             <View style={styles.modelNameRow}>
-              {isLocal ? (
+              {isApple ? (
+                <Feather name="cpu" size={14} color={theme.primaryAccent} style={{ marginRight: 6 }} />
+              ) : isLocal ? (
                 <Feather name="smartphone" size={14} color={theme.primaryAccent} style={{ marginRight: 6 }} />
               ) : null}
               <ThemedText
@@ -212,7 +259,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
         </Pressable>
       </>
     );
-  }, [selectedModel, theme, localModels.length, search, getCreditsPerMessage, getPriceColor]);
+  }, [selectedModel, theme, localModels.length, appleModels.length, search, getCreditsPerMessage, getPriceColor]);
 
   return (
     <>
@@ -286,7 +333,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
               initialNumToRender={20}
               updateCellsBatchingPeriod={30}
               ListHeaderComponent={
-                search.length === 0 && localModels.length === 0 ? (
+                search.length === 0 && localModels.length === 0 && appleModels.length === 0 ? (
                   <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary }]}>
                     top picks
                   </ThemedText>
