@@ -183,16 +183,10 @@ export default function MainChatScreen() {
     transform: [{ translateY: keyboardHeight.value }],
   }));
 
+  const scrollRef = useRef<() => void>(() => {});
+
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
-  const lastMessageRef = useRef("");
-  
-  const handleMessageChange = useCallback((text: string) => {
-    if (text !== lastMessageRef.current) {
-      lastMessageRef.current = text;
-      setMessage(text);
-    }
-  }, []);
   const [isLoading, setIsLoading] = useState(false);
   const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | "generating_video" | null>(null);
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
@@ -262,7 +256,6 @@ export default function MainChatScreen() {
     Keyboard.dismiss();
     setCurrentConversationId(null);
     setMessage("");
-    lastMessageRef.current = "";
     renderedMessageIds.current.clear();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }, []);
@@ -354,7 +347,6 @@ export default function MainChatScreen() {
       setPendingImagePrompt(userMessage);
       setShowImagePicker(true);
       setMessage("");
-      lastMessageRef.current = "";
       setIsLoading(false);
       return;
     }
@@ -384,7 +376,6 @@ export default function MainChatScreen() {
       }
 
       setMessage("");
-      lastMessageRef.current = "";
       setAttachedFile(null);
       
       setOptimisticMessage({
@@ -765,6 +756,20 @@ export default function MainChatScreen() {
     }
   }, [isLoading, scrollToBottom]);
 
+  scrollRef.current = scrollToBottom;
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      () => {
+        setTimeout(() => scrollRef.current?.(), 150);
+      }
+    );
+    return () => {
+      showSub.remove();
+    };
+  }, []);
+
   const renderMessage = ({ item }: { item: Message }) => {
     // Only animate messages that haven't been rendered before
     const isNewMessage = !renderedMessageIds.current.has(item.id);
@@ -927,7 +932,7 @@ export default function MainChatScreen() {
               <TextInput
                 style={[styles.input, { color: theme.text }]}
                 value={message}
-                onChangeText={handleMessageChange}
+                onChangeText={setMessage}
                 placeholder="message"
                 placeholderTextColor={theme.textSecondary}
                 multiline
