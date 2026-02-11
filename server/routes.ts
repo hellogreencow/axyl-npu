@@ -13,7 +13,7 @@ import { eq, desc, sql, inArray } from "drizzle-orm";
 import { webSearch, scrapePage, searchAndScrape, buildSearchContext } from "./webSearch";
 import { SUBSCRIPTION_TIERS, CREDIT_PACKS, getModelPrice, CHAT_MODELS, IMAGE_MODELS, VIDEO_MODELS, calculateCreditsFromTokens, updateDynamicPricing } from "./pricing";
 import { stripeService } from "./stripeService";
-import { getStripePublishableKey } from "./stripeClient";
+import { getStripePublishableKey, getUncachableStripeClient } from "./stripeClient";
 import { extractMemories, evolveMemories, getRelevantMemories, consolidateMemories } from "./memoryEngine";
 
 // Configure multer for file uploads
@@ -2324,9 +2324,10 @@ ${context}`;
       );
 
       res.json({ url: session.url });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating checkout session:", error);
-      res.status(500).json({ error: "Failed to create checkout session" });
+      const message = error?.message || "Failed to create checkout session";
+      res.status(500).json({ error: message });
     }
   });
 
@@ -2390,6 +2391,122 @@ ${context}`;
     }
   });
 
+  app.get("/api/stripe/publishable-key", async (_req: Request, res: Response) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey });
+    } catch (error: any) {
+      console.error("Error getting publishable key:", error);
+      res.status(500).json({ error: "Failed to get Stripe configuration" });
+    }
+  });
+
+  app.post("/api/stripe/create-payment-sheet", async (req: Request, res: Response) => {
+    try {
+      const { credits, visitorId } = req.body;
+      
+      if (!visitorId) {
+        return res.status(400).json({ error: "visitorId is required" });
+      }
+      if (!credits) {
+        return res.status(400).json({ error: "credits amount is required" });
+      }
+
+      const pack = CREDIT_PACKS.find(p => p.credits === credits);
+      if (!pack) {
+        return res.status(404).json({ error: `No credit pack found for ${credits} credits` });
+      }
+
+      const amountInCents = Math.round(pack.price * 100);
+
+      let [userRecord] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
+      if (!userRecord) {
+        [userRecord] = await db.insert(userCredits).values({
+          visitorId,
+          credits: "50",
+          subscriptionTier: "free",
+        }).returning();
+      }
+
+      let customerId = userRecord.stripeCustomerId;
+      if (!customerId) {
+        const customer = await stripeService.createCustomer(`${visitorId}@axyl.app`, visitorId);
+        customerId = customer.id;
+        await db.update(userCredits)
+          .set({ stripeCustomerId: customerId })
+          .where(eq(userCredits.visitorId, visitorId));
+      }
+
+      const ephemeralKey = await stripeService.createEphemeralKey(customerId);
+      const paymentIntent = await stripeService.createPaymentIntent(
+        customerId,
+        amountInCents,
+        'usd',
+        { credits: credits.toString(), visitorId }
+      );
+
+      const publishableKey = await getStripePublishableKey();
+
+      res.json({
+        paymentIntent: paymentIntent.client_secret,
+        ephemeralKey: ephemeralKey.secret,
+        customer: customerId,
+        publishableKey,
+      });
+    } catch (error: any) {
+      console.error("Error creating payment sheet:", error);
+      res.status(500).json({ error: error?.message || "Failed to create payment sheet" });
+    }
+  });
+
+  app.post("/api/stripe/confirm-payment-sheet", async (req: Request, res: Response) => {
+    try {
+      const { paymentIntentId, visitorId } = req.body;
+      
+      if (!paymentIntentId || !visitorId) {
+        return res.status(400).json({ error: "paymentIntentId and visitorId are required" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+
+      if (paymentIntent.status !== 'succeeded') {
+        return res.status(400).json({ error: `Payment not completed. Status: ${paymentIntent.status}` });
+      }
+
+      const creditsToAdd = parseInt(paymentIntent.metadata.credits || "0", 10);
+      if (creditsToAdd <= 0) {
+        return res.status(400).json({ error: "Invalid credits amount in payment" });
+      }
+
+      const [userRecord] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
+      if (userRecord) {
+        const newCredits = (parseFloat(userRecord.credits) + creditsToAdd).toFixed(2);
+        await db.update(userCredits)
+          .set({ credits: newCredits, updatedAt: new Date() })
+          .where(eq(userCredits.visitorId, visitorId));
+      } else {
+        await db.insert(userCredits).values({
+          visitorId,
+          credits: creditsToAdd.toString(),
+          subscriptionTier: "free",
+        });
+      }
+
+      await db.insert(creditTransactions).values({
+        visitorId,
+        amount: creditsToAdd.toString(),
+        action: "purchase",
+        description: `In-app payment: ${creditsToAdd} credits (${paymentIntentId.slice(0, 15)}...)`,
+      });
+
+      res.json({ success: true, creditsAdded: creditsToAdd });
+    } catch (error: any) {
+      console.error("Error confirming payment sheet:", error);
+      res.status(500).json({ error: error?.message || "Failed to confirm payment" });
+    }
+  });
+
   // Create checkout session for credit pack (one-time purchase)
   app.post("/api/stripe/buy-credits", async (req: Request, res: Response) => {
     try {
@@ -2444,9 +2561,10 @@ ${context}`;
       );
 
       res.json({ url: session.url });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating credits checkout:", error);
-      res.status(500).json({ error: "Failed to create checkout session" });
+      const message = error?.message || "Failed to create checkout session";
+      res.status(500).json({ error: message });
     }
   });
 

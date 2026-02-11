@@ -60,6 +60,10 @@ export default function SubscriptionScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    refreshCredits();
+  }, []);
+
   const stopPolling = useCallback(() => {
     if (pollIntervalRef.current) {
       clearInterval(pollIntervalRef.current);
@@ -154,6 +158,7 @@ export default function SubscriptionScreen() {
       const data = await response.json();
 
       if (!response.ok) {
+        console.error("Checkout error:", data.error);
         Alert.alert("Error", data.error || "Could not start checkout. Please try again.");
         return;
       }

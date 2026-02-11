@@ -274,12 +274,13 @@ export default function MainChatScreen() {
   }, []);
 
   const edgeSwipeGesture = Gesture.Pan()
-    .activeOffsetX(15)
+    .activeOffsetX(10)
+    .failOffsetY([-20, 20])
     .onStart((event) => {
       edgeSwipeStartX.value = event.absoluteX - event.translationX;
     })
     .onEnd((event) => {
-      if (edgeSwipeStartX.value < 40 && event.translationX > 40 && !drawerOpen) {
+      if (edgeSwipeStartX.value < 60 && event.translationX > 30 && !drawerOpen) {
         runOnJS(openDrawerFromSwipe)();
       }
     });

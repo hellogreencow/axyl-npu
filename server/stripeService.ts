@@ -152,6 +152,25 @@ export class StripeService {
       productId: product.id 
     };
   }
+
+  async createPaymentIntent(customerId: string, amount: number, currency: string = 'usd', metadata: Record<string, string> = {}) {
+    const stripe = await getUncachableStripeClient();
+    return await stripe.paymentIntents.create({
+      customer: customerId,
+      amount,
+      currency,
+      metadata,
+      automatic_payment_methods: { enabled: true },
+    });
+  }
+
+  async createEphemeralKey(customerId: string) {
+    const stripe = await getUncachableStripeClient();
+    return await stripe.ephemeralKeys.create(
+      { customer: customerId },
+      { apiVersion: '2025-08-27.basil' }
+    );
+  }
 }
 
 export const stripeService = new StripeService();
