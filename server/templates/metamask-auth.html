@@ -54,6 +54,22 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
+    .return-btn {
+      background: #333;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 16px 48px;
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      max-width: 280px;
+      margin-top: 16px;
+      transition: opacity 0.2s;
+      display: none;
+    }
+    .return-btn:hover { opacity: 0.9; }
     .error {
       color: #ff6b6b;
       font-size: 14px;
@@ -71,6 +87,11 @@
       margin-top: 12px;
       word-break: break-all;
       font-family: monospace;
+    }
+    .hint {
+      font-size: 13px;
+      color: #888;
+      margin-top: 12px;
     }
     .no-metamask {
       margin-top: 24px;
@@ -101,6 +122,9 @@
     <button class="connect-btn" id="connectBtn" onclick="connectWallet()">
       connect metamask
     </button>
+    <button class="return-btn" id="returnBtn" onclick="returnToApp()">
+      return to axyl
+    </button>
     <div id="message"></div>
     <div id="noMetamask" class="no-metamask" style="display:none;">
       <a href="https://metamask.io/download/" target="_blank">install metamask</a>
@@ -111,22 +135,49 @@
     const redirectScheme = '{{REDIRECT_SCHEME}}';
     const redirectUrl = '{{REDIRECT_URL}}';
     const serverUrl = '{{SERVER_URL}}';
+    const sessionId = '{{SESSION_ID}}';
+
+    let authResultData = null;
+
+    async function storeSessionResult(resultData) {
+      if (!sessionId || sessionId === '{{SESSION_ID}}') return;
+      try {
+        await fetch(serverUrl + '/api/auth/wallet-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: sessionId, data: resultData })
+        });
+      } catch (e) {
+        console.error('Failed to store session:', e);
+      }
+    }
+
+    function returnToApp() {
+      if (redirectUrl && redirectUrl !== '{{REDIRECT_URL}}') {
+        var separator = redirectUrl.indexOf('?') >= 0 ? '&' : '?';
+        window.location.href = redirectUrl + separator + 'metamask_auth=' + encodeURIComponent(JSON.stringify(authResultData));
+      } else if (redirectScheme && redirectScheme !== '{{REDIRECT_SCHEME}}') {
+        window.location.href = redirectScheme + '://metamask-auth?data=' + encodeURIComponent(JSON.stringify(authResultData));
+      }
+    }
 
     async function connectWallet() {
-      const btn = document.getElementById('connectBtn');
-      const status = document.getElementById('status');
-      const message = document.getElementById('message');
+      var btn = document.getElementById('connectBtn');
+      var returnBtn = document.getElementById('returnBtn');
+      var status = document.getElementById('status');
+      var message = document.getElementById('message');
 
       if (typeof window.ethereum === 'undefined') {
         document.getElementById('noMetamask').style.display = 'block';
-        message.innerHTML = '<div class="error">metamask not detected in this browser</div>';
 
-        const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+        var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
         if (isMobile) {
-          const currentUrl = window.location.href;
-          const metamaskDeepLink = 'https://metamask.app.link/dapp/' + currentUrl.replace(/^https?:\/\//, '');
-          message.innerHTML = '<div class="error">opening metamask app...</div>';
+          var currentUrl = window.location.href;
+          var metamaskDeepLink = 'https://metamask.app.link/dapp/' + currentUrl.replace(/^https?:\/\//, '');
+          message.innerHTML = '<div class="hint">opening metamask app...</div>';
           window.location.href = metamaskDeepLink;
+        } else {
+          message.innerHTML = '<div class="error">metamask not detected in this browser</div>';
         }
         return;
       }
@@ -137,7 +188,7 @@
       message.innerHTML = '';
 
       try {
-        const accounts = await window.ethereum.request({
+        var accounts = await window.ethereum.request({
           method: 'eth_requestAccounts'
         });
 
@@ -145,40 +196,45 @@
           throw new Error('no accounts returned');
         }
 
-        const walletAddress = accounts[0];
+        var walletAddress = accounts[0];
         status.textContent = 'signing in...';
 
-        const response = await fetch(serverUrl + '/api/auth/wallet', {
+        var response = await fetch(serverUrl + '/api/auth/wallet', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ walletAddress })
+          body: JSON.stringify({ walletAddress: walletAddress })
         });
 
-        const data = await response.json();
+        var data = await response.json();
 
         if (!response.ok) {
           throw new Error(data.error || 'authentication failed');
         }
 
+        authResultData = {
+          user: data.user,
+          walletAddress: walletAddress
+        };
+
         status.textContent = 'connected!';
         message.innerHTML = '<div class="success">wallet connected successfully</div>' +
           '<div class="address">' + walletAddress + '</div>';
-        btn.innerHTML = 'connected';
+        btn.style.display = 'none';
 
-        const resultData = encodeURIComponent(JSON.stringify({
-          user: data.user,
-          walletAddress: walletAddress
-        }));
+        await storeSessionResult(authResultData);
 
-        if (redirectUrl) {
-          setTimeout(() => {
-            window.location.href = redirectUrl + '?metamask_auth=' + resultData;
-          }, 800);
-        } else if (redirectScheme && redirectScheme !== '{{REDIRECT_SCHEME}}') {
-          setTimeout(() => {
-            window.location.href = redirectScheme + '://metamask-auth?data=' + resultData;
-          }, 800);
-        }
+        returnBtn.style.display = 'inline-block';
+        returnBtn.textContent = 'return to axyl';
+
+        setTimeout(function() {
+          returnToApp();
+        }, 600);
+
+        setTimeout(function() {
+          if (document.visibilityState !== 'hidden') {
+            message.innerHTML += '<div class="hint">tap "return to axyl" to go back to the app</div>';
+          }
+        }, 2000);
 
       } catch (err) {
         console.error('Connection error:', err);
@@ -194,7 +250,7 @@
       }
     }
 
-    window.addEventListener('load', () => {
+    window.addEventListener('load', function() {
       if (typeof window.ethereum !== 'undefined') {
         document.getElementById('status').textContent = 'metamask detected - tap to connect';
       }

@@ -213,6 +213,34 @@ function configureExpoAndLanding(app: express.Application) {
   );
   const metamaskTemplate = fs.readFileSync(metamaskTemplatePath, "utf-8");
 
+  const walletSessions = new Map<string, { data: any; createdAt: number }>();
+
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, val] of walletSessions) {
+      if (now - val.createdAt > 5 * 60 * 1000) walletSessions.delete(key);
+    }
+  }, 60 * 1000);
+
+  app.post("/api/auth/wallet-session", express.json(), (req: Request, res: Response) => {
+    const { sessionId, data } = req.body;
+    if (!sessionId || !data) {
+      return res.status(400).json({ error: "sessionId and data required" });
+    }
+    walletSessions.set(sessionId, { data, createdAt: Date.now() });
+    res.json({ success: true });
+  });
+
+  app.get("/api/auth/wallet-session/:sessionId", (req: Request, res: Response) => {
+    const { sessionId } = req.params;
+    const session = walletSessions.get(sessionId);
+    if (!session) {
+      return res.json({ found: false });
+    }
+    walletSessions.delete(sessionId);
+    res.json({ found: true, data: session.data });
+  });
+
   app.get("/auth/metamask", (req: Request, res: Response) => {
     const forwardedProto = req.header("x-forwarded-proto");
     const protocol = forwardedProto || req.protocol || "https";
@@ -221,11 +249,13 @@ function configureExpoAndLanding(app: express.Application) {
     const serverUrl = `${protocol}://${host}`;
     const redirectUrl = (req.query.redirect as string) || "";
     const scheme = (req.query.scheme as string) || "axyl";
+    const sessionId = (req.query.sessionId as string) || "";
 
     const html = metamaskTemplate
       .replace(/\{\{SERVER_URL\}\}/g, serverUrl)
       .replace(/\{\{REDIRECT_URL\}\}/g, redirectUrl)
-      .replace(/\{\{REDIRECT_SCHEME\}\}/g, scheme);
+      .replace(/\{\{REDIRECT_SCHEME\}\}/g, scheme)
+      .replace(/\{\{SESSION_ID\}\}/g, sessionId);
 
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.status(200).send(html);
