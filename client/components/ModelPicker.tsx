@@ -7,6 +7,7 @@ import {
   FlatList,
   Modal,
   Platform,
+  Alert,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,6 +31,8 @@ interface Model {
   };
   creditsPerMessage?: number;
   isLocal?: boolean;
+  unavailable?: boolean;
+  unavailableReason?: string;
 }
 
 interface ModelPickerProps {
@@ -94,9 +97,11 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
           {
             id: "apple:foundation-model",
             name: "Apple Intelligence",
-            provider: "Apple · iOS 26+",
+            provider: "Apple",
             contextLength: 4096,
             isLocal: true,
+            unavailable: true,
+            unavailableReason: "Requires dev build + iOS 26+",
           },
         ]);
       }
@@ -169,6 +174,13 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
   const displayName = selectedModelData?.name || selectedModel.split("/").pop()?.replace("local:", "") || "Select Model";
 
   const handleSelect = (modelId: string) => {
+    const allItems = [...appleModels, ...localModels, ...models];
+    const model = allItems.find((m) => m.id === modelId);
+    if (model?.unavailable) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      Alert.alert("Model Unavailable", model.unavailableReason || "This model is not available.");
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onSelect(modelId);
     setVisible(false);
@@ -199,6 +211,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
     const isSelected = item.id === selectedModel;
     const isLocal = item.isLocal;
     const isApple = item.id.startsWith("apple:");
+    const isUnavailable = item.unavailable === true;
     const showAppleHeader = isApple && index === 0 && !search.trim();
     const showLocalHeader = isLocal && !isApple && index === appleModels.length && localModels.length > 0 && !search.trim();
     const showCloudHeader = !isLocal && (appleModels.length > 0 || localModels.length > 0) && index === appleModels.length + localModels.length && !search.trim();
@@ -222,20 +235,20 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
           </ThemedText>
         ) : null}
         <Pressable
-          style={styles.modelItem}
+          style={[styles.modelItem, isUnavailable && { opacity: 0.4 }]}
           onPress={() => handleSelect(item.id)}
         >
           <View style={styles.modelInfo}>
             <View style={styles.modelNameRow}>
               {isApple ? (
-                <Feather name="cpu" size={14} color={theme.primaryAccent} style={{ marginRight: 6 }} />
+                <Feather name="cpu" size={14} color={isUnavailable ? theme.textSecondary : theme.primaryAccent} style={{ marginRight: 6 }} />
               ) : isLocal ? (
                 <Feather name="smartphone" size={14} color={theme.primaryAccent} style={{ marginRight: 6 }} />
               ) : null}
               <ThemedText
                 style={[
                   styles.modelName,
-                  isSelected && { color: theme.primaryAccent },
+                  isSelected && !isUnavailable && { color: theme.primaryAccent },
                 ]}
                 numberOfLines={1}
               >
@@ -243,17 +256,21 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
               </ThemedText>
             </View>
             <ThemedText style={[styles.modelMeta, { color: theme.textSecondary }]}>
-              {item.provider}
-              {item.contextLength ? ` · ${Math.round(item.contextLength / 1000)}k` : ""}
-              {isLocal ? " · Free" : ""}
-              {!isLocal && credits != null ? (
-                <ThemedText style={[styles.modelPrice, { color: getPriceColor(credits) }]}>
-                  {` · ~${credits} cr/msg`}
-                </ThemedText>
-              ) : null}
+              {isUnavailable && item.unavailableReason ? item.unavailableReason : (
+                <>
+                  {item.provider}
+                  {item.contextLength ? ` · ${Math.round(item.contextLength / 1000)}k` : ""}
+                  {isLocal ? " · Free" : ""}
+                  {!isLocal && credits != null ? (
+                    <ThemedText style={[styles.modelPrice, { color: getPriceColor(credits) }]}>
+                      {` · ~${credits} cr/msg`}
+                    </ThemedText>
+                  ) : null}
+                </>
+              )}
             </ThemedText>
           </View>
-          {isSelected ? (
+          {isSelected && !isUnavailable ? (
             <Feather name="check" size={18} color={theme.primaryAccent} />
           ) : null}
         </Pressable>

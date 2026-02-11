@@ -189,6 +189,11 @@ async function generateWithApple(
   systemPrompt: string,
   options: GenerationOptions
 ): Promise<GenerationResult> {
+  const appleAvailable = await isAppleFoundationModelsAvailable();
+  if (!appleAvailable) {
+    throw new Error("Apple Intelligence requires a development build with iOS 26+. Please use a cloud model instead.");
+  }
+
   const formattedMessages = messages.map(m => ({
     role: m.role as "user" | "assistant" | "system",
     content: m.content,
@@ -208,6 +213,11 @@ async function generateWithLocal(
   systemPrompt: string,
   options: GenerationOptions
 ): Promise<GenerationResult> {
+  const localStatus = llamaService.getStatus();
+  if (!localStatus.isLoaded) {
+    throw new Error("No local model loaded. Download a model first or use a cloud model.");
+  }
+
   const conversationParts: string[] = [];
   
   if (systemPrompt) {

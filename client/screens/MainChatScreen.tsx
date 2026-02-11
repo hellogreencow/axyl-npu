@@ -33,7 +33,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getApiUrl } from "@/lib/query-client";
 import { generateResponse } from "@/lib/unifiedAI";
 import type { AIMessage } from "@/lib/unifiedAI";
-import { isAppleFoundationModelsAvailable } from "@/lib/appleFoundationModels";
+import { isAppleFoundationModelsAvailable, isModuleInstalled } from "@/lib/appleFoundationModels";
 import { llamaService } from "@/lib/llamaService";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -225,7 +225,7 @@ export default function MainChatScreen() {
   useEffect(() => {
     if (defaultModelChecked.current) return;
     defaultModelChecked.current = true;
-    if (Platform.OS === "ios") {
+    if (Platform.OS === "ios" && isModuleInstalled()) {
       isAppleFoundationModelsAvailable().then((available) => {
         if (available) {
           setSelectedModel("apple:foundation-model");
@@ -563,6 +563,20 @@ export default function MainChatScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         setCreditsModalType("out_of_credits");
         setCreditsModalVisible(true);
+      } else if (
+        errorMessage.includes("Apple Intelligence requires") ||
+        errorMessage.includes("No local model loaded")
+      ) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        Alert.alert("Model Unavailable", errorMessage, [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Use Cloud Model",
+            onPress: () => {
+              setSelectedModel("x-ai/grok-4.1-fast");
+            },
+          },
+        ]);
       } else {
         Alert.alert("Error", "Failed to send message. Please try again.");
       }
