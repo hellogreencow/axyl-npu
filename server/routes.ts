@@ -1063,8 +1063,10 @@ ${context}`;
             if (!userCreditRecord) {
               fullResponse = "You need to be logged in to generate videos.";
             } else {
+              const [userRec] = await db.select().from(users).where(eq(users.id, userId || ""));
+              const userIsAdmin = userRec?.isAdmin || false;
               const tier = SUBSCRIPTION_TIERS.find(t => t.name === userCreditRecord.subscriptionTier);
-              if (!tier?.hasVideoAccess) {
+              if (!tier?.hasVideoAccess && !userIsAdmin) {
                 fullResponse = "Video generation requires a Creator subscription ($49.99/mo) or higher. Upgrade in Settings to unlock this feature.";
               } else {
                 if (!process.env.GOOGLE_API_KEY) {
@@ -2122,14 +2124,17 @@ ${context}`;
         return res.status(500).json({ error: "Google API key not configured" });
       }
 
-      // Check user has Creator subscription
+      // Check user has Creator subscription or is admin
       const [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
       
+      const [userRecord] = await db.select().from(users).where(eq(users.id, visitorId));
+      const isAdmin = userRecord?.isAdmin || false;
+      
       const tier = SUBSCRIPTION_TIERS.find(t => t.name === user.subscriptionTier);
-      if (!tier?.hasVideoAccess) {
+      if (!tier?.hasVideoAccess && !isAdmin) {
         return res.status(403).json({ error: "Video generation requires Creator subscription ($49.99/mo)" });
       }
 
