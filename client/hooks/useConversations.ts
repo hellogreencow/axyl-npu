@@ -135,7 +135,7 @@ export function useImportChatGPT() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async ({ data, userId, extractMemories = true }: { data: unknown[]; userId: string; extractMemories?: boolean }) => {
+    mutationFn: async ({ data, userId, extractMemories = true }: { data: unknown; userId: string; extractMemories?: boolean }) => {
       const res = await apiRequest("POST", "/api/import-chatgpt", { data, userId, extractMemories });
       return res.json();
     },

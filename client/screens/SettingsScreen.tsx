@@ -235,13 +235,20 @@ export default function SettingsScreen() {
 
       const fileUri = result.assets[0].uri;
       const content = await FileSystem.readAsStringAsync(fileUri);
-      const data = JSON.parse(content);
+      let data: unknown;
+      try {
+        data = JSON.parse(content);
+      } catch {
+        Alert.alert("Import Failed", "The file isn't valid JSON. Please select a conversations.json file.");
+        setIsImporting(false);
+        return;
+      }
 
       setImportStatus("importing conversations...");
       await new Promise(r => setTimeout(r, 500));
       
-      setImportStatus("analyzing with grok 4.1...");
-      const importResult = await importChatGPT.mutateAsync({ data, userId: user?.id || "" });
+      setImportStatus("analyzing with ai...");
+      const importResult = await importChatGPT.mutateAsync({ data: data as any, userId: user?.id || "" });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setImportResults({
@@ -253,7 +260,11 @@ export default function SettingsScreen() {
     } catch (error) {
       console.error("Import error:", error);
       setIsImporting(false);
-      Alert.alert("Import Failed", "Could not import the file. Make sure it's a valid ChatGPT export.");
+      const errMsg = error instanceof Error ? error.message : "";
+      const serverErr = errMsg.includes("No conversations found") 
+        ? "No conversations were found in this file. Try a ChatGPT conversations.json export."
+        : "Something went wrong during import. Check that the file contains conversation data.";
+      Alert.alert("Import Failed", serverErr);
     }
   }, [importChatGPT, user?.id]);
 

@@ -1409,48 +1409,89 @@ ${context}`;
     try {
       const { data, extractMemories = true, userId } = req.body;
       
-      if (!Array.isArray(data)) {
-        return res.status(400).json({ error: "Invalid data format" });
+      let chatList: any[] = [];
+      if (Array.isArray(data)) {
+        chatList = data;
+      } else if (data && typeof data === "object") {
+        if (Array.isArray(data.conversations)) {
+          chatList = data.conversations;
+        } else if (Array.isArray(data.chats)) {
+          chatList = data.chats;
+        } else if (data.mapping || data.title || data.messages) {
+          chatList = [data];
+        } else {
+          const vals = Object.values(data);
+          if (vals.length > 0 && Array.isArray(vals[0])) {
+            chatList = vals[0] as any[];
+          }
+        }
+      }
+
+      if (chatList.length === 0) {
+        return res.status(400).json({ error: "No conversations found in the file. Supported formats: ChatGPT export (conversations.json), or any JSON with an array of conversations containing title and messages." });
       }
 
       let importedCount = 0;
+      let skippedCount = 0;
       const allUserMessages: string[] = [];
 
-      for (const chat of data) {
-        if (!chat.title || !chat.mapping) continue;
+      for (const chat of chatList) {
+        const title = chat.title || chat.name || `Imported Chat ${importedCount + 1}`;
+
+        let extractedMessages: Array<{ role: string; content: string }> = [];
+
+        if (chat.mapping && typeof chat.mapping === "object") {
+          const messageNodes = Object.values(chat.mapping) as Array<{
+            message?: {
+              author?: { role?: string };
+              content?: { parts?: string[]; text?: string };
+              create_time?: number;
+            };
+          }>;
+
+          const sortedNodes = messageNodes
+            .filter((node) => node.message?.content?.parts?.[0] || node.message?.content?.text)
+            .sort((a, b) => (a.message?.create_time || 0) - (b.message?.create_time || 0));
+
+          for (const node of sortedNodes) {
+            const authorRole = node.message?.author?.role;
+            if (authorRole === "system") continue;
+            const role = authorRole === "assistant" ? "assistant" : "user";
+            const content = node.message?.content?.parts?.join("\n") || node.message?.content?.text || "";
+            if (content) extractedMessages.push({ role, content });
+          }
+        } else if (Array.isArray(chat.messages)) {
+          for (const msg of chat.messages) {
+            if (!msg) continue;
+            const authorRole = msg.role || msg.author?.role || msg.from;
+            if (authorRole === "system") continue;
+            const role = (authorRole === "assistant" || authorRole === "bot" || authorRole === "ai") ? "assistant" : "user";
+            const content = typeof msg.content === "string" ? msg.content :
+              Array.isArray(msg.content?.parts) ? msg.content.parts.join("\n") :
+              msg.content?.text || msg.text || msg.body || "";
+            if (content) extractedMessages.push({ role, content });
+          }
+        }
+
+        if (extractedMessages.length === 0) {
+          skippedCount++;
+          continue;
+        }
 
         const [conversation] = await db.insert(conversations).values({
           userId,
-          title: chat.title,
+          title,
           model: "imported"
         }).returning();
 
-        const messageNodes = Object.values(chat.mapping) as Array<{
-          message?: {
-            author?: { role?: string };
-            content?: { parts?: string[] };
-            create_time?: number;
-          };
-        }>;
-        
-        const sortedMessages = messageNodes
-          .filter((node) => node.message?.content?.parts?.[0])
-          .sort((a, b) => (a.message?.create_time || 0) - (b.message?.create_time || 0));
-
-        for (const node of sortedMessages) {
-          const authorRole = node.message?.author?.role;
-          if (authorRole === "system") continue;
-          const role = authorRole === "assistant" ? "assistant" : "user";
-          const content = node.message?.content?.parts?.join("\n") || "";
-          if (content) {
-            await db.insert(messages).values({
-              conversationId: conversation.id,
-              role,
-              content
-            });
-            if (role === "user" && content.length > 10) {
-              allUserMessages.push(content);
-            }
+        for (const msg of extractedMessages) {
+          await db.insert(messages).values({
+            conversationId: conversation.id,
+            role: msg.role,
+            content: msg.content,
+          });
+          if (msg.role === "user" && msg.content.length > 10) {
+            allUserMessages.push(msg.content);
           }
         }
 
