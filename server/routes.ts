@@ -815,7 +815,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let fullResponse = "";
       let imageUrl = "";
-      let actionType: "text" | "image" | "image_offer" | "web_search" = "text";
+      let actionType: "text" | "image" | "image_offer" | "web_search" | "video" = "text";
       let sources: Array<{ title: string; url: string }> = [];
       const progressSteps: string[] = [];
 
@@ -859,6 +859,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
               required: ["query"]
             }
           }
+        },
+        {
+          type: "function",
+          function: {
+            name: "generate_video",
+            description: "Generate a short video based on a text description. Use this when the user explicitly asks to create, make, or generate a video, animation, or clip.",
+            parameters: {
+              type: "object",
+              properties: {
+                prompt: {
+                  type: "string",
+                  description: "A detailed description of the video to generate"
+                },
+                duration: {
+                  type: "number",
+                  enum: [5, 8],
+                  description: "Duration in seconds. Default 8."
+                },
+                aspect_ratio: {
+                  type: "string",
+                  enum: ["16:9", "9:16"],
+                  description: "Aspect ratio. 16:9 for landscape, 9:16 for portrait. Default 16:9."
+                }
+              },
+              required: ["prompt"]
+            }
+          }
         }
       ];
 
@@ -900,6 +927,7 @@ Memory:
 Tools:
 - generate_image: Use when asked to create, draw, design, or visualize something
 - web_search: Use for current events, news, prices, weather, or anything time-sensitive
+- generate_video: Use when asked to create or generate a video or animation
 
 Only use tools when genuinely needed. Most conversations don't require them.
 ${memoryContext}`;
@@ -1030,6 +1058,83 @@ ${context}`;
             } else {
               fullResponse = "I tried to search but couldn't find relevant results. Let me answer based on what I know.";
             }
+          } else if (toolName === "generate_video") {
+            progressSteps.push("generating video");
+            const [userCreditRecord] = await db.select().from(userCredits).where(eq(userCredits.visitorId, userId || ""));
+            if (!userCreditRecord) {
+              fullResponse = "You need to be logged in to generate videos.";
+            } else {
+              const tier = SUBSCRIPTION_TIERS.find(t => t.name === userCreditRecord.subscriptionTier);
+              if (!tier?.hasVideoAccess) {
+                fullResponse = "Video generation requires a Creator subscription ($49.99/mo) or higher. Upgrade in Settings to unlock this feature.";
+              } else {
+                if (!process.env.GOOGLE_API_KEY) {
+                  fullResponse = "Video generation is temporarily unavailable. Please try again later.";
+                } else {
+                  try {
+                    const veoResponse = await fetch(
+                      `https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-generate-preview:generateVideos?key=${process.env.GOOGLE_API_KEY}`,
+                      {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          prompt: { text: toolArgs.prompt },
+                          config: {
+                            aspectRatio: toolArgs.aspect_ratio || "16:9",
+                            durationSeconds: toolArgs.duration || 8,
+                            generateAudio: true,
+                          },
+                        }),
+                      }
+                    );
+
+                    const veoData = await veoResponse.json();
+                    const operationName = veoData.name;
+
+                    let videoUrl: string | null = null;
+                    for (let attempt = 0; attempt < 36; attempt++) {
+                      await new Promise(resolve => setTimeout(resolve, 5000));
+
+                      const statusResponse = await fetch(
+                        `https://generativelanguage.googleapis.com/v1beta/${operationName}?key=${process.env.GOOGLE_API_KEY}`
+                      );
+                      const statusData = await statusResponse.json();
+
+                      if (statusData.done) {
+                        const videoData = statusData.response?.generatedVideos?.[0];
+                        videoUrl = videoData?.video?.uri;
+                        break;
+                      }
+                    }
+
+                    if (videoUrl) {
+                      actionType = "video";
+                      fullResponse = `Here's your video!\n\n[Video](${videoUrl})`;
+                      const videoModel = VIDEO_MODELS.find(m => m.modelId === "google/veo-3.1");
+                      if (videoModel && userId) {
+                        const currentCredits = parseFloat(userCreditRecord.credits);
+                        const newCredits = currentCredits - videoModel.creditsPerUse;
+                        await db.update(userCredits)
+                          .set({ credits: newCredits.toString(), updatedAt: new Date() })
+                          .where(eq(userCredits.visitorId, userId));
+                        await db.insert(creditTransactions).values({
+                          visitorId: userId,
+                          amount: (-videoModel.creditsPerUse).toString(),
+                          action: "video",
+                          model: "google/veo-3.1",
+                          description: `Generated video: ${toolArgs.prompt.slice(0, 50)}...`,
+                        });
+                      }
+                    } else {
+                      fullResponse = "I started generating your video but it took too long. Please try again or use the Video tab for better results.";
+                    }
+                  } catch (videoError) {
+                    console.error("Video generation error:", videoError);
+                    fullResponse = "Sorry, there was an error generating the video. Please try again.";
+                  }
+                }
+              }
+            }
           }
         } else {
           // No tool call - AI responded directly with text
@@ -1042,7 +1147,7 @@ ${context}`;
       }
       
       // Bill for actual token usage (chat/search - images are flat rate billed upfront)
-      if (userId && tokenUsage.promptTokens + tokenUsage.completionTokens > 0 && actionType !== "image") {
+      if (userId && tokenUsage.promptTokens + tokenUsage.completionTokens > 0 && actionType !== "image" && actionType !== "video") {
         const billingResult = await deductCreditsFromUsage(
           userId, 
           model, 

@@ -33,6 +33,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const AUTH_STORAGE_KEY = "@axyl_auth";
 const ONBOARDING_KEY = "@axyl_onboarded";
+const CREDITS_CACHE_KEY = "@axyl_credits";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -46,15 +47,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadStoredAuth = async () => {
     try {
-      const [authData, onboardedData] = await Promise.all([
+      const [authData, onboardedData, cachedCredits] = await Promise.all([
         AsyncStorage.getItem(AUTH_STORAGE_KEY),
         AsyncStorage.getItem(ONBOARDING_KEY),
+        AsyncStorage.getItem(CREDITS_CACHE_KEY),
       ]);
       
       if (authData) {
         const parsed = JSON.parse(authData);
         setUser(parsed.user);
-        // Refresh credits in background - don't block login
+        if (cachedCredits) {
+          try {
+            setCredits(JSON.parse(cachedCredits));
+          } catch {}
+        }
         refreshCreditsForUser(parsed.user.id).catch(() => {});
       }
       
@@ -72,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (response.ok) {
         const data = await response.json();
         setCredits(data);
+        AsyncStorage.setItem(CREDITS_CACHE_KEY, JSON.stringify(data)).catch(() => {});
       }
     } catch (error) {
       console.error("Failed to refresh credits:", error);
@@ -207,7 +214,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     setUser(null);
     setCredits(null);
-    await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
+    await Promise.all([
+      AsyncStorage.removeItem(AUTH_STORAGE_KEY),
+      AsyncStorage.removeItem(CREDITS_CACHE_KEY),
+    ]);
   };
 
   const completeOnboarding = async () => {

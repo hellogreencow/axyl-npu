@@ -186,6 +186,15 @@ export const SUBSCRIPTION_TIERS = [
     features: ["10,000 credits/month", "Everything in Power", "Video generation (Veo 3.1)", "Commercial use license"],
     hasVideoAccess: true,
   },
+  {
+    name: "unlimited",
+    displayName: "Unlimited",
+    priceMonthly: 0,
+    appStorePriceMonthly: 0,
+    creditsMonthly: 999999,
+    features: ["Unlimited credits", "All features", "Video generation", "Commercial use license"],
+    hasVideoAccess: true,
+  },
 ];
 
 // Credit top-up packs (directPrice = Stripe/crypto, appStorePrice = iOS in-app purchase)
