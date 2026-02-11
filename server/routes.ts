@@ -2518,6 +2518,104 @@ ${context}`;
     }
   });
 
+  app.get("/api/crypto/check-payment/:paymentId", async (req: Request, res: Response) => {
+    try {
+      const paymentId = parseInt(req.params.paymentId);
+      if (isNaN(paymentId)) {
+        return res.status(400).json({ error: "invalid payment id" });
+      }
+
+      const [payment] = await db
+        .select()
+        .from(cryptoPayments)
+        .where(eq(cryptoPayments.id, paymentId));
+
+      if (!payment) {
+        return res.status(404).json({ error: "payment not found" });
+      }
+
+      if (payment.status === "verified") {
+        return res.json({ status: "verified", creditsAdded: payment.creditsRequested });
+      }
+
+      const provider = new ethers.JsonRpcProvider("https://eth.llamarpc.com");
+      const currentBlock = await provider.getBlockNumber();
+      const startBlock = Math.max(0, currentBlock - 50);
+      const expectedAddress = payment.walletAddress.toLowerCase();
+      const expectedWei = BigInt(payment.amountWei);
+      const tolerance = expectedWei / BigInt(100);
+
+      let matchedTxHash: string | null = null;
+
+      for (let blockNum = currentBlock; blockNum >= startBlock; blockNum--) {
+        const block = await provider.getBlock(blockNum, true);
+        if (!block || !block.prefetchedTransactions) continue;
+
+        for (const tx of block.prefetchedTransactions) {
+          if (tx.to?.toLowerCase() !== expectedAddress) continue;
+          if (tx.value >= expectedWei - tolerance) {
+            matchedTxHash = tx.hash;
+            break;
+          }
+        }
+        if (matchedTxHash) break;
+      }
+
+      if (!matchedTxHash) {
+        return res.json({ status: "pending" });
+      }
+
+      const receipt = await provider.getTransactionReceipt(matchedTxHash);
+      if (!receipt || receipt.status === 0) {
+        return res.json({ status: "pending" });
+      }
+
+      await db
+        .update(cryptoPayments)
+        .set({
+          status: "verified",
+          txHash: matchedTxHash,
+          verifiedAt: new Date(),
+        })
+        .where(eq(cryptoPayments.id, paymentId));
+
+      const creditsToAdd = payment.creditsRequested;
+
+      const [userCredit] = await db
+        .select()
+        .from(userCredits)
+        .where(eq(userCredits.visitorId, payment.userId!));
+
+      if (userCredit) {
+        const newCredits = (
+          parseFloat(userCredit.credits) + creditsToAdd
+        ).toFixed(2);
+        await db
+          .update(userCredits)
+          .set({ credits: newCredits, updatedAt: new Date() })
+          .where(eq(userCredits.visitorId, payment.userId!));
+      } else {
+        await db.insert(userCredits).values({
+          visitorId: payment.userId!,
+          credits: creditsToAdd.toString(),
+          subscriptionTier: "free",
+        });
+      }
+
+      await db.insert(creditTransactions).values({
+        visitorId: payment.userId!,
+        amount: creditsToAdd.toString(),
+        action: "purchase",
+        description: `Crypto payment: ${payment.amountEth} ETH for ${creditsToAdd} credits (tx: ${matchedTxHash.slice(0, 10)}...)`,
+      });
+
+      return res.json({ status: "verified", creditsAdded: creditsToAdd, txHash: matchedTxHash });
+    } catch (error) {
+      console.error("Crypto check payment error:", error);
+      res.status(500).json({ error: "failed to check payment" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

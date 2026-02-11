@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
-import { View, StyleSheet, Pressable, ScrollView, ActivityIndicator, Linking, Platform, TextInput, Alert } from "react-native";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { View, StyleSheet, Pressable, ScrollView, ActivityIndicator, Linking, Platform, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as WebBrowser from "expo-web-browser";
 import { ThemedText } from "@/components/ThemedText";
@@ -31,6 +32,8 @@ function displayPrice(directPrice: number, appStorePrice: number): string {
 }
 
 const ETH_RATE = 2500;
+const POLL_INTERVAL_MS = 5000;
+const POLL_TIMEOUT_MS = 10 * 60 * 1000;
 
 export default function SubscriptionScreen() {
   const insets = useSafeAreaInsets();
@@ -39,19 +42,79 @@ export default function SubscriptionScreen() {
   const [isLoading, setIsLoading] = useState<string | null>(null);
   const [visitorId, setVisitorId] = useState<string>("");
 
-  const [cryptoPaymentId, setCryptoPaymentId] = useState<string | null>(null);
+  const [cryptoPaymentId, setCryptoPaymentId] = useState<number | null>(null);
   const [cryptoAmountEth, setCryptoAmountEth] = useState<string>("");
   const [cryptoCredits, setCryptoCredits] = useState<number>(0);
-  const [showCryptoVerify, setShowCryptoVerify] = useState(false);
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [txHash, setTxHash] = useState("");
   const [cryptoWalletAddress, setCryptoWalletAddress] = useState("");
-  const [cryptoStatus, setCryptoStatus] = useState<string>("");
+  const [cryptoPolling, setCryptoPolling] = useState(false);
+  const [cryptoPollStatus, setCryptoPollStatus] = useState<'waiting' | 'confirming' | 'success' | 'failed' | null>(null);
+
+  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const id = `visitor_${Date.now()}_${Math.random().toString(36).slice(2)}`;
     setVisitorId(id);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+      if (pollTimeoutRef.current) clearTimeout(pollTimeoutRef.current);
+    };
+  }, []);
+
+  const stopPolling = useCallback(() => {
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+    if (pollTimeoutRef.current) {
+      clearTimeout(pollTimeoutRef.current);
+      pollTimeoutRef.current = null;
+    }
+  }, []);
+
+  const cancelCryptoPayment = useCallback(() => {
+    stopPolling();
+    setCryptoPolling(false);
+    setCryptoPollStatus(null);
+    setCryptoPaymentId(null);
+    setCryptoAmountEth("");
+    setCryptoCredits(0);
+    setCryptoWalletAddress("");
+  }, [stopPolling]);
+
+  const startPolling = useCallback((paymentId: number) => {
+    stopPolling();
+
+    pollIntervalRef.current = setInterval(async () => {
+      try {
+        const response = await fetch(
+          new URL(`/api/crypto/check-payment/${paymentId}`, getApiUrl()).toString()
+        );
+        const data = await response.json();
+
+        if (data.status === "verified") {
+          stopPolling();
+          setCryptoPollStatus("success");
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          await refreshCredits();
+          setTimeout(() => {
+            cancelCryptoPayment();
+          }, 3000);
+        }
+      } catch (error) {
+        console.error("Poll error:", error);
+      }
+    }, POLL_INTERVAL_MS);
+
+    pollTimeoutRef.current = setTimeout(() => {
+      stopPolling();
+      setCryptoPollStatus("failed");
+      Alert.alert("Payment Timeout", "We could not detect your payment within 10 minutes. If you sent ETH, please contact support.");
+    }, POLL_TIMEOUT_MS);
+  }, [stopPolling, cancelCryptoPayment, refreshCredits]);
 
   const openCheckoutUrl = async (url: string) => {
     if (Platform.OS === "web") {
@@ -179,7 +242,6 @@ export default function SubscriptionScreen() {
 
   const handleCryptoPurchase = async (packCredits: number, packPrice: number) => {
     setIsLoading(`crypto_${packCredits}`);
-    setCryptoStatus("");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     try {
@@ -192,7 +254,7 @@ export default function SubscriptionScreen() {
       const data = await response.json();
 
       if (!response.ok) {
-        setCryptoStatus(data.error || "Failed to create payment");
+        Alert.alert("Error", data.error || "Failed to create payment");
         return;
       }
 
@@ -200,68 +262,28 @@ export default function SubscriptionScreen() {
       setCryptoAmountEth(data.amountEth);
       setCryptoCredits(packCredits);
       setCryptoWalletAddress(data.walletAddress);
-      setTxHash("");
+      setCryptoPolling(true);
+      setCryptoPollStatus("waiting");
 
       const metamaskUrl = `https://metamask.app.link/send/${data.walletAddress}@1?value=${data.amountWei}`;
 
       try {
-        const supported = await Linking.canOpenURL(metamaskUrl);
-        if (supported) {
-          await Linking.openURL(metamaskUrl);
-        } else {
-          await Linking.openURL(metamaskUrl);
-        }
+        await Linking.openURL(metamaskUrl);
       } catch (linkError) {
-        setCryptoStatus("Could not open MetaMask. Make sure it is installed.");
+        Alert.alert(
+          "MetaMask Not Found",
+          `Please send ${data.amountEth} ETH to:\n\n${data.walletAddress}\n\nThe app will automatically detect your payment.`
+        );
       }
 
-      setShowCryptoVerify(true);
+      startPolling(data.paymentId);
     } catch (error) {
       console.error("Crypto payment error:", error);
-      setCryptoStatus("Failed to initiate crypto payment");
+      Alert.alert("Error", "Failed to initiate crypto payment");
+      setCryptoPolling(false);
+      setCryptoPollStatus(null);
     } finally {
       setIsLoading(null);
-    }
-  };
-
-  const handleVerifyPayment = async () => {
-    if (!cryptoPaymentId) return;
-    if (!txHash.trim()) {
-      setCryptoStatus("Please enter your transaction hash");
-      return;
-    }
-
-    setIsVerifying(true);
-    setCryptoStatus("");
-
-    try {
-      const response = await fetch(new URL("/api/crypto/verify-payment", getApiUrl()).toString(), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paymentId: cryptoPaymentId, txHash: txHash.trim() }),
-      });
-
-      if (response.status === 202) {
-        setCryptoStatus("Transaction still processing, try again in a minute");
-        return;
-      }
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setCryptoStatus("Payment confirmed! Credits added.");
-        setShowCryptoVerify(false);
-        setCryptoPaymentId(null);
-        setTxHash("");
-        await refreshCredits();
-      } else {
-        setCryptoStatus(data.error || "Verification failed");
-      }
-    } catch (error) {
-      console.error("Verify error:", error);
-      setCryptoStatus("Failed to verify payment");
-    } finally {
-      setIsVerifying(false);
     }
   };
 
@@ -369,9 +391,9 @@ export default function SubscriptionScreen() {
                 {ethPrice} ETH
               </ThemedText>
               <Pressable
-                style={[styles.cryptoButton, { backgroundColor: "#F6851B" }]}
+                style={[styles.cryptoButton, { backgroundColor: "#F6851B", opacity: cryptoPolling ? 0.5 : 1 }]}
                 onPress={() => handleCryptoPurchase(pack.credits, pack.price)}
-                disabled={isLoading !== null}
+                disabled={isLoading !== null || cryptoPolling}
                 testID={`button-crypto-${pack.credits}`}
               >
                 {isLoading === `crypto_${pack.credits}` ? (
@@ -385,52 +407,44 @@ export default function SubscriptionScreen() {
         );
       })}
 
-      {showCryptoVerify ? (
-        <View style={[styles.verifySection, { borderColor: theme.border }]}>
-          <ThemedText style={[styles.verifyTitle, { color: theme.text }]}>
-            Verify Payment ({cryptoCredits.toLocaleString()} credits)
-          </ThemedText>
-          <ThemedText style={[styles.verifySubtitle, { color: theme.textTertiary }]}>
-            {cryptoAmountEth} ETH to {cryptoWalletAddress.slice(0, 6)}...{cryptoWalletAddress.slice(-4)}
-          </ThemedText>
-          <TextInput
-            style={[styles.txInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundSecondary }]}
-            placeholder="paste transaction hash (0x...)"
-            placeholderTextColor={theme.textTertiary}
-            value={txHash}
-            onChangeText={setTxHash}
-            autoCapitalize="none"
-            autoCorrect={false}
-            testID="input-tx-hash"
-          />
-          <Pressable
-            style={[styles.verifyButton, { backgroundColor: "#F6851B" }]}
-            onPress={handleVerifyPayment}
-            disabled={isVerifying}
-            testID="button-verify-payment"
-          >
-            {isVerifying ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <ThemedText style={styles.cryptoButtonText}>Verify Payment</ThemedText>
-            )}
-          </Pressable>
-          {isVerifying ? (
-            <ThemedText style={[styles.verifyStatus, { color: theme.textTertiary }]}>
-              waiting for confirmation...
+      {cryptoPolling && cryptoPollStatus === "success" ? (
+        <View style={[styles.cryptoSuccessCard, { borderColor: "#4CAF50" }]}>
+          <View style={styles.cryptoStatusRow}>
+            <Feather name="check-circle" size={20} color="#4CAF50" />
+            <ThemedText style={[styles.cryptoStatusTitle, { color: "#4CAF50" }]}>
+              Payment confirmed!
             </ThemedText>
-          ) : null}
+          </View>
+          <ThemedText style={[styles.cryptoStatusDetail, { color: theme.textSecondary }]}>
+            {cryptoCredits.toLocaleString()} credits added
+          </ThemedText>
+        </View>
+      ) : cryptoPolling ? (
+        <View style={[styles.cryptoStatusCard, { borderColor: theme.border, backgroundColor: theme.backgroundSecondary }]}>
+          <View style={styles.cryptoStatusRow}>
+            <ActivityIndicator size="small" color="#F6851B" />
+            <ThemedText style={[styles.cryptoStatusTitle, { color: theme.text }]}>
+              {cryptoPollStatus === "confirming" ? "Confirming transaction..." : "Waiting for payment"}
+            </ThemedText>
+          </View>
+          <ThemedText style={[styles.cryptoStatusDetail, { color: theme.textTertiary }]}>
+            Sending {cryptoAmountEth} ETH
+          </ThemedText>
+          <ThemedText style={[styles.cryptoStatusDetail, { color: theme.textTertiary }]}>
+            to {cryptoWalletAddress.slice(0, 6)}...{cryptoWalletAddress.slice(-4)}
+          </ThemedText>
+          <Pressable
+            style={[styles.cancelButton, { borderColor: theme.border }]}
+            onPress={cancelCryptoPayment}
+            testID="button-cancel-crypto"
+          >
+            <ThemedText style={[styles.cancelButtonText, { color: theme.textSecondary }]}>Cancel</ThemedText>
+          </Pressable>
         </View>
       ) : null}
 
-      {cryptoStatus.length > 0 ? (
-        <ThemedText style={[styles.cryptoStatusText, { color: cryptoStatus.includes("confirmed") ? "#4CAF50" : theme.textSecondary }]}>
-          {cryptoStatus}
-        </ThemedText>
-      ) : null}
-
       <ThemedText style={[styles.cryptoNote, { color: theme.textTertiary }]}>
-        send eth to the wallet address shown. after sending, paste your transaction hash above to verify.
+        payment is automatically detected after sending eth.
       </ThemedText>
     </ScrollView>
   );
@@ -554,43 +568,44 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
   },
-  verifySection: {
+  cryptoStatusCard: {
     marginTop: Spacing.lg,
     padding: Spacing.lg,
     borderWidth: 1,
     borderRadius: 12,
   },
-  verifyTitle: {
+  cryptoStatusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  cryptoStatusTitle: {
     fontSize: 15,
-    fontWeight: "500",
-    marginBottom: Spacing.xs,
+    fontWeight: "600",
   },
-  verifySubtitle: {
-    fontSize: 12,
-    marginBottom: Spacing.md,
+  cryptoStatusDetail: {
+    fontSize: 13,
+    marginLeft: 28,
+    lineHeight: 20,
   },
-  txInput: {
+  cryptoSuccessCard: {
+    marginTop: Spacing.lg,
+    padding: Spacing.lg,
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    fontSize: 14,
-    marginBottom: Spacing.md,
+    borderRadius: 12,
+    backgroundColor: "rgba(76, 175, 80, 0.08)",
   },
-  verifyButton: {
+  cancelButton: {
+    marginTop: Spacing.md,
     paddingVertical: Spacing.sm,
+    borderWidth: 1,
     borderRadius: 8,
     alignItems: "center",
   },
-  verifyStatus: {
-    fontSize: 12,
-    textAlign: "center",
-    marginTop: Spacing.sm,
-  },
-  cryptoStatusText: {
+  cancelButtonText: {
     fontSize: 13,
-    textAlign: "center",
-    marginTop: Spacing.md,
+    fontWeight: "500",
   },
   cryptoNote: {
     fontSize: 11,
