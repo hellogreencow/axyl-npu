@@ -14,6 +14,7 @@ import Animated, {
 import { ThemedText } from "@/components/ThemedText";
 import { GeneratingAnimation } from "@/components/GeneratingAnimation";
 import { useTheme } from "@/hooks/useTheme";
+import { useAuth } from "@/contexts/AuthContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { apiRequest } from "@/lib/query-client";
 
@@ -35,6 +36,7 @@ export default function VideoGenerationScreen() {
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
+  const { user, credits } = useAuth();
 
   const [prompt, setPrompt] = useState("");
   const [selectedAspectRatio, setSelectedAspectRatio] = useState("16:9");
@@ -44,6 +46,9 @@ export default function VideoGenerationScreen() {
   const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
+
+  const tier = credits?.subscriptionTier || "free";
+  const hasVideoAccess = tier === "creator" || tier === "unlimited";
 
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({
@@ -60,7 +65,7 @@ export default function VideoGenerationScreen() {
 
   const pollForVideo = async (opName: string) => {
     try {
-      const response = await apiRequest("GET", `/api/video-status/${encodeURIComponent(opName)}`);
+      const response = await apiRequest("GET", `/api/video-status?name=${encodeURIComponent(opName)}`);
       const data = await response.json();
 
       if (data.done) {
@@ -95,7 +100,7 @@ export default function VideoGenerationScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      const visitorId = "demo-user";
+      const visitorId = user?.id || "";
       
       const response = await apiRequest("POST", "/api/generate-video", {
         prompt: prompt.trim(),
@@ -127,7 +132,44 @@ export default function VideoGenerationScreen() {
     }
   };
 
-  const canGenerate = prompt.trim().length > 0 && !isGenerating;
+  const canGenerate = prompt.trim().length > 0 && !isGenerating && hasVideoAccess;
+
+  if (!hasVideoAccess) {
+    return (
+      <ScrollView
+        style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: headerHeight + Spacing.xl,
+            paddingBottom: tabBarHeight + Spacing["3xl"],
+          },
+        ]}
+        scrollIndicatorInsets={{ bottom: insets.bottom }}
+      >
+        <View style={styles.header}>
+          <View style={[styles.iconContainer, { backgroundColor: "#8B5CF6" }]}>
+            <Feather name="lock" size={28} color="#FFFFFF" />
+          </View>
+          <ThemedText type="h2" style={styles.title}>
+            Video Generation
+          </ThemedText>
+          <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center" }}>
+            Generate AI videos with Google Veo 3.1
+          </ThemedText>
+        </View>
+        <View style={[styles.lockedBox, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+          <Feather name="film" size={40} color={theme.textTertiary} />
+          <ThemedText type="h3" style={{ marginTop: Spacing.lg, textAlign: "center" }}>
+            Creator Plan Required
+          </ThemedText>
+          <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm, textAlign: "center" }}>
+            Upgrade to the Creator plan ($49.99/mo) to unlock AI video generation with Veo 3.1.
+          </ThemedText>
+        </View>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView
@@ -408,5 +450,13 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     padding: Spacing.lg,
     borderRadius: BorderRadius.md,
+  },
+  lockedBox: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: Spacing["2xl"],
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginTop: Spacing.xl,
   },
 });

@@ -278,7 +278,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json({ 
-        user: { id: user.id, username: user.username, email: user.email }
+        user: { id: user.id, username: user.username, email: user.email, isAdmin: user.isAdmin || false }
       });
     } catch (error) {
       console.error("Login error:", error);
@@ -531,8 +531,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "unauthorized" });
       }
 
-      const [adminCredits] = await db.select().from(userCredits).where(eq(userCredits.visitorId, admin.id));
-      if (!adminCredits || adminCredits.subscriptionTier !== "unlimited") {
+      if (!admin.isAdmin) {
         return res.status(403).json({ error: "not admin" });
       }
 
@@ -1072,23 +1071,32 @@ ${context}`;
                   fullResponse = "Video generation is temporarily unavailable. Please try again later.";
                 } else {
                   try {
+                    const veoBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
                     const veoResponse = await fetch(
-                      `https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-generate-preview:generateVideos?key=${process.env.GOOGLE_API_KEY}`,
+                      `${veoBaseUrl}/models/veo-3.1-generate-preview:predictLongRunning`,
                       {
                         method: "POST",
-                        headers: { "Content-Type": "application/json" },
+                        headers: { 
+                          "Content-Type": "application/json",
+                          "x-goog-api-key": process.env.GOOGLE_API_KEY!,
+                        },
                         body: JSON.stringify({
-                          prompt: { text: toolArgs.prompt },
-                          config: {
+                          instances: [{
+                            prompt: toolArgs.prompt,
+                          }],
+                          parameters: {
                             aspectRatio: toolArgs.aspect_ratio || "16:9",
                             durationSeconds: toolArgs.duration || 8,
-                            generateAudio: true,
                           },
                         }),
                       }
                     );
 
                     const veoData = await veoResponse.json();
+                    if (!veoResponse.ok) {
+                      console.error("Veo tool call API error:", veoResponse.status, JSON.stringify(veoData));
+                      fullResponse = "Sorry, video generation failed. Please try again later.";
+                    } else {
                     const operationName = veoData.name;
 
                     let videoUrl: string | null = null;
@@ -1096,7 +1104,12 @@ ${context}`;
                       await new Promise(resolve => setTimeout(resolve, 5000));
 
                       const statusResponse = await fetch(
-                        `https://generativelanguage.googleapis.com/v1beta/${operationName}?key=${process.env.GOOGLE_API_KEY}`
+                        `${veoBaseUrl}/${operationName}`,
+                        {
+                          headers: {
+                            "x-goog-api-key": process.env.GOOGLE_API_KEY!,
+                          },
+                        }
                       );
                       const statusData = await statusResponse.json();
 
@@ -1127,6 +1140,7 @@ ${context}`;
                       }
                     } else {
                       fullResponse = "I started generating your video but it took too long. Please try again or use the Video tab for better results.";
+                    }
                     }
                   } catch (videoError) {
                     console.error("Video generation error:", videoError);
@@ -2134,30 +2148,41 @@ ${context}`;
         });
       }
 
-      // Start video generation with Google Gemini API
+      // Start video generation with Google Gemini API (REST: predictLongRunning)
+      const veoBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-generate-preview:generateVideos?key=${process.env.GOOGLE_API_KEY}`,
+        `${veoBaseUrl}/models/veo-3.1-generate-preview:predictLongRunning`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { 
+            "Content-Type": "application/json",
+            "x-goog-api-key": process.env.GOOGLE_API_KEY!,
+          },
           body: JSON.stringify({
-            prompt: { text: prompt },
-            config: {
-              aspectRatio,
-              durationSeconds: duration,
-              generateAudio: true,
+            instances: [{
+              prompt,
+            }],
+            parameters: {
+              aspectRatio: aspectRatio || "16:9",
+              durationSeconds: duration || 8,
             },
           }),
         }
       );
 
+      const responseText = await response.text();
       if (!response.ok) {
-        const error = await response.text();
-        console.error("Veo API error:", error);
-        return res.status(500).json({ error: "Video generation failed" });
+        console.error("Veo API error:", response.status, responseText);
+        return res.status(500).json({ error: "Video generation failed", detail: responseText });
       }
 
-      const data = await response.json();
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch (parseErr) {
+        console.error("Veo API response parse error:", responseText);
+        return res.status(500).json({ error: "Invalid response from video API" });
+      }
       
       // Deduct credits
       const newCredits = currentCredits - videoModel.creditsPerUse;
@@ -2187,22 +2212,31 @@ ${context}`;
   });
 
   // Check video generation status
-  app.get("/api/video-status/:operationName", async (req: Request, res: Response) => {
+  app.get("/api/video-status", async (req: Request, res: Response) => {
     try {
-      const { operationName } = req.params;
+      const operationName = req.query.name as string;
+      if (!operationName) {
+        return res.status(400).json({ error: "Missing operation name" });
+      }
       
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${operationName}?key=${process.env.GOOGLE_API_KEY}`
+        `https://generativelanguage.googleapis.com/v1beta/${operationName}`,
+        {
+          headers: {
+            "x-goog-api-key": process.env.GOOGLE_API_KEY!,
+          },
+        }
       );
       
       if (!response.ok) {
+        const errText = await response.text();
+        console.error("Video status error:", response.status, errText);
         return res.status(500).json({ error: "Failed to check status" });
       }
       
       const data = await response.json();
       
       if (data.done) {
-        // Video is ready
         const videoData = data.response?.generatedVideos?.[0];
         res.json({
           done: true,

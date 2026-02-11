@@ -12,6 +12,7 @@ export const users = pgTable("users", {
   password: text("password"),
   appleId: text("apple_id").unique(),
   walletAddress: text("wallet_address").unique(),
+  isAdmin: boolean("is_admin").default(false),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
