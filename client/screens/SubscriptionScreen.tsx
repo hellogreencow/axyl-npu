@@ -40,7 +40,8 @@ export default function SubscriptionScreen() {
   const { theme } = useTheme();
   const { user, credits, refreshCredits } = useAuth();
   const [isLoading, setIsLoading] = useState<string | null>(null);
-  const [visitorId, setVisitorId] = useState<string>("");
+
+  const visitorId = user?.id || "";
 
   const [cryptoPaymentId, setCryptoPaymentId] = useState<number | null>(null);
   const [cryptoAmountEth, setCryptoAmountEth] = useState<string>("");
@@ -51,11 +52,6 @@ export default function SubscriptionScreen() {
 
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    const id = `visitor_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-    setVisitorId(id);
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -121,13 +117,18 @@ export default function SubscriptionScreen() {
       window.location.href = url;
     } else {
       try {
-        await WebBrowser.openBrowserAsync(url, {
-          dismissButtonStyle: "done",
-          presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
-        });
-        refreshCredits();
-      } catch {
         await Linking.openURL(url);
+        setTimeout(() => refreshCredits(), 3000);
+      } catch {
+        try {
+          await WebBrowser.openBrowserAsync(url, {
+            dismissButtonStyle: "done",
+            presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+          });
+          refreshCredits();
+        } catch {
+          Alert.alert("Error", "Could not open the payment page. Please try again.");
+        }
       }
     }
   };
@@ -288,6 +289,7 @@ export default function SubscriptionScreen() {
   };
 
   const currentTier = credits?.subscriptionTier || "free";
+  const isUnlimited = currentTier === "unlimited";
   const currentCredits = credits ? parseFloat(credits.credits) : 0;
 
   return (
@@ -297,7 +299,9 @@ export default function SubscriptionScreen() {
     >
       <View style={styles.balanceSection}>
         <ThemedText style={[styles.balanceLabel, { color: theme.textTertiary }]}>current balance</ThemedText>
-        <ThemedText style={[styles.balance, { color: theme.text }]}>{currentCredits.toFixed(1)} credits</ThemedText>
+        <ThemedText style={[styles.balance, { color: theme.text }]}>
+          {isUnlimited ? "unlimited" : `${currentCredits.toFixed(1)} credits`}
+        </ThemedText>
         <ThemedText style={[styles.tierLabel, { color: theme.textSecondary }]}>{currentTier} tier</ThemedText>
       </View>
 
