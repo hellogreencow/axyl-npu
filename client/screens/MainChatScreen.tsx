@@ -220,22 +220,7 @@ export default function MainChatScreen() {
   const deleteConversation = useDeleteConversation();
 
   const flatListRef = useRef<FlatList>(null);
-
-  useEffect(() => {
-    if (messages.length > 0) {
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 150);
-    }
-  }, [messages.length]);
-
-  useEffect(() => {
-    if (isLoading) {
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 200);
-    }
-  }, [isLoading]);
+  const messagesLengthRef = useRef(0);
 
   useEffect(() => {
     if (defaultModelChecked.current) return;
@@ -727,6 +712,23 @@ export default function MainChatScreen() {
   )
     ? [...fetchedMessages, optimisticMessage]
     : fetchedMessages;
+
+  useEffect(() => {
+    if (messages.length > 0 && messages.length !== messagesLengthRef.current) {
+      messagesLengthRef.current = messages.length;
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 150);
+    }
+  }, [messages.length]);
+
+  useEffect(() => {
+    if (isLoading) {
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 200);
+    }
+  }, [isLoading]);
 
   const renderMessage = ({ item }: { item: Message }) => {
     // Only animate messages that haven't been rendered before
