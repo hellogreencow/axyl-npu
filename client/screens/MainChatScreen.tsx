@@ -18,7 +18,7 @@ import Animated, { FadeIn, SlideInDown, SlideOutDown, FadeOut, Layout, useAnimat
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { SafeGlassView, safeIsLiquidGlassAvailable } from "@/lib/glassEffect";
 import MaskedView from "@react-native-masked-view/masked-view";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -932,12 +932,12 @@ export default function MainChatScreen() {
           />
         </MaskedView>
         <View style={[styles.headerContent, { paddingTop: insets.top }]} pointerEvents="box-none">
-          {Platform.OS === "ios" && isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
-            <GlassView style={styles.glassButton}>
+          {Platform.OS === "ios" && safeIsLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
+            <SafeGlassView style={styles.glassButton}>
               <Pressable onPress={handleOpenDrawer} style={styles.glassButtonInner}>
                 <Feather name="menu" size={20} color={theme.text} />
               </Pressable>
-            </GlassView>
+            </SafeGlassView>
           ) : (
             <Pressable onPress={handleOpenDrawer} style={styles.headerButton}>
               <Feather name="menu" size={20} color={theme.text} />
@@ -946,24 +946,24 @@ export default function MainChatScreen() {
           <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
           <View style={styles.headerRightContainer}>
             {currentConversation ? (
-              Platform.OS === "ios" && isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
-                <GlassView style={styles.glassButton}>
+              Platform.OS === "ios" && safeIsLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
+                <SafeGlassView style={styles.glassButton}>
                   <Pressable onPress={handleExportChat} style={styles.glassButtonInner}>
                     <Feather name="share" size={16} color={theme.text} />
                   </Pressable>
-                </GlassView>
+                </SafeGlassView>
               ) : (
                 <Pressable onPress={handleExportChat} style={styles.headerButton}>
                   <Feather name="share" size={16} color={theme.text} />
                 </Pressable>
               )
             ) : null}
-            {Platform.OS === "ios" && isLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
-              <GlassView style={styles.glassButton}>
+            {Platform.OS === "ios" && safeIsLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
+              <SafeGlassView style={styles.glassButton}>
                 <Pressable onPress={handleNewChat} style={styles.glassButtonInner}>
                   <Feather name="plus" size={20} color={theme.text} />
                 </Pressable>
-              </GlassView>
+              </SafeGlassView>
             ) : (
               <Pressable onPress={handleNewChat} style={styles.headerButton}>
                 <Feather name="plus" size={20} color={theme.text} />

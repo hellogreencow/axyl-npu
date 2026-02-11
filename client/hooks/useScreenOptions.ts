@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import { NativeStackNavigationOptions } from "@react-navigation/native-stack";
-import { isLiquidGlassAvailable } from "expo-glass-effect";
+import { safeIsLiquidGlassAvailable } from "@/lib/glassEffect";
 
 import { useTheme } from "@/hooks/useTheme";
 
@@ -27,7 +27,7 @@ export function useScreenOptions({
     },
     gestureEnabled: true,
     gestureDirection: "horizontal",
-    fullScreenGestureEnabled: isLiquidGlassAvailable() ? false : true,
+    fullScreenGestureEnabled: safeIsLiquidGlassAvailable() ? false : true,
     contentStyle: {
       backgroundColor: theme.backgroundRoot,
     },
