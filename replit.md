@@ -84,7 +84,9 @@ Personalized knowledge graphs are generated per-user from their memories, visual
 - **PostgreSQL**: Primary data store.
 
 ### Payment Processing & Pricing Strategy
-- **Stripe**: For subscription management and credit purchases (direct web/desktop).
+- **Stripe Payment Sheet (In-App)**: Native in-app payment via `@stripe/stripe-react-native` for TestFlight/production builds. Uses PaymentIntent flow with ephemeral keys. Server endpoints: `POST /api/stripe/create-payment-sheet`, `POST /api/stripe/confirm-payment-sheet`, `GET /api/stripe/publishable-key`.
+- **Stripe Browser Checkout**: Fallback browser-based Stripe Checkout Sessions for web and Expo Go. Server endpoint: `POST /api/stripe/create-checkout-session`.
+- **Platform-Specific Stripe Files**: `client/lib/stripe.native.ts` (real @stripe/stripe-react-native exports) and `client/lib/stripe.web.ts` (no-op stubs) to avoid native module errors on web.
 - **MetaMask/Crypto**: ETH payments for credit packs via on-chain verification (ethers.js). Deep links to MetaMask app for sending ETH.
 - **App Store (iOS)**: Prices are ~43% higher than direct prices to cover Apple's 30% commission while maintaining our 30% profit margin. Formula: `appStorePrice = directPrice / 0.70`. All pricing tiers and credit packs have both `price` (direct) and `appStorePrice` (iOS) fields in `server/pricing.ts`.
 - **Margin guarantee**: Every payment channel ensures minimum 30% profit margin on AI costs. Crypto has 0% fees (highest margin), Stripe ~3%, App Store 30% (absorbed by higher iOS prices).
