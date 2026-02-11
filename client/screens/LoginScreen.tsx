@@ -1,15 +1,16 @@
-import React, { useState } from "react";
-import { View, StyleSheet, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
+import React, { useState, useRef, useCallback } from "react";
+import { View, StyleSheet, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, AppState } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
+import "react-native-get-random-values";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
 import { Spacing } from "@/constants/theme";
-import { getApiUrl } from "@/lib/query-client";
+import { getApiUrl, apiRequest } from "@/lib/query-client";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "@/navigation/AuthStackNavigator";
 
@@ -87,45 +88,133 @@ export default function LoginScreen({ navigation }: Props) {
     }
   };
 
+  const walletSessionRef = useRef<string | null>(null);
+  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const checkWalletSession = useCallback(async (sid: string) => {
+    try {
+      const apiUrl = getApiUrl();
+      const res = await fetch(`${apiUrl}/api/auth/wallet-session/${sid}`);
+      const result = await res.json();
+      if (result.found && result.data?.user) {
+        walletSessionRef.current = null;
+        if (pollingRef.current) {
+          clearInterval(pollingRef.current);
+          pollingRef.current = null;
+        }
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        const loginResult = await walletLoginDirect(result.data);
+        if (!loginResult.success) {
+          setError(loginResult.error || "wallet sign in failed");
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        }
+        setIsLoading(false);
+      }
+    } catch (e) {
+      console.error("Session check error:", e);
+    }
+  }, [walletLoginDirect]);
+
   const handleMetaMaskLogin = async () => {
     setIsLoading(true);
     setError("");
 
     try {
+      const sessionId = crypto.randomUUID();
+      walletSessionRef.current = sessionId;
       const redirectUrl = Linking.createURL("metamask-auth");
       const apiUrl = getApiUrl();
-      const authUrl = `${apiUrl}/auth/metamask?redirect=${encodeURIComponent(redirectUrl)}&scheme=axyl`;
+      const authUrl = `${apiUrl}/auth/metamask?redirect=${encodeURIComponent(redirectUrl)}&scheme=axyl&sessionId=${sessionId}`;
 
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+      if (Platform.OS !== "web") {
+        const linkSub = Linking.addEventListener("url", async (event) => {
+          linkSub.remove();
+          if (pollingRef.current) {
+            clearInterval(pollingRef.current);
+            pollingRef.current = null;
+          }
+          const parsed = Linking.parse(event.url);
+          const authData = parsed.queryParams?.metamask_auth || parsed.queryParams?.data;
+          if (authData && typeof authData === "string") {
+            try {
+              const decoded = JSON.parse(decodeURIComponent(authData));
+              if (decoded.user) {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                const loginResult = await walletLoginDirect(decoded);
+                if (!loginResult.success) {
+                  setError(loginResult.error || "wallet sign in failed");
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                }
+              } else {
+                setError("wallet connection failed");
+              }
+            } catch {
+              setError("wallet connection failed");
+            }
+          }
+          walletSessionRef.current = null;
+          setIsLoading(false);
+        });
 
-      if (result.type === "success" && result.url) {
-        const parsed = Linking.parse(result.url);
-        const authData = parsed.queryParams?.metamask_auth || parsed.queryParams?.data;
+        const appStateSub = AppState.addEventListener("change", (nextState) => {
+          if (nextState === "active" && walletSessionRef.current) {
+            checkWalletSession(walletSessionRef.current);
+            if (!pollingRef.current) {
+              pollingRef.current = setInterval(() => {
+                if (walletSessionRef.current) {
+                  checkWalletSession(walletSessionRef.current);
+                } else {
+                  if (pollingRef.current) clearInterval(pollingRef.current);
+                  pollingRef.current = null;
+                }
+              }, 2000);
+            }
+            setTimeout(() => {
+              appStateSub.remove();
+              if (pollingRef.current) {
+                clearInterval(pollingRef.current);
+                pollingRef.current = null;
+              }
+              if (walletSessionRef.current) {
+                walletSessionRef.current = null;
+                setIsLoading(false);
+              }
+            }, 120000);
+          }
+        });
 
-        if (authData && typeof authData === "string") {
-          const decoded = JSON.parse(decodeURIComponent(authData));
+        const metamaskUrl = `https://metamask.app.link/dapp/${authUrl.replace(/^https?:\/\//, '')}`;
+        await Linking.openURL(metamaskUrl);
+      } else {
+        const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
 
-          if (decoded.user) {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            const loginResult = await walletLoginDirect(decoded);
-            
-            if (!loginResult.success) {
-              setError(loginResult.error || "wallet sign in failed");
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        if (result.type === "success" && result.url) {
+          const parsed = Linking.parse(result.url);
+          const authData = parsed.queryParams?.metamask_auth || parsed.queryParams?.data;
+
+          if (authData && typeof authData === "string") {
+            const decoded = JSON.parse(decodeURIComponent(authData));
+            if (decoded.user) {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              const loginResult = await walletLoginDirect(decoded);
+              if (!loginResult.success) {
+                setError(loginResult.error || "wallet sign in failed");
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              }
+            } else {
+              setError("wallet connection failed");
             }
           } else {
-            setError("wallet connection failed");
+            setError("no wallet data received");
           }
-        } else {
-          setError("no wallet data received");
+        } else if (result.type === "cancel") {
+          setError("");
         }
-      } else if (result.type === "cancel") {
-        setError("");
+        setIsLoading(false);
       }
     } catch (err) {
       console.error("MetaMask auth error:", err);
       setError("wallet connection failed");
-    } finally {
       setIsLoading(false);
     }
   };
