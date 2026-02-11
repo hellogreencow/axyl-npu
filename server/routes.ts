@@ -182,6 +182,15 @@ async function deductCredits(userId: string, modelId: string, action: "chat" | "
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.post("/api/error-report", (req: Request, res: Response) => {
+    const { error, stack, platform, info } = req.body;
+    console.error(`[CLIENT ERROR] Platform: ${platform || 'unknown'}`);
+    console.error(`[CLIENT ERROR] Message: ${error}`);
+    if (stack) console.error(`[CLIENT ERROR] Stack: ${stack}`);
+    if (info) console.error(`[CLIENT ERROR] Info: ${info}`);
+    res.json({ received: true });
+  });
+
   // Auth routes
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
