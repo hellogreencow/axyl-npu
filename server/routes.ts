@@ -182,13 +182,26 @@ async function deductCredits(userId: string, modelId: string, action: "chat" | "
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  const errorReports: Array<{ timestamp: string; error: string; stack?: string; platform?: string; info?: string }> = [];
+
   app.post("/api/error-report", (req: Request, res: Response) => {
     const { error, stack, platform, info } = req.body;
+    const report = { timestamp: new Date().toISOString(), error, stack, platform, info };
+    errorReports.unshift(report);
+    if (errorReports.length > 50) errorReports.length = 50;
     console.error(`[CLIENT ERROR] Platform: ${platform || 'unknown'}`);
     console.error(`[CLIENT ERROR] Message: ${error}`);
     if (stack) console.error(`[CLIENT ERROR] Stack: ${stack}`);
     if (info) console.error(`[CLIENT ERROR] Info: ${info}`);
     res.json({ received: true });
+  });
+
+  app.get("/api/error-report", (_req: Request, res: Response) => {
+    if (errorReports.length === 0) {
+      return res.send(`<html><head><meta name="viewport" content="width=device-width"><title>Axyl Crash Reports</title><style>body{font-family:system-ui;padding:20px;background:#111;color:#aaa}h1{color:#fff}</style></head><body><h1>Axyl Crash Reports</h1><p>No crash reports yet. Open the app on your iOS device and if it crashes, the error will appear here.</p><p><a href="/api/error-report" style="color:#6af">Refresh</a></p></body></html>`);
+    }
+    const rows = errorReports.map(r => `<div style="border:1px solid #333;padding:12px;margin:8px 0;border-radius:8px"><b style="color:#f66">${r.error}</b><br><small style="color:#888">${r.timestamp} &middot; ${r.platform || 'unknown'}</small>${r.stack ? `<pre style="overflow-x:auto;font-size:11px;color:#ccc;background:#1a1a1a;padding:8px;border-radius:4px;margin-top:8px">${r.stack}</pre>` : ''}${r.info ? `<details><summary style="color:#888;cursor:pointer">Component Stack</summary><pre style="font-size:11px;color:#999">${r.info}</pre></details>` : ''}</div>`).join('');
+    res.send(`<html><head><meta name="viewport" content="width=device-width"><title>Axyl Crash Reports</title><style>body{font-family:system-ui;padding:20px;background:#111;color:#aaa}h1{color:#fff}pre{white-space:pre-wrap;word-break:break-all}</style></head><body><h1>Axyl Crash Reports (${errorReports.length})</h1><p><a href="/api/error-report" style="color:#6af">Refresh</a></p>${rows}</body></html>`);
   });
 
   // Auth routes
