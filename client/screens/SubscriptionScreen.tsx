@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { View, StyleSheet, Pressable, ScrollView, ActivityIndicator, Linking, Platform, TextInput, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
+import * as WebBrowser from "expo-web-browser";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/contexts/AuthContext";
@@ -52,6 +53,22 @@ export default function SubscriptionScreen() {
     setVisitorId(id);
   }, []);
 
+  const openCheckoutUrl = async (url: string) => {
+    if (Platform.OS === "web") {
+      window.location.href = url;
+    } else {
+      try {
+        await WebBrowser.openBrowserAsync(url, {
+          dismissButtonStyle: "done",
+          presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+        });
+        refreshCredits();
+      } catch {
+        await Linking.openURL(url);
+      }
+    }
+  };
+
   const handleSubscribe = async (tierName: string) => {
     if (tierName === "free") return;
     
@@ -72,15 +89,19 @@ export default function SubscriptionScreen() {
 
       const data = await response.json();
 
+      if (!response.ok) {
+        Alert.alert("Error", data.error || "Could not start checkout. Please try again.");
+        return;
+      }
+
       if (data.url) {
-        if (Platform.OS === "web") {
-          window.location.href = data.url;
-        } else {
-          await Linking.openURL(data.url);
-        }
+        await openCheckoutUrl(data.url);
+      } else {
+        Alert.alert("Error", "No checkout link received. Please try again.");
       }
     } catch (error) {
       console.error("Subscription error:", error);
+      Alert.alert("Connection Error", "Could not reach the server. Please check your connection and try again.");
     } finally {
       setIsLoading(null);
     }
@@ -104,15 +125,19 @@ export default function SubscriptionScreen() {
 
       const data = await response.json();
 
+      if (!response.ok) {
+        Alert.alert("Error", data.error || "Could not start checkout. Please try again.");
+        return;
+      }
+
       if (data.url) {
-        if (Platform.OS === "web") {
-          window.location.href = data.url;
-        } else {
-          await Linking.openURL(data.url);
-        }
+        await openCheckoutUrl(data.url);
+      } else {
+        Alert.alert("Error", "No checkout link received. Please try again.");
       }
     } catch (error) {
       console.error("Credits error:", error);
+      Alert.alert("Connection Error", "Could not reach the server. Please check your connection and try again.");
     } finally {
       setIsLoading(null);
     }
@@ -134,15 +159,19 @@ export default function SubscriptionScreen() {
 
       const data = await response.json();
 
+      if (!response.ok) {
+        Alert.alert("Error", data.error || "Could not open subscription portal.");
+        return;
+      }
+
       if (data.url) {
-        if (Platform.OS === "web") {
-          window.location.href = data.url;
-        } else {
-          await Linking.openURL(data.url);
-        }
+        await openCheckoutUrl(data.url);
+      } else {
+        Alert.alert("Error", "No portal link received. Please try again.");
       }
     } catch (error) {
       console.error("Portal error:", error);
+      Alert.alert("Connection Error", "Could not reach the server. Please check your connection and try again.");
     } finally {
       setIsLoading(null);
     }
