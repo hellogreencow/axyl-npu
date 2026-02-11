@@ -236,7 +236,10 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
         ) : null}
         <Pressable
           style={[styles.modelItem, isUnavailable && { opacity: 0.4 }]}
-          onPress={() => handleSelect(item.id)}
+          onPress={() => {
+            if (isUnavailable) return;
+            handleSelect(item.id);
+          }}
         >
           <View style={styles.modelInfo}>
             <View style={styles.modelNameRow}>
