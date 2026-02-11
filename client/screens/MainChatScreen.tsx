@@ -15,7 +15,7 @@ import {
   Modal,
 } from "react-native";
 import Animated, { FadeIn, SlideInDown, SlideOutDown, FadeOut, Layout, useAnimatedStyle, interpolate, Extrapolation, runOnJS, useSharedValue } from "react-native-reanimated";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { SafeGlassView, safeIsLiquidGlassAvailable } from "@/lib/glassEffect";
@@ -165,7 +165,23 @@ export default function MainChatScreen() {
   const isMinimal = settings.preset === "oled";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
-  const inputBottomPadding = insets.bottom + Spacing.md;
+  const { height: keyboardHeight, progress: keyboardProgress } = useReanimatedKeyboardAnimation();
+
+  const inputInnerPaddingStyle = useAnimatedStyle(() => {
+    const bottomPadding = interpolate(
+      keyboardProgress.value,
+      [0, 1],
+      [insets.bottom + Spacing.md, Spacing.sm],
+      Extrapolation.CLAMP
+    );
+    return {
+      paddingBottom: bottomPadding,
+    };
+  });
+
+  const keyboardTranslateStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: keyboardHeight.value }],
+  }));
 
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
@@ -375,6 +391,7 @@ export default function MainChatScreen() {
         content: messageContent,
         createdAt: new Date().toISOString(),
       });
+      scrollToBottom();
 
       const isLocalModel = selectedModel.startsWith("local:");
       const isAppleModel = selectedModel.startsWith("apple:");
@@ -711,22 +728,27 @@ export default function MainChatScreen() {
     ? [...fetchedMessages, optimisticMessage]
     : fetchedMessages;
 
+  const scrollToBottom = useCallback((animated = true) => {
+    setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated });
+    }, 50);
+    setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated });
+    }, 250);
+  }, []);
+
   useEffect(() => {
     if (messages.length > 0 && messages.length !== messagesLengthRef.current) {
       messagesLengthRef.current = messages.length;
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 150);
+      scrollToBottom();
     }
-  }, [messages.length]);
+  }, [messages.length, scrollToBottom]);
 
   useEffect(() => {
     if (isLoading) {
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 200);
+      scrollToBottom();
     }
-  }, [isLoading]);
+  }, [isLoading, scrollToBottom]);
 
   const renderMessage = ({ item }: { item: Message }) => {
     // Only animate messages that haven't been rendered before
@@ -781,7 +803,7 @@ export default function MainChatScreen() {
         />
       ) : null}
 
-      <KeyboardAvoidingView style={styles.keyboardView} behavior="padding" keyboardVerticalOffset={0}>
+      <Animated.View style={[styles.keyboardView, keyboardTranslateStyle]}>
           <FlatList
             ref={flatListRef}
             data={messages}
@@ -797,9 +819,7 @@ export default function MainChatScreen() {
             keyboardShouldPersistTaps="handled"
             onContentSizeChange={() => {
               if (isLoading || optimisticMessage) {
-                setTimeout(() => {
-                  flatListRef.current?.scrollToEnd({ animated: true });
-                }, 100);
+                scrollToBottom();
               }
             }}
             removeClippedSubviews={Platform.OS !== 'web'}
@@ -835,7 +855,7 @@ export default function MainChatScreen() {
           <Animated.View 
             entering={SlideInDown.duration(300).damping(20)}
             exiting={SlideOutDown.duration(200)}
-            style={[styles.inputBlurInner, { paddingBottom: inputBottomPadding, paddingTop: Spacing.md }]}
+            style={[styles.inputBlurInner, inputInnerPaddingStyle, { paddingTop: Spacing.md }]}
           >
             <View style={styles.imagePickerHeader}>
               <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
@@ -872,7 +892,7 @@ export default function MainChatScreen() {
             </View>
           </Animated.View>
         ) : (
-          <View style={[styles.inputBlurInner, { paddingBottom: inputBottomPadding }]}>
+          <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle]}>
             {attachedFile ? (
               <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
                 <Feather name="file" size={14} color={theme.textSecondary} />
@@ -910,9 +930,9 @@ export default function MainChatScreen() {
                 <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
               </Pressable>
             </View>
-          </View>
+          </Animated.View>
         )}
-      </KeyboardAvoidingView>
+      </Animated.View>
 
       <View style={[styles.headerOverlay, { height: totalHeaderHeight + 24 }]} pointerEvents="box-none">
         <MaskedView
