@@ -179,8 +179,12 @@ export default function MainChatScreen() {
     };
   });
 
-  const keyboardTranslateStyle = useAnimatedStyle(() => ({
+  const inputTranslateStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: keyboardHeight.value }],
+  }));
+
+  const listBottomPaddingStyle = useAnimatedStyle(() => ({
+    paddingBottom: -keyboardHeight.value + Spacing.xl + 80,
   }));
 
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
@@ -803,54 +807,55 @@ export default function MainChatScreen() {
         />
       ) : null}
 
-      <Animated.View style={[styles.keyboardView, keyboardTranslateStyle]}>
-          <FlatList
-            ref={flatListRef}
-            data={messages}
-            renderItem={renderMessage}
-            keyExtractor={(item) => item.id.toString()}
-            contentContainerStyle={[
-              styles.messagesList,
-              { paddingTop: totalHeaderHeight + Spacing.md, paddingBottom: Spacing.xl },
-              messages.length === 0 ? { flex: 1 } : undefined,
-            ]}
-            inverted={false}
-            keyboardDismissMode="interactive"
-            keyboardShouldPersistTaps="handled"
-            onContentSizeChange={() => {
-              if (isLoading || optimisticMessage) {
-                scrollToBottom();
-              }
-            }}
-            removeClippedSubviews={Platform.OS !== 'web'}
-            maxToRenderPerBatch={8}
-            windowSize={7}
-            initialNumToRender={12}
-            updateCellsBatchingPeriod={30}
-            ListEmptyComponent={
-              !isLoading ? (
-                <Pressable style={styles.emptyState} onPress={Keyboard.dismiss}>
-                  <View style={styles.emptyStateContent}>
-                    <ThemedText type="h2" style={styles.greeting}>
-                      hi there
-                    </ThemedText>
-                    <ThemedText type="body" style={{ color: theme.textSecondary }}>
-                      where should we start?
-                    </ThemedText>
-                  </View>
-                </Pressable>
-              ) : null
-            }
-            ListFooterComponent={
-              isLoading && loadingAction ? (
-                <ThinkingIndicator 
-                  action={loadingAction} 
-                  message={pendingMessage}
-                />
-              ) : null
-            }
-          />
+      <Animated.FlatList
+        ref={flatListRef}
+        data={messages}
+        renderItem={renderMessage}
+        keyExtractor={(item: Message) => item.id.toString()}
+        style={styles.keyboardView}
+        contentContainerStyle={[
+          styles.messagesList,
+          { paddingTop: totalHeaderHeight + Spacing.md, paddingBottom: Spacing.xl + 80 },
+          messages.length === 0 ? { flex: 1 } : undefined,
+        ]}
+        inverted={false}
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => {
+          if (isLoading || optimisticMessage) {
+            scrollToBottom();
+          }
+        }}
+        removeClippedSubviews={Platform.OS !== 'web'}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        initialNumToRender={12}
+        updateCellsBatchingPeriod={30}
+        ListEmptyComponent={
+          !isLoading ? (
+            <Pressable style={styles.emptyState} onPress={Keyboard.dismiss}>
+              <View style={styles.emptyStateContent}>
+                <ThemedText type="h2" style={styles.greeting}>
+                  hi there
+                </ThemedText>
+                <ThemedText type="body" style={{ color: theme.textSecondary }}>
+                  where should we start?
+                </ThemedText>
+              </View>
+            </Pressable>
+          ) : null
+        }
+        ListFooterComponent={
+          isLoading && loadingAction ? (
+            <ThinkingIndicator 
+              action={loadingAction} 
+              message={pendingMessage}
+            />
+          ) : null
+        }
+      />
 
+      <Animated.View style={[styles.inputWrapper, inputTranslateStyle]}>
         {showImagePicker ? (
           <Animated.View 
             entering={SlideInDown.duration(300).damping(20)}
@@ -1113,6 +1118,13 @@ const styles = StyleSheet.create({
   keyboardView: {
     flex: 1,
     zIndex: 5,
+  },
+  inputWrapper: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
   },
   header: {
     position: "absolute",
