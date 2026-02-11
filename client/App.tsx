@@ -8,7 +8,7 @@ import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Feather } from "@expo/vector-icons";
-import { StripeProvider } from "@stripe/stripe-react-native";
+import { StripeProvider } from "@/lib/stripe";
 import {
   useFonts,
   Manrope_300Light,
@@ -117,11 +117,11 @@ function AppNavigator() {
   );
 }
 
-function MaybeStripeProvider({ stripeKey, children }: { stripeKey: string | null, children: React.ReactNode }) {
+function MaybeStripeProvider({ stripeKey, children }: { stripeKey: string | null, children: React.ReactElement }) {
   if (stripeKey) {
     return <StripeProvider publishableKey={stripeKey}>{children}</StripeProvider>;
   }
-  return <>{children}</>;
+  return children;
 }
 
 export default function App() {
