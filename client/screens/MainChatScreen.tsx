@@ -14,7 +14,7 @@ import {
   Dimensions,
   Modal,
 } from "react-native";
-import Animated, { FadeIn, SlideInDown, SlideOutDown, FadeOut, Layout, useAnimatedStyle, interpolate, Extrapolation, runOnJS, useSharedValue } from "react-native-reanimated";
+import Animated, { FadeIn, SlideInDown, SlideOutDown, FadeOut, Layout, useAnimatedStyle, interpolate, Extrapolation, runOnJS, useSharedValue, withTiming } from "react-native-reanimated";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
@@ -67,6 +67,15 @@ interface MessageItemProps {
   onImagePress: (url: string) => void;
 }
 
+const NewMessageWrapper = ({ children }: { children: React.ReactNode }) => {
+  const opacity = useSharedValue(0);
+  React.useEffect(() => {
+    opacity.value = withTiming(1, { duration: 400 });
+  }, []);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return <Animated.View style={style}>{children}</Animated.View>;
+};
+
 const MessageItem = React.memo(
   ({ item, isNewMessage, theme, onLongPress, onImagePress }: MessageItemProps) => {
     const isUser = item.role === "user";
@@ -85,27 +94,7 @@ const MessageItem = React.memo(
       );
     }
 
-    if (isNewMessage) {
-      return (
-        <Animated.View entering={FadeIn.duration(400)}>
-          <Pressable 
-            style={styles.assistantMessage}
-            onLongPress={() => onLongPress(item.content)}
-            delayLongPress={400}
-          >
-            <MarkdownText 
-              style={{ ...styles.messageText, color: theme.text }}
-              onImagePress={onImagePress}
-              selectable
-            >
-              {item.content}
-            </MarkdownText>
-          </Pressable>
-        </Animated.View>
-      );
-    }
-
-    return (
+    const messageContent = (
       <Pressable 
         style={styles.assistantMessage}
         onLongPress={() => onLongPress(item.content)}
@@ -120,6 +109,12 @@ const MessageItem = React.memo(
         </MarkdownText>
       </Pressable>
     );
+
+    if (isNewMessage) {
+      return <NewMessageWrapper>{messageContent}</NewMessageWrapper>;
+    }
+
+    return messageContent;
   },
   (prevProps, nextProps) => {
     return (
