@@ -70,13 +70,7 @@
       ],
       "expo-apple-authentication",
       "expo-document-picker",
-      "expo-video",
-      [
-        "expo-linking",
-        {
-          "scheme": "axyl"
-        }
-      ]
+      "expo-video"
     ],
     "experiments": {
       "reactCompiler": true
