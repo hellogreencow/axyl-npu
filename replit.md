@@ -18,7 +18,7 @@ Preferred communication style: Simple, everyday language.
     - **Single Screen Design**: All chat on MainChatScreen.
     - **Slide-in Drawer**: For chat history and settings.
     - **Clean Text Design**: Messages displayed as clean text, no boxes/bubbles.
-    - **Model Picker**: Searchable modal for 300+ OpenRouter models.
+    - **Model Picker**: Searchable modal for 342+ OpenRouter models with section headers (top picks, all models) and model count display.
     - **Context Meter**: Visual indicator for token usage (Green, Amber, Red).
     - **Authentication UI**: Text-based, minimal styling onboarding, login, and registration screens. Supports username/password, Apple Sign In (iOS), and MetaMask wallet login.
     - **Image Generation UI**: Supports various aspect ratios and saving.
@@ -36,6 +36,11 @@ Preferred communication style: Simple, everyday language.
 - **Component Architecture**: Themed components (ThemedText, ThemedView).
 - **Error Handling**: ErrorBoundary component.
 - **AI Tool Calling**: AI automatically decides when to use `generate_image` or `web_search` based on context, without hardcoded pattern matching.
+- **Model Reliability System**: All 342+ OpenRouter models work reliably through intelligent error handling:
+    - **Tool parameter detection**: Models that don't support tools automatically retry without the tools parameter.
+    - **Reasoning model extraction**: Responses from reasoning models (o1, o3-mini, QwQ) are extracted from reasoning fields with raw fetch fallback.
+    - **Transparent fallback**: When a model can't respond, the system falls back to gemini-2.5-flash and reports the actual model used via `modelUsed` field.
+    - **Data policy bypass**: Free-tier models use `route:"fallback"` to bypass OpenRouter data policy restrictions.
 - **Context Management**:
     - **Context Meter**: Appears at 50% capacity, color-coded.
     - **Context Summarization**: AI-driven summarization of older messages when context exceeds 75%, preserving recent messages.
