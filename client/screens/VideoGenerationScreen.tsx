@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from "react";
 import { View, StyleSheet, TextInput, Pressable, ScrollView, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, {
@@ -34,7 +33,6 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export default function VideoGenerationScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
-  const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { user, credits } = useAuth();
 
@@ -142,7 +140,7 @@ export default function VideoGenerationScreen() {
           styles.content,
           {
             paddingTop: headerHeight + Spacing.xl,
-            paddingBottom: tabBarHeight + Spacing["3xl"],
+            paddingBottom: insets.bottom + Spacing["3xl"],
           },
         ]}
         scrollIndicatorInsets={{ bottom: insets.bottom }}

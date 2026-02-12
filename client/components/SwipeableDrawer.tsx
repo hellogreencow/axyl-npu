@@ -126,6 +126,11 @@ export function SwipeableDrawer({
     navigation.navigate("Settings");
   };
 
+  const handleVideoGeneration = () => {
+    onClose();
+    navigation.navigate("VideoGeneration");
+  };
+
   const handleLogout = () => {
     onClose();
     logout();
@@ -197,6 +202,15 @@ export function SwipeableDrawer({
               <ThemedText style={[styles.footerButtonText, { color: theme.text }]}>new chat</ThemedText>
             </Pressable>
             
+            <Pressable
+              style={[styles.footerButton, { backgroundColor: theme.backgroundSecondary }]}
+              onPress={handleVideoGeneration}
+              testID="button-video-generation"
+            >
+              <Feather name="film" size={18} color="#8B5CF6" />
+              <ThemedText style={[styles.footerButtonText, { color: theme.text }]}>video generation</ThemedText>
+            </Pressable>
+
             <Pressable
               style={[styles.footerButton, { backgroundColor: theme.backgroundSecondary }]}
               onPress={handleSettings}
