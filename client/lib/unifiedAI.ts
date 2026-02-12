@@ -191,7 +191,7 @@ async function generateWithApple(
 ): Promise<GenerationResult> {
   const appleAvailable = await isAppleFoundationModelsAvailable();
   if (!appleAvailable) {
-    throw new Error("Apple Intelligence requires a development build with iOS 26+. Please use a cloud model instead.");
+    throw new Error("Apple Intelligence requires iOS 26+ with Apple Intelligence enabled on your device.");
   }
 
   const formattedMessages = messages.map(m => ({
@@ -279,7 +279,16 @@ async function generateWithCloud(
   });
   
   if (!response.ok) {
-    throw new Error(`Cloud API error: ${response.status}`);
+    let errorDetail = "";
+    try {
+      const errorData = await response.json();
+      errorDetail = errorData.error || errorData.message || "";
+    } catch {}
+    
+    if (response.status === 402) {
+      throw new Error("insufficient credits");
+    }
+    throw new Error(errorDetail || `Model request failed (${response.status}). Try a different model or send again.`);
   }
   
   const data = await response.json();

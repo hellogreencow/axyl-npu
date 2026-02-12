@@ -1157,9 +1157,30 @@ ${context}`;
           fullResponse = message?.content || "";
           progressSteps.push("forming response");
         }
-      } catch (aiError) {
+      } catch (aiError: any) {
         console.error("AI API error:", aiError);
-        fullResponse = "I apologize, but I encountered an error processing your request. Please try again.";
+        const errMsg = aiError?.message || String(aiError);
+        const statusCode = aiError?.status || aiError?.statusCode;
+        
+        if (statusCode === 402 || errMsg.includes("insufficient") || errMsg.includes("credit")) {
+          return res.status(402).json({ error: "insufficient credits" });
+        }
+        
+        if (statusCode === 429 || errMsg.includes("rate limit") || errMsg.includes("too many requests")) {
+          fullResponse = "That model is getting a lot of traffic right now. Try again in a moment, or switch to a different model.";
+        } else if (statusCode === 401 || errMsg.includes("unauthorized") || errMsg.includes("invalid api key")) {
+          fullResponse = "There's an authentication issue with the AI service. Please contact support.";
+        } else if (errMsg.includes("context_length") || errMsg.includes("maximum context") || errMsg.includes("too long")) {
+          fullResponse = "This conversation is too long for the selected model. Try starting a new chat, or switch to a model with a larger context window.";
+        } else if (errMsg.includes("not found") || errMsg.includes("does not exist") || errMsg.includes("invalid model")) {
+          fullResponse = `The model "${model}" isn't available right now. Try picking a different model.`;
+        } else if (errMsg.includes("timeout") || errMsg.includes("ETIMEDOUT") || errMsg.includes("ECONNRESET")) {
+          fullResponse = "The AI service took too long to respond. Please try again.";
+        } else if (errMsg.includes("content_policy") || errMsg.includes("content_filter") || errMsg.includes("moderation")) {
+          fullResponse = "The AI couldn't process that request due to content guidelines. Try rephrasing your message.";
+        } else {
+          fullResponse = "Something went wrong with that model. Try sending your message again, or switch to a different model.";
+        }
       }
       
       // Bill for actual token usage (chat/search - images are flat rate billed upfront)

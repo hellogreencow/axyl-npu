@@ -569,8 +569,20 @@ export default function MainChatScreen() {
             },
           },
         ]);
+      } else if (errorMessage.includes("timeout") || errorMessage.includes("network") || errorMessage.includes("fetch")) {
+        Alert.alert("Connection Issue", "Couldn't reach the server. Check your internet and try again.");
+      } else if (errorMessage.includes("not found") || errorMessage.includes("does not exist") || errorMessage.includes("invalid model")) {
+        Alert.alert("Model Unavailable", "That model isn't available right now. Try picking a different one.");
       } else {
-        Alert.alert("Error", "Failed to send message. Please try again.");
+        Alert.alert("Couldn't Send", "Something went wrong. Try sending again or switch to a different model.", [
+          { text: "OK", style: "cancel" },
+          {
+            text: "Switch Model",
+            onPress: () => {
+              setSelectedModel("google/gemini-2.0-flash");
+            },
+          },
+        ]);
       }
     } finally {
       setIsLoading(false);
