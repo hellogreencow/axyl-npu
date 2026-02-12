@@ -949,10 +949,20 @@ ${memoryContext}`;
           });
         } catch (modelError: any) {
           const modelErrMsg = modelError?.message || String(modelError);
-          const isInvalidModel = modelErrMsg.includes("not a valid model") || modelErrMsg.includes("does not exist") || modelError?.status === 400;
+          const isModelIssue = 
+            modelErrMsg.includes("not a valid model") || 
+            modelErrMsg.includes("does not exist") || 
+            modelErrMsg.includes("No endpoints found") ||
+            modelErrMsg.includes("Provider returned error") ||
+            modelErrMsg.includes("data policy") ||
+            modelErrMsg.includes("not available") ||
+            modelErrMsg.includes("unsupported") ||
+            modelError?.status === 400 ||
+            modelError?.status === 404 ||
+            modelError?.status === 503;
           
-          if (isInvalidModel && activeModel !== FALLBACK_MODEL) {
-            console.log(`Model "${activeModel}" unavailable, falling back to ${FALLBACK_MODEL}`);
+          if (isModelIssue && activeModel !== FALLBACK_MODEL) {
+            console.log(`Model "${activeModel}" failed (${modelErrMsg.slice(0, 80)}), falling back to ${FALLBACK_MODEL}`);
             activeModel = FALLBACK_MODEL;
             initialCompletion = await openrouter.chat.completions.create({
               model: activeModel,
@@ -969,7 +979,27 @@ ${memoryContext}`;
           }
         }
 
-        const message = initialCompletion.choices[0]?.message;
+        let message = initialCompletion.choices[0]?.message;
+        
+        if (!message?.content && !message?.tool_calls?.length && activeModel !== FALLBACK_MODEL) {
+          console.log(`Model "${activeModel}" returned empty response, falling back to ${FALLBACK_MODEL}`);
+          activeModel = FALLBACK_MODEL;
+          const retryCompletion = await openrouter.chat.completions.create({
+            model: activeModel,
+            messages: [
+              { role: "system", content: systemPrompt },
+              ...chatMessages,
+            ],
+            tools,
+            tool_choice: "auto",
+            max_tokens: 4096,
+          });
+          message = retryCompletion.choices[0]?.message;
+          if (retryCompletion.usage) {
+            tokenUsage.promptTokens += retryCompletion.usage.prompt_tokens || 0;
+            tokenUsage.completionTokens += retryCompletion.usage.completion_tokens || 0;
+          }
+        }
         
         // Capture initial token usage
         if (initialCompletion.usage) {
