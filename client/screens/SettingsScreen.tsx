@@ -208,7 +208,6 @@ export default function SettingsScreen() {
   const [backgroundHue, setBackgroundHue] = useState(0);
   const [showMoreColors, setShowMoreColors] = useState(false);
   const [secondaryLightness, setSecondaryLightness] = useState(isDark ? 60 : 40);
-  const [userBubbleLightness, setUserBubbleLightness] = useState(isDark ? 15 : 95);
   
 
   const handleBackgroundHueChange = (hue: number) => {
@@ -521,7 +520,7 @@ export default function SettingsScreen() {
       </Pressable>
 
       {showMoreColors ? (
-        <>
+        <View>
           <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
             secondary text
           </ThemedText>
@@ -541,27 +540,7 @@ export default function SettingsScreen() {
               thumbTintColor={settings.customTextSecondary || theme.textSecondary}
             />
           </View>
-
-          <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
-            message bubbles
-          </ThemedText>
-          <View style={styles.sliderRow}>
-            <View style={[styles.colorPreview, { backgroundColor: settings.customUserBubble || theme.userBubble }]} />
-            <Slider
-              style={styles.slider}
-              minimumValue={0}
-              maximumValue={100}
-              value={userBubbleLightness}
-              onValueChange={(v) => {
-                setUserBubbleLightness(v);
-                setCustomUserBubble(hslToHex(0, 0, v));
-              }}
-              minimumTrackTintColor={settings.customUserBubble || theme.userBubble}
-              maximumTrackTintColor={theme.backgroundSecondary}
-              thumbTintColor={settings.customUserBubble || theme.userBubble}
-            />
-          </View>
-        </>
+        </View>
       ) : null}
 
       <Pressable onPress={handleResetColors} style={styles.resetRow}>
