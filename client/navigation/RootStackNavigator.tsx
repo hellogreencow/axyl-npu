@@ -11,7 +11,6 @@ import { KnowledgeGraphScreen } from "@/screens/KnowledgeGraphScreen";
 import SettingsScreen from "@/screens/SettingsScreen";
 import SystemPromptScreen from "@/screens/SystemPromptScreen";
 import SubscriptionScreen from "@/screens/SubscriptionScreen";
-import VideoGenerationScreen from "@/screens/VideoGenerationScreen";
 import { useTheme } from "@/hooks/useTheme";
 
 export type RootStackParamList = {
@@ -24,7 +23,6 @@ export type RootStackParamList = {
   KnowledgeGraph: undefined;
   SystemPrompt: undefined;
   Subscription: undefined;
-  VideoGeneration: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -144,19 +142,6 @@ export default function RootStackNavigator() {
         options={({ navigation }) => ({
           headerShown: true,
           headerTitle: "Subscription",
-          headerLeft: () => (
-            <HeaderButton onPress={() => navigation.goBack()}>
-              <Feather name="arrow-left" size={22} color={theme.text} />
-            </HeaderButton>
-          ),
-        })}
-      />
-      <Stack.Screen
-        name="VideoGeneration"
-        component={VideoGenerationScreen}
-        options={({ navigation }) => ({
-          headerShown: true,
-          headerTitle: "Video Generation",
           headerLeft: () => (
             <HeaderButton onPress={() => navigation.goBack()}>
               <Feather name="arrow-left" size={22} color={theme.text} />

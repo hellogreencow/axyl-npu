@@ -9,12 +9,32 @@ import Animated, {
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { Feather } from "@expo/vector-icons";
+import { useVideoPlayer, VideoView } from "expo-video";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, Fonts } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
 import type { Message, MessageAttachment } from "@/types/chat";
+
+const screenWidthStatic = Dimensions.get("window").width;
+const videoMaxWidth = Math.min(screenWidthStatic - 120, 400);
+const videoHeight = videoMaxWidth * (9 / 16);
+
+function InlineVideoPlayer({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = false;
+  });
+
+  return (
+    <VideoView
+      player={player}
+      style={{ width: videoMaxWidth, height: videoHeight, borderRadius: BorderRadius.sm }}
+      allowsFullscreen
+      allowsPictureInPicture
+    />
+  );
+}
 
 interface MessageBubbleProps {
   message: Message;
@@ -95,6 +115,63 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
     );
   };
 
+  const isVideoUrl = (url: string) => {
+    if (/\.(mp4|webm|mov)(\?|$)/i.test(url)) return true;
+    if (/generativelanguage\.googleapis\.com/i.test(url)) return true;
+    return false;
+  };
+
+  const renderTextWithMedia = (text: string, keyPrefix: string): React.ReactNode[] => {
+    const mediaRegex = /!\[([^\]]*)\]\(([^)]+)\)|\[([Vv][Ii][Dd][Ee][Oo])\]\(([^)]+)\)/g;
+    const nodes: React.ReactNode[] = [];
+    let lastIdx = 0;
+    let m;
+
+    while ((m = mediaRegex.exec(text)) !== null) {
+      if (m.index > lastIdx) {
+        nodes.push(
+          <ThemedText key={`${keyPrefix}-t-${lastIdx}`} style={styles.messageText}>
+            {text.slice(lastIdx, m.index)}
+          </ThemedText>
+        );
+      }
+
+      if (m[1] !== undefined) {
+        const url = m[2];
+        nodes.push(
+          <Image
+            key={`${keyPrefix}-img-${m.index}`}
+            source={{ uri: url }}
+            style={[styles.inlineImage, { maxWidth: maxImageWidth }]}
+            resizeMode="contain"
+          />
+        );
+      } else if (m[3] !== undefined && isVideoUrl(m[4])) {
+        nodes.push(
+          <InlineVideoPlayer key={`${keyPrefix}-vid-${m.index}`} uri={m[4]} />
+        );
+      } else {
+        nodes.push(
+          <ThemedText key={`${keyPrefix}-t-${m.index}`} style={styles.messageText}>
+            {m[0]}
+          </ThemedText>
+        );
+      }
+
+      lastIdx = m.index + m[0].length;
+    }
+
+    if (lastIdx < text.length) {
+      nodes.push(
+        <ThemedText key={`${keyPrefix}-t-${lastIdx}`} style={styles.messageText}>
+          {text.slice(lastIdx)}
+        </ThemedText>
+      );
+    }
+
+    return nodes;
+  };
+
   const renderContent = () => {
     const codeBlockRegex = /```(\w+)?\n?([\s\S]*?)```/g;
     const parts: React.ReactNode[] = [];
@@ -104,11 +181,7 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
     while ((match = codeBlockRegex.exec(message.content)) !== null) {
       if (match.index > lastIndex) {
         const textBefore = message.content.slice(lastIndex, match.index);
-        parts.push(
-          <ThemedText key={`text-${lastIndex}`} style={styles.messageText}>
-            {textBefore}
-          </ThemedText>
-        );
+        parts.push(...renderTextWithMedia(textBefore, `pre-${lastIndex}`));
       }
 
       const language = match[1] || "";
@@ -135,11 +208,7 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
     }
 
     if (lastIndex < message.content.length) {
-      parts.push(
-        <ThemedText key={`text-${lastIndex}`} style={styles.messageText}>
-          {message.content.slice(lastIndex)}
-        </ThemedText>
-      );
+      parts.push(...renderTextWithMedia(message.content.slice(lastIndex), `post-${lastIndex}`));
     }
 
     return parts.length > 0 ? parts : (
@@ -269,6 +338,11 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   attachmentImage: {
+    width: "100%",
+    height: 200,
+    borderRadius: BorderRadius.sm,
+  },
+  inlineImage: {
     width: "100%",
     height: 200,
     borderRadius: BorderRadius.sm,
