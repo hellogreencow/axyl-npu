@@ -86,8 +86,8 @@ export async function getAppleFoundationModelsAvailability(): Promise<Availabili
         isAvailable: false,
         status: "not_installed",
         reason: Platform.OS !== "ios" 
-          ? "Apple Foundation Models only available on iOS" 
-          : "Requires development build with iOS 26+",
+          ? "Apple Intelligence is only available on iOS" 
+          : "Requires iOS 26+ with Apple Intelligence enabled on your device",
         iosVersion: "N/A",
       };
     }

@@ -9,7 +9,7 @@ import {
   Platform,
   Alert,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 
@@ -107,7 +107,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
             contextLength: 4096,
             isLocal: true,
             unavailable: true,
-            unavailableReason: "Requires dev build + iOS 26+",
+            unavailableReason: "Requires iOS 26+ with Apple Intelligence enabled",
           },
         ]);
       }
@@ -250,7 +250,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
           <View style={styles.modelInfo}>
             <View style={styles.modelNameRow}>
               {isApple ? (
-                <Feather name="cpu" size={14} color={isUnavailable ? theme.textSecondary : theme.primaryAccent} style={{ marginRight: 6 }} />
+                <Ionicons name="logo-apple" size={15} color={isUnavailable ? theme.textSecondary : theme.primaryAccent} style={{ marginRight: 6 }} />
               ) : isLocal ? (
                 <Feather name="smartphone" size={14} color={theme.primaryAccent} style={{ marginRight: 6 }} />
               ) : null}

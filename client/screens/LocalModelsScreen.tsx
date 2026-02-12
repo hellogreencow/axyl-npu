@@ -298,13 +298,6 @@ export default function LocalModelsScreen() {
                   {unsupportedReason}
                 </ThemedText>
               </View>
-            ) : !serviceStatus.isAvailable ? (
-              <View style={[styles.warningBox, { backgroundColor: theme.cloudIndicator + "20", borderColor: theme.cloudIndicator }]}>
-                <Feather name="info" size={20} color={theme.cloudIndicator} />
-                <ThemedText type="small" style={{ color: theme.cloudIndicator, marginLeft: Spacing.sm, flex: 1 }}>
-                  local ai requires a development build
-                </ThemedText>
-              </View>
             ) : null}
 
             <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
