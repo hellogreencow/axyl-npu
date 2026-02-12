@@ -41,13 +41,18 @@ interface ModelPickerProps {
 }
 
 const HOT_MODELS = [
+  "openai/gpt-5.2-pro",
+  "openai/gpt-5.2",
+  "openai/gpt-5.1",
+  "openai/gpt-5-pro",
+  "openai/gpt-5",
+  "openai/gpt-4o",
+  "openai/gpt-4o-search-preview",
+  "openai/chatgpt-4o-latest",
   "anthropic/claude-opus-4.6",
   "anthropic/claude-opus-4.1",
   "anthropic/claude-sonnet-4",
   "anthropic/claude-opus-4.5",
-  "openai/gpt-4o",
-  "openai/gpt-4o-search-preview",
-  "openai/chatgpt-4o-latest",
   "google/gemini-3-pro-preview",
   "google/gemini-3-flash-preview",
   "google/gemini-2.5-pro",
