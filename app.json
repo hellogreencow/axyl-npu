@@ -70,8 +70,6 @@
       ],
       "expo-apple-authentication",
       "expo-document-picker",
-      "expo-clipboard",
-      "expo-haptics",
       "expo-video",
       [
         "expo-linking",
