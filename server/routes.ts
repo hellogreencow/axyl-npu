@@ -54,6 +54,17 @@ function generateToken(): string {
   return randomBytes(32).toString("hex");
 }
 
+function saveBase64Image(dataUrl: string): string {
+  const match = dataUrl.match(/^data:image\/(\w+);base64,(.+)$/);
+  if (!match) return dataUrl;
+  const ext = match[1] === "jpeg" ? "jpg" : match[1];
+  const buffer = Buffer.from(match[2], "base64");
+  const filename = `img_${Date.now()}_${randomBytes(4).toString("hex")}.${ext}`;
+  const filePath = path.join(uploadsDir, filename);
+  fs.writeFileSync(filePath, buffer);
+  return `/uploads/${filename}`;
+}
+
 const openrouter = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENROUTER_BASE_URL,
   apiKey: process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY,
@@ -1135,9 +1146,8 @@ ${memoryContext}`;
                 };
                 if (data.output) {
                   for (const item of data.output) {
-                    // Check for image_generation_call with result (base64 data URL)
                     if (item.type === "image_generation_call" && item.result) {
-                      imageUrl = item.result;
+                      imageUrl = item.result.startsWith("data:") ? saveBase64Image(item.result) : item.result;
                     }
                     // Check for text content
                     if (item.content) {
@@ -1967,7 +1977,7 @@ ${messages.join("\n---\n")}`;
         if (data.output) {
           for (const item of data.output) {
             if (item.type === "image_generation_call" && item.result) {
-              imageUrl = item.result;
+              imageUrl = item.result.startsWith("data:") ? saveBase64Image(item.result) : item.result;
             }
             if (item.content) {
               for (const part of item.content) {
@@ -2002,7 +2012,8 @@ ${messages.join("\n---\n")}`;
         
         const img = data.choices?.[0]?.message?.images?.[0];
         if (img) {
-          imageUrl = typeof img === "string" ? img : img.image_url?.url || img.url || "";
+          const raw = typeof img === "string" ? img : img.image_url?.url || img.url || "";
+          imageUrl = raw.startsWith("data:") ? saveBase64Image(raw) : raw;
         }
         if (data.choices?.[0]?.message?.content) {
           textResponse = data.choices[0].message.content;
