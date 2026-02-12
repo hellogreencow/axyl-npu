@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useColorScheme } from "react-native";
 
@@ -514,7 +514,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const baseTheme = THEME_PRESETS[settings.preset][isDark ? "dark" : "light"];
   const accent = settings.customAccent || ACCENT_COLORS[settings.accentColor];
 
-  const theme: ThemeColors = {
+  const theme: ThemeColors = useMemo(() => ({
     ...baseTheme,
     primaryAccent: accent,
     link: accent,
@@ -532,10 +532,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       backgroundDefault: settings.customBackground,
       backgroundPrimary: settings.customBackground,
     } : {}),
-  };
+  }), [baseTheme, accent, settings.customText, settings.customTextSecondary, settings.customTextTertiary, settings.customBorder, settings.customInputBackground, settings.customUserBubble, settings.customAssistantBubble, settings.customBackground]);
 
-  const setMode = (mode: ThemeMode) => setSettings((s) => ({ ...s, mode }));
-  const setPreset = (preset: ThemePreset) =>
+  const setMode = useCallback((mode: ThemeMode) => setSettings((s) => ({ ...s, mode })), []);
+  const setPreset = useCallback((preset: ThemePreset) =>
     setSettings((s) => ({
       ...s,
       preset,
@@ -548,36 +548,36 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       customUserBubble: undefined,
       customAssistantBubble: undefined,
       customBackground: undefined,
-    }));
-  const setAccentColor = (accentColor: AccentColor) =>
-    setSettings((s) => ({ ...s, accentColor, customAccent: undefined }));
-  const setCustomAccent = (customAccent: string | undefined) =>
-    setSettings((s) => ({ ...s, customAccent }));
-  const setCustomText = (customText: string | undefined) =>
-    setSettings((s) => ({ ...s, customText }));
-  const setCustomTextSecondary = (customTextSecondary: string | undefined) =>
-    setSettings((s) => ({ ...s, customTextSecondary }));
-  const setCustomTextTertiary = (customTextTertiary: string | undefined) =>
-    setSettings((s) => ({ ...s, customTextTertiary }));
-  const setCustomBorder = (customBorder: string | undefined) =>
-    setSettings((s) => ({ ...s, customBorder }));
-  const setCustomInputBackground = (customInputBackground: string | undefined) =>
-    setSettings((s) => ({ ...s, customInputBackground }));
-  const setCustomUserBubble = (customUserBubble: string | undefined) =>
-    setSettings((s) => ({ ...s, customUserBubble }));
-  const setCustomAssistantBubble = (customAssistantBubble: string | undefined) =>
-    setSettings((s) => ({ ...s, customAssistantBubble }));
-  const setBackgroundImage = (backgroundImage: string | undefined) =>
-    setSettings((s) => ({ ...s, backgroundImage }));
-  const setBackgroundBlur = (backgroundBlur: number) =>
-    setSettings((s) => ({ ...s, backgroundBlur }));
-  const setLogoColor = (logoColor: "white" | "black") =>
-    setSettings((s) => ({ ...s, logoColor }));
-  const setCustomBackground = (customBackground: string | undefined) =>
-    setSettings((s) => ({ ...s, customBackground }));
-  const setLiquidGlassEnabled = (liquidGlassEnabled: boolean) =>
-    setSettings((s) => ({ ...s, liquidGlassEnabled }));
-  const resetAllCustomColors = () =>
+    })), []);
+  const setAccentColor = useCallback((accentColor: AccentColor) =>
+    setSettings((s) => ({ ...s, accentColor, customAccent: undefined })), []);
+  const setCustomAccent = useCallback((customAccent: string | undefined) =>
+    setSettings((s) => ({ ...s, customAccent })), []);
+  const setCustomText = useCallback((customText: string | undefined) =>
+    setSettings((s) => ({ ...s, customText })), []);
+  const setCustomTextSecondary = useCallback((customTextSecondary: string | undefined) =>
+    setSettings((s) => ({ ...s, customTextSecondary })), []);
+  const setCustomTextTertiary = useCallback((customTextTertiary: string | undefined) =>
+    setSettings((s) => ({ ...s, customTextTertiary })), []);
+  const setCustomBorder = useCallback((customBorder: string | undefined) =>
+    setSettings((s) => ({ ...s, customBorder })), []);
+  const setCustomInputBackground = useCallback((customInputBackground: string | undefined) =>
+    setSettings((s) => ({ ...s, customInputBackground })), []);
+  const setCustomUserBubble = useCallback((customUserBubble: string | undefined) =>
+    setSettings((s) => ({ ...s, customUserBubble })), []);
+  const setCustomAssistantBubble = useCallback((customAssistantBubble: string | undefined) =>
+    setSettings((s) => ({ ...s, customAssistantBubble })), []);
+  const setBackgroundImage = useCallback((backgroundImage: string | undefined) =>
+    setSettings((s) => ({ ...s, backgroundImage })), []);
+  const setBackgroundBlur = useCallback((backgroundBlur: number) =>
+    setSettings((s) => ({ ...s, backgroundBlur })), []);
+  const setLogoColor = useCallback((logoColor: "white" | "black") =>
+    setSettings((s) => ({ ...s, logoColor })), []);
+  const setCustomBackground = useCallback((customBackground: string | undefined) =>
+    setSettings((s) => ({ ...s, customBackground })), []);
+  const setLiquidGlassEnabled = useCallback((liquidGlassEnabled: boolean) =>
+    setSettings((s) => ({ ...s, liquidGlassEnabled })), []);
+  const resetAllCustomColors = useCallback(() =>
     setSettings((s) => ({
       ...s,
       customAccent: undefined,
@@ -589,39 +589,41 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       customUserBubble: undefined,
       customAssistantBubble: undefined,
       customBackground: undefined,
-    }));
+    })), []);
 
-  const setCustomSystemPrompt = (customSystemPrompt: string | undefined) =>
-    setSettings((s) => ({ ...s, customSystemPrompt }));
+  const setCustomSystemPrompt = useCallback((customSystemPrompt: string | undefined) =>
+    setSettings((s) => ({ ...s, customSystemPrompt })), []);
+
+  const presets = useMemo(() => Object.keys(THEME_PRESETS) as ThemePreset[], []);
+
+  const value = useMemo(() => ({
+    settings,
+    theme,
+    isDark,
+    setMode,
+    setPreset,
+    setAccentColor,
+    setCustomAccent,
+    setCustomText,
+    setCustomTextSecondary,
+    setCustomTextTertiary,
+    setCustomBorder,
+    setCustomInputBackground,
+    setCustomUserBubble,
+    setCustomAssistantBubble,
+    setBackgroundImage,
+    setBackgroundBlur,
+    setLogoColor,
+    setCustomBackground,
+    setLiquidGlassEnabled,
+    setCustomSystemPrompt,
+    resetAllCustomColors,
+    accentColors: ACCENT_COLORS,
+    presets,
+  }), [settings, theme, isDark, setMode, setPreset, setAccentColor, setCustomAccent, setCustomText, setCustomTextSecondary, setCustomTextTertiary, setCustomBorder, setCustomInputBackground, setCustomUserBubble, setCustomAssistantBubble, setBackgroundImage, setBackgroundBlur, setLogoColor, setCustomBackground, setLiquidGlassEnabled, setCustomSystemPrompt, resetAllCustomColors, presets]);
 
   return (
-    <ThemeContext.Provider
-      value={{
-        settings,
-        theme,
-        isDark,
-        setMode,
-        setPreset,
-        setAccentColor,
-        setCustomAccent,
-        setCustomText,
-        setCustomTextSecondary,
-        setCustomTextTertiary,
-        setCustomBorder,
-        setCustomInputBackground,
-        setCustomUserBubble,
-        setCustomAssistantBubble,
-        setBackgroundImage,
-        setBackgroundBlur,
-        setLogoColor,
-        setCustomBackground,
-        setLiquidGlassEnabled,
-        setCustomSystemPrompt,
-        resetAllCustomColors,
-        accentColors: ACCENT_COLORS,
-        presets: Object.keys(THEME_PRESETS) as ThemePreset[],
-      }}
-    >
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );

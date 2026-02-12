@@ -1,0 +1,233 @@
+Incident Identifier: E9134630-2B7C-40B7-A6C1-C32FA7A8CADE
+Distributor ID:      com.apple.TestFlight
+Hardware Model:      iPhone18,2
+Process:             Chat [6110]
+Path:                /private/var/containers/Bundle/Application/640120EE-81AA-4F81-A194-9571440DCEAE/Chat.app/Chat
+Identifier:          app.replit.chat
+Version:             1.0.0 (13)
+AppStoreTools:       17C503a
+AppVariant:          1:iPhone18,2:26
+Beta:                YES
+Code Type:           ARM-64 (Native)
+Role:                Foreground
+Parent Process:      launchd [1]
+Coalition:           app.replit.chat [1783]
+
+Date/Time:           2026-02-11 22:33:19.2483 -0500
+Launch Time:         2026-02-11 22:32:16.3532 -0500
+OS Version:          iPhone OS 26.3 (23D125)
+Release Type:        User
+Baseband Version:    1.40.03
+Report Version:      104
+
+Exception Type:  EXC_BAD_ACCESS (SIGSEGV)
+Exception Subtype: KERN_INVALID_ADDRESS at 0x0000000000000030
+Exception Codes: 0x0000000000000001, 0x0000000000000030
+VM Region Info: 0x30 is not in any region.  Bytes before following region: 4309090256
+      REGION TYPE                 START - END      [ VSIZE] PRT/MAX SHRMOD  REGION DETAIL
+      UNUSED SPACE AT START
+--->  
+      __TEXT                   100d78000-100d7c000 [   16K] r-x/r-x SM=COW  /var/containers/Bundle/Application/640120EE-81AA-4F81-A194-9571440DCEAE/Chat.app/Chat
+Termination Reason: SIGNAL 11 Segmentation fault: 11
+Terminating Process: exc handler [6110]
+
+Triggered by Thread:  0
+
+
+Thread 0 name:
+Thread 0 Crashed:
+0   React                         	0x000000010195f674 std::__1::weak_ptr<facebook::react::EventDispatcher const>::lock() const + 0 (shared_ptr.h:1456)
+1   React                         	0x000000010195f674 facebook::react::EventEmitter::dispatchEvent(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>, std::__1::shared_ptr<facebook::react::EventPayload const>, faceboo... + 72 (EventEmitter.cpp:92)
+2   React                         	0x000000010195fd90 facebook::react::EventEmitter::dispatchEvent(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>, std::__1::function<facebook::jsi::Value (facebook::jsi::Runtime&)>... + 96 (EventEmitter.cpp:80)
+3   Chat                          	0x0000000101052fdc 0x100d78000 + 2994140
+4   Chat                          	0x000000010118f244 0x100d78000 + 4289092
+5   UIKitCore                     	0x000000018bcfcf08 0x18a8d6000 + 21131016
+6   UIKitCore                     	0x000000018b5b32e0 0x18a8d6000 + 13488864
+7   UIKitCore                     	0x000000018b5b3624 0x18a8d6000 + 13489700
+8   UIKitCore                     	0x000000018ad463a4 0x18a8d6000 + 4653988
+9   UIKitCore                     	0x000000018ad46f44 0x18a8d6000 + 4656964
+10  UIKitCore                     	0x000000018aaac6ac 0x18a8d6000 + 1926828
+11  UIKitCore                     	0x000000018aaac5f0 0x18a8d6000 + 1926640
+12  UIKitCore                     	0x000000018aaac46c 0x18a8d6000 + 1926252
+13  UIKitCore                     	0x000000018b7cc87c 0x18a8d6000 + 15689852
+14  UIKitCore                     	0x000000018a8deb2c 0x18a8d6000 + 35628
+15  UIKitCore                     	0x000000018b0ca77c 0x18a8d6000 + 8341372
+16  UIKitCore                     	0x000000018a8f7944 0x18a8d6000 + 137540
+17  UIKitCore                     	0x000000018a954394 0x18a8d6000 + 517012
+18  QuartzCore                    	0x000000018591cd78 0x18586c000 + 724344
+19  QuartzCore                    	0x00000001858de11c 0x18586c000 + 467228
+20  QuartzCore                    	0x00000001859080d8 0x18586c000 + 639192
+21  QuartzCore                    	0x0000000185915db8 0x18586c000 + 695736
+22  UIKitCore                     	0x000000018a9460b8 0x18a8d6000 + 458936
+23  UIKitCore                     	0x000000018a945fec 0x18a8d6000 + 458732
+24  UIKitCore                     	0x000000018a953ee4 0x18a8d6000 + 515812
+25  UIKitCore                     	0x000000018a953374 0x18a8d6000 + 512884
+26  UpdateCycle                   	0x00000002771ca560 0x2771c9000 + 5472
+27  CoreFoundation                	0x0000000184f0ff10 0x184ea7000 + 429840
+28  CoreFoundation                	0x0000000184f0fe84 0x184ea7000 + 429700
+29  CoreFoundation                	0x0000000184eedacc 0x184ea7000 + 289484
+30  CoreFoundation                	0x0000000184ec46d8 0x184ea7000 + 120536
+31  CoreFoundation                	0x0000000184ec3a6c 0x184ea7000 + 117356
+32  GraphicsServices              	0x0000000229849498 0x229848000 + 5272
+33  UIKitCore                     	0x000000018a973df8 0x18a8d6000 + 646648
+34  UIKitCore                     	0x000000018a91ce54 0x18a8d6000 + 290388
+35  Chat                          	0x0000000100d7d620 0x100d78000 + 22048
+36  dyld                          	0x0000000181e9ee28 0x181e9a000 + 20008
+
+Thread 1:
+
+Thread 2 name:
+Thread 2:
+0   libsystem_kernel.dylib        	0x0000000232a26cd4 0x232a26000 + 3284
+1   libsystem_kernel.dylib        	0x0000000232a2a2f8 0x232a26000 + 17144
+2   libsystem_kernel.dylib        	0x0000000232a2a214 0x232a26000 + 16916
+3   libsystem_kernel.dylib        	0x0000000232a2a05c 0x232a26000 + 16476
+4   CoreFoundation                	0x0000000184eed868 0x184ea7000 + 288872
+5   CoreFoundation                	0x0000000184ec4848 0x184ea7000 + 120904
+6   CoreFoundation                	0x0000000184ec3a6c 0x184ea7000 + 117356
+7   Foundation                    	0x0000000182e83f54 0x1824e1000 + 10104660
+8   Foundation                    	0x0000000182e8412c 0x1824e1000 + 10105132
+9   UIKitCore                     	0x000000018a949094 0x18a8d6000 + 471188
+10  Foundation                    	0x000000018254321c 0x1824e1000 + 401948
+11  libsystem_pthread.dylib       	0x00000001e1a1844c 0x1e1a14000 + 17484
+12  libsystem_pthread.dylib       	0x00000001e1a148cc 0x1e1a14000 + 2252
+
+Thread 3 name:
+Thread 3:
+0   libsystem_kernel.dylib        	0x0000000232a26cd4 0x232a26000 + 3284
+1   libsystem_kernel.dylib        	0x0000000232a2a2f8 0x232a26000 + 17144
+2   libsystem_kernel.dylib        	0x0000000232a2a214 0x232a26000 + 16916
+3   libsystem_kernel.dylib        	0x0000000232a2a05c 0x232a26000 + 16476
+4   CoreFoundation                	0x0000000184eed868 0x184ea7000 + 288872
+5   CoreFoundation                	0x0000000184ec4848 0x184ea7000 + 120904
+6   CoreFoundation                	0x0000000184ec3a6c 0x184ea7000 + 117356
+7   React                         	0x0000000101a78f14 +[RCTJSThreadManager runRunLoop] + 252 (RCTJSThreadManager.mm:102)
+8   Foundation                    	0x000000018254321c 0x1824e1000 + 401948
+9   libsystem_pthread.dylib       	0x00000001e1a1844c 0x1e1a14000 + 17484
+10  libsystem_pthread.dylib       	0x00000001e1a148cc 0x1e1a14000 + 2252
+
+Thread 4 name:
+Thread 4:
+0   libsystem_kernel.dylib        	0x0000000232a2c5d4 0x232a26000 + 26068
+1   libsystem_pthread.dylib       	0x00000001e1a16b58 0x1e1a14000 + 11096
+2   libc++.1.dylib                	0x000000019422b704 0x194209000 + 141060
+3   hermes                        	0x000000010250f9c4 void std::__1::condition_variable::wait<hermes::vm::HadesGC::Executor::worker()::'lambda'()>(std::__1::unique_lock<std::__1::mutex>&, hermes::vm::HadesGC::Executor::worker()::'lambda'()) + 28 (condition_variable.h:146)
+4   hermes                        	0x000000010250f9c4 hermes::vm::HadesGC::Executor::worker() + 116 (HadesGC.cpp:1062)
+5   hermes                        	0x000000010250f92c hermes::vm::HadesGC::Executor::Executor()::'lambda'()::operator()() const + 4 (HadesGC.cpp:1033)
+6   hermes                        	0x000000010250f92c decltype(std::declval<hermes::vm::HadesGC::Executor::Executor()::'lambda'()>()()) std::__1::__invoke[abi:nn180100]<hermes::vm::HadesGC::Executor::Executor()::'lambda'()>(hermes::vm::HadesGC::Execut... + 4 (invoke.h:344)
+7   hermes                        	0x000000010250f92c void std::__1::__thread_execute[abi:nn180100]<std::__1::unique_ptr<std::__1::__thread_struct, std::__1::default_delete<std::__1::__thread_struct>>, hermes::vm::HadesGC::Executor::Executor()::'lambd... + 4 (thread.h:199)
+8   hermes                        	0x000000010250f92c void* std::__1::__thread_proxy[abi:nn180100]<std::__1::tuple<std::__1::unique_ptr<std::__1::__thread_struct, std::__1::default_delete<std::__1::__thread_struct>>, hermes::vm::HadesGC::Executor::Exe... + 44 (thread.h:208)
+9   libsystem_pthread.dylib       	0x00000001e1a1844c 0x1e1a14000 + 17484
+10  libsystem_pthread.dylib       	0x00000001e1a148cc 0x1e1a14000 + 2252
+
+Thread 5 name:
+Thread 5:
+0   libsystem_kernel.dylib        	0x0000000232a2c5d4 0x232a26000 + 26068
+1   libsystem_pthread.dylib       	0x00000001e1a16b58 0x1e1a14000 + 11096
+2   libc++.1.dylib                	0x000000019422b704 0x194209000 + 141060
+3   hermes                        	0x000000010250f9c4 void std::__1::condition_variable::wait<hermes::vm::HadesGC::Executor::worker()::'lambda'()>(std::__1::unique_lock<std::__1::mutex>&, hermes::vm::HadesGC::Executor::worker()::'lambda'()) + 28 (condition_variable.h:146)
+4   hermes                        	0x000000010250f9c4 hermes::vm::HadesGC::Executor::worker() + 116 (HadesGC.cpp:1062)
+5   hermes                        	0x000000010250f92c hermes::vm::HadesGC::Executor::Executor()::'lambda'()::operator()() const + 4 (HadesGC.cpp:1033)
+6   hermes                        	0x000000010250f92c decltype(std::declval<hermes::vm::HadesGC::Executor::Executor()::'lambda'()>()()) std::__1::__invoke[abi:nn180100]<hermes::vm::HadesGC::Executor::Executor()::'lambda'()>(hermes::vm::HadesGC::Execut... + 4 (invoke.h:344)
+7   hermes                        	0x000000010250f92c void std::__1::__thread_execute[abi:nn180100]<std::__1::unique_ptr<std::__1::__thread_struct, std::__1::default_delete<std::__1::__thread_struct>>, hermes::vm::HadesGC::Executor::Executor()::'lambd... + 4 (thread.h:199)
+8   hermes                        	0x000000010250f92c void* std::__1::__thread_proxy[abi:nn180100]<std::__1::tuple<std::__1::unique_ptr<std::__1::__thread_struct, std::__1::default_delete<std::__1::__thread_struct>>, hermes::vm::HadesGC::Executor::Exe... + 44 (thread.h:208)
+9   libsystem_pthread.dylib       	0x00000001e1a1844c 0x1e1a14000 + 17484
+10  libsystem_pthread.dylib       	0x00000001e1a148cc 0x1e1a14000 + 2252
+
+Thread 6 name:
+Thread 6:
+0   libsystem_kernel.dylib        	0x0000000232a26c50 0x232a26000 + 3152
+1   caulk                         	0x0000000298f5643c 0x298f52000 + 17468
+2   caulk                         	0x0000000298f56488 0x298f52000 + 17544
+3   caulk                         	0x0000000298f5abf4 0x298f52000 + 35828
+4   libsystem_pthread.dylib       	0x00000001e1a1844c 0x1e1a14000 + 17484
+5   libsystem_pthread.dylib       	0x00000001e1a148cc 0x1e1a14000 + 2252
+
+Thread 7 name:
+Thread 7:
+0   libsystem_kernel.dylib        	0x0000000232a26c50 0x232a26000 + 3152
+1   caulk                         	0x0000000298f5643c 0x298f52000 + 17468
+2   caulk                         	0x0000000298f56488 0x298f52000 + 17544
+3   caulk                         	0x0000000298f5abf4 0x298f52000 + 35828
+4   libsystem_pthread.dylib       	0x00000001e1a1844c 0x1e1a14000 + 17484
+5   libsystem_pthread.dylib       	0x00000001e1a148cc 0x1e1a14000 + 2252
+
+Thread 8 name:
+Thread 8:
+0   libsystem_kernel.dylib        	0x0000000232a26cd4 0x232a26000 + 3284
+1   libsystem_kernel.dylib        	0x0000000232a2a2f8 0x232a26000 + 17144
+2   libsystem_kernel.dylib        	0x0000000232a2a214 0x232a26000 + 16916
+3   libsystem_kernel.dylib        	0x0000000232a2a05c 0x232a26000 + 16476
+4   CoreFoundation                	0x0000000184eed868 0x184ea7000 + 288872
+5   CoreFoundation                	0x0000000184ec4848 0x184ea7000 + 120904
+6   CoreFoundation                	0x0000000184ec3a6c 0x184ea7000 + 117356
+7   CFNetwork                     	0x0000000199e15c10 0x199bcd000 + 2395152
+8   Foundation                    	0x000000018254321c 0x1824e1000 + 401948
+9   libsystem_pthread.dylib       	0x00000001e1a1844c 0x1e1a14000 + 17484
+10  libsystem_pthread.dylib       	0x00000001e1a148cc 0x1e1a14000 + 2252
+
+Thread 9:
+
+Thread 10:
+
+Thread 11:
+
+Thread 12 name:
+Thread 12:
+0   libsystem_kernel.dylib        	0x0000000232a26cd4 0x232a26000 + 3284
+1   libsystem_kernel.dylib        	0x0000000232a2a2f8 0x232a26000 + 17144
+2   libsystem_kernel.dylib        	0x0000000232a2a214 0x232a26000 + 16916
+3   libsystem_kernel.dylib        	0x0000000232a2a05c 0x232a26000 + 16476
+4   CoreFoundation                	0x0000000184eed868 0x184ea7000 + 288872
+5   CoreFoundation                	0x0000000184ec4848 0x184ea7000 + 120904
+6   CoreFoundation                	0x0000000184ec3a6c 0x184ea7000 + 117356
+7   Foundation                    	0x0000000182e83f54 0x1824e1000 + 10104660
+8   Foundation                    	0x00000001824ea51c 0x1824e1000 + 38172
+9   UIKitCore                     	0x000000018b0c7770 0x18a8d6000 + 8329072
+10  UIKitCore                     	0x000000018a8f7944 0x18a8d6000 + 137540
+11  Foundation                    	0x000000018254321c 0x1824e1000 + 401948
+12  libsystem_pthread.dylib       	0x00000001e1a1844c 0x1e1a14000 + 17484
+13  libsystem_pthread.dylib       	0x00000001e1a148cc 0x1e1a14000 + 2252
+
+Thread 13:
+
+Thread 14:
+
+Thread 15:
+
+
+Thread 0 crashed with ARM Thread State (64-bit):
+    x0: 0x000000016f084fa0   x1: 0x0000000101ba8331   x2: 0x0000000101b96f12   x3: 0x000000016f085030
+    x4: 0x000000011fbc6540   x5: 0x0000000000000000   x6: 0xffffffffbfc007ff   x7: 0xfffff0003ffff800
+    x8: 0xb65c5d6dea36008f   x9: 0xb65c5d6dea36008f  x10: 0x0000000000000000  x11: 0x00000000002a8844
+   x12: 0x00000000002a8844  x13: 0x5f5a58b66e7706a2  x14: 0x0000000102abf568  x15: 0x000000011fbc4000
+   x16: 0x00000001a9de4c14  x17: 0x00000005522a8844  x18: 0x0000000000000000  x19: 0x0000000000000002
+   x20: 0x0000000000000000  x21: 0x0000000000000000  x22: 0x000000016f085020  x23: 0x000000010f50c2d0
+   x24: 0x000000016f085030  x25: 0x0000000118fc6e50  x26: 0x00000001fb9a1d38  x27: 0x0000000118c4dc00
+   x28: 0x0000000000000003   fp: 0x000000016f085000   lr: 0x000000010195f674
+    sp: 0x000000016f084ec0   pc: 0x000000010195f674 cpsr: 0x60000000
+   esr: 0x92000006 (Data Abort) byte read Translation fault
+
+
+Binary Images:
+        0x100d78000 -         0x1012e7fff Chat arm64  <170320bfe91330b8b743c85c01aceb39> /var/containers/Bundle/Application/640120EE-81AA-4F81-A194-9571440DCEAE/Chat.app/Chat
+        0x1015d0000 -         0x1015dbfff libobjc-trampolines.dylib arm64e  <1954b963897d321f88be880ecef5b408> /private/preboot/Cryptexes/OS/usr/lib/libobjc-trampolines.dylib
+        0x101644000 -         0x101657fff GAXClient arm64e  <95fa94bd585e3d41a48310d722bc5efe> /System/Library/AccessibilityBundles/GAXClient.bundle/GAXClient
+        0x1017d8000 -         0x101c13fff React arm64  <76fbcee9351730b39dc662c4e914e908> /private/var/containers/Bundle/Application/640120EE-81AA-4F81-A194-9571440DCEAE/Chat.app/Frameworks/React.framework/React
+        0x1022e8000 -         0x10236ffff ReactNativeDependencies arm64  <b35f1182b82e33728a74a4fe502c0906> /private/var/containers/Bundle/Application/640120EE-81AA-4F81-A194-9571440DCEAE/Chat.app/Frameworks/ReactNativeDependencies.framework/ReactNativeDependencies
+        0x102440000 -         0x102643fff hermes arm64  <80d5528f2c783b90b90f747e89a9f880> /private/var/containers/Bundle/Application/640120EE-81AA-4F81-A194-9571440DCEAE/Chat.app/Frameworks/hermes.framework/hermes
+        0x181e9a000 -         0x181f39347 dyld arm64e  <7631b298c24e3532b62500a1ad73c1fd> /usr/lib/dyld
+        0x1824e1000 -         0x183327c9f Foundation arm64e  <4c3912d2e14a3a21926b54bef625be89> /System/Library/Frameworks/Foundation.framework/Foundation
+        0x184ea7000 -         0x18542d73f CoreFoundation arm64e  <d52bceeee890347c84611537154e22d9> /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation
+        0x18586c000 -         0x185c695df QuartzCore arm64e  <ec544ea0515734a8a85a0f3bcce6d272> /System/Library/Frameworks/QuartzCore.framework/QuartzCore
+        0x18a8d6000 -         0x18cd359bf UIKitCore arm64e  <a70d8d96f3a53099901127eeb49d7be8> /System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore
+        0x194209000 -         0x19429be23 libc++.1.dylib arm64e  <b5267b9b8993350586fc09e24812a29c> /usr/lib/libc++.1.dylib
+        0x199bcd000 -         0x199f838bf CFNetwork arm64e  <ac6cb88437403320999436594af6ad73> /System/Library/Frameworks/CFNetwork.framework/CFNetwork
+        0x1a9ddf000 -         0x1a9dff31f libsystem_trace.dylib arm64e  <d1d02aad393939dfbb569ad956d67e22> /usr/lib/system/libsystem_trace.dylib
+        0x1e1a14000 -         0x1e1a2045f libsystem_pthread.dylib arm64e  <4f94107b94d23e888542f5403c581b50> /usr/lib/system/libsystem_pthread.dylib
+        0x229848000 -         0x2298507ff GraphicsServices arm64e  <12a401ff966436029f17f3047446e62b> /System/Library/PrivateFrameworks/GraphicsServices.framework/GraphicsServices
+        0x232a26000 -         0x232a60d2b libsystem_kernel.dylib arm64e  <8d8301292cbe32a9b61ece493eecb399> /usr/lib/system/libsystem_kernel.dylib
+        0x2771c9000 -         0x2771cb19f UpdateCycle arm64e  <bb2c03aed8883a498653ca0b2c92dc42> /System/Library/PrivateFrameworks/UpdateCycle.framework/UpdateCycle
+        0x298f52000 -         0x298f7ad9f caulk arm64e  <ea5be041d15639fd99266d580aa02ee9> /System/Library/PrivateFrameworks/caulk.framework/caulk
+
+EOF

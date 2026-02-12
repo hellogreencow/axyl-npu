@@ -848,7 +848,7 @@ export default function MainChatScreen() {
         maxToRenderPerBatch={8}
         windowSize={7}
         initialNumToRender={12}
-        updateCellsBatchingPeriod={30}
+        updateCellsBatchingPeriod={50}
         ListEmptyComponent={
           !isLoading ? (
             <Pressable style={styles.emptyState} onPress={Keyboard.dismiss}>

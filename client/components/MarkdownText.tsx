@@ -32,19 +32,36 @@ function extractThinkingAndAnswer(text: string): { thinking: string | null; answ
   return { thinking, answer };
 }
 
+function CodeBlockHeader({ lang, code, isDark, theme }: { lang: string; code: string; isDark: boolean; theme: any }) {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = useCallback(async () => {
+    await Clipboard.setStringAsync(code);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }, [code]);
+
+  return (
+    <View style={[styles.codeHeader, { borderBottomColor: isDark ? "#333" : "#e1e4e8" }]}>
+      <Text style={[styles.codeLang, { color: theme.textSecondary }]}>
+        {lang || "code"}
+      </Text>
+      <Pressable onPress={handleCopy} hitSlop={8}>
+        <Feather 
+          name={copied ? "check" : "copy"} 
+          size={14} 
+          color={copied ? theme.primaryAccent : theme.textSecondary} 
+        />
+      </Pressable>
+    </View>
+  );
+}
+
 function MarkdownTextComponent({ children, style, onImagePress, selectable }: MarkdownTextProps) {
   const { theme, isDark } = useTheme();
   const [showThinking, setShowThinking] = useState(false);
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   
   const { thinking, answer } = useMemo(() => extractThinkingAndAnswer(children), [children]);
-
-  const handleCopyCode = useCallback(async (code: string, index: number) => {
-    await Clipboard.setStringAsync(code);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setCopiedIndex(index);
-    setTimeout(() => setCopiedIndex(null), 2000);
-  }, []);
 
   const parseTable = (tableText: string): React.ReactNode => {
     const lines = tableText.trim().split('\n').filter(line => line.trim());
@@ -133,18 +150,7 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
       if (block.type === 'code') {
         elements.push(
           <View key={key++} style={[styles.codeBlock, { backgroundColor: isDark ? "#1a1a1a" : "#f6f8fa" }]}>
-            <View style={[styles.codeHeader, { borderBottomColor: isDark ? "#333" : "#e1e4e8" }]}>
-              <Text style={[styles.codeLang, { color: theme.textSecondary }]}>
-                {block.lang || "code"}
-              </Text>
-              <Pressable onPress={() => handleCopyCode(block.code, key)} hitSlop={8}>
-                <Feather 
-                  name={copiedIndex === key ? "check" : "copy"} 
-                  size={14} 
-                  color={copiedIndex === key ? theme.primaryAccent : theme.textSecondary} 
-                />
-              </Pressable>
-            </View>
+            <CodeBlockHeader lang={block.lang} code={block.code} isDark={isDark} theme={theme} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.codeScroll}>
               <Text selectable={selectable} style={[styles.codeText, { color: isDark ? "#e6e6e6" : "#24292e" }]}>
                 {block.code}
@@ -310,7 +316,7 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
     return elements.length > 0 ? elements : [text];
   };
 
-  const parsedContent = useMemo(() => parseContent(answer), [answer, theme, isDark, copiedIndex, selectable]);
+  const parsedContent = useMemo(() => parseContent(answer), [answer, theme, isDark, selectable]);
 
   return (
     <View>
