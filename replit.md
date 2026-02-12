@@ -22,6 +22,8 @@ Preferred communication style: Simple, everyday language.
     - **Context Meter**: Visual indicator for token usage (Green, Amber, Red).
     - **Authentication UI**: Text-based, minimal styling onboarding, login, and registration screens. Supports username/password, Apple Sign In (iOS), and MetaMask wallet login.
     - **Image Generation UI**: Supports various aspect ratios and saving.
+    - **Video Generation**: In-chat only (via AI tool calling), renders inline video player using expo-video. No separate screen.
+    - **MessageBubble Rendering**: Parses markdown images `![alt](url)`, video links `[Video](url)`, and code blocks with syntax display.
     - **Memory Management UI**: Displays strength indicators, source badges, and tags.
 
 ### Backend Architecture
