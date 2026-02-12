@@ -1,5 +1,5 @@
-import React, { useEffect } from "react";
-import { View, StyleSheet, Pressable, Image, Dimensions } from "react-native";
+import React, { useEffect, useState, useCallback } from "react";
+import { View, StyleSheet, Pressable, Dimensions, ActivityIndicator } from "react-native";
 import Animated, { 
   useSharedValue, 
   useAnimatedStyle, 
@@ -9,6 +9,7 @@ import Animated, {
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { Feather } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
 
 import { ThemedText } from "@/components/ThemedText";
@@ -21,18 +22,86 @@ const screenWidthStatic = Dimensions.get("window").width;
 const videoMaxWidth = Math.min(screenWidthStatic - 120, 400);
 const videoHeight = videoMaxWidth * (9 / 16);
 
+function resolveUrl(url: string): string {
+  if (url.startsWith("/")) {
+    return `${getApiUrl()}${url}`;
+  }
+  return url;
+}
+
+function ImageErrorFallback() {
+  const { theme } = useTheme();
+  return (
+    <View style={[styles.imageErrorContainer, { backgroundColor: theme.backgroundSecondary }]}>
+      <Feather name="image" size={24} color={theme.textSecondary} />
+      <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.xs }}>
+        {"Failed to load"}
+      </ThemedText>
+    </View>
+  );
+}
+
 function InlineVideoPlayer({ uri }: { uri: string }) {
-  const player = useVideoPlayer(uri, (p) => {
+  const { theme } = useTheme();
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
+  const resolvedUri = resolveUrl(uri);
+
+  const player = useVideoPlayer(resolvedUri, (p) => {
     p.loop = false;
   });
 
+  useEffect(() => {
+    const subscription = player.addListener("statusChange", (payload: { status: string }) => {
+      if (payload.status === "readyToPlay") {
+        setIsLoading(false);
+        setHasError(false);
+      } else if (payload.status === "error") {
+        setIsLoading(false);
+        setHasError(true);
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [player]);
+
+  const handleRetry = useCallback(() => {
+    setIsLoading(true);
+    setHasError(false);
+    player.replace({ uri: resolvedUri });
+  }, [player, resolvedUri]);
+
+  if (hasError) {
+    return (
+      <View style={[styles.videoErrorContainer, { width: videoMaxWidth, height: videoHeight, backgroundColor: theme.backgroundSecondary }]}>
+        <Feather name="alert-circle" size={24} color={theme.textSecondary} />
+        <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.xs }}>
+          {"Video failed to load"}
+        </ThemedText>
+        <Pressable onPress={handleRetry} style={[styles.retryButton, { backgroundColor: theme.primaryAccent }]}>
+          <ThemedText type="small" style={{ color: "#FFFFFF" }}>
+            {"Retry"}
+          </ThemedText>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
-    <VideoView
-      player={player}
-      style={{ width: videoMaxWidth, height: videoHeight, borderRadius: BorderRadius.sm }}
-      allowsFullscreen
-      allowsPictureInPicture
-    />
+    <View style={{ width: videoMaxWidth, height: videoHeight }}>
+      <VideoView
+        player={player}
+        style={{ width: videoMaxWidth, height: videoHeight, borderRadius: BorderRadius.sm }}
+        allowsFullscreen
+        allowsPictureInPicture
+      />
+      {isLoading ? (
+        <View style={[styles.videoLoadingOverlay, { borderRadius: BorderRadius.sm }]}>
+          <ActivityIndicator size="large" color={theme.primaryAccent} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -45,7 +114,6 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
   const { theme, isDark } = useTheme();
   const isUser = message.role === "user";
   
-  // Fade-in animation for assistant messages (slower for first response)
   const opacity = useSharedValue(isUser ? 1 : 0);
   
   useEffect(() => {
@@ -79,7 +147,7 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
   };
 
   const attachments = parseAttachments();
-  const isImage = (type: string) => type.startsWith("image/");
+  const isImageType = (type: string) => type.startsWith("image/");
 
   const renderAttachments = () => {
     if (attachments.length === 0) return null;
@@ -87,18 +155,11 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
     return (
       <View style={styles.attachmentsContainer}>
         {attachments.map((attachment, index) => {
-          const imageUrl = attachment.url.startsWith("/")
-            ? `${getApiUrl()}${attachment.url}`
-            : attachment.url;
+          const imageUrl = resolveUrl(attachment.url);
 
-          if (isImage(attachment.type)) {
+          if (isImageType(attachment.type)) {
             return (
-              <Image
-                key={index}
-                source={{ uri: imageUrl }}
-                style={[styles.attachmentImage, { maxWidth: maxImageWidth }]}
-                resizeMode="contain"
-              />
+              <AttachmentImage key={index} uri={imageUrl} maxWidth={maxImageWidth} />
             );
           } else {
             return (
@@ -118,6 +179,7 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
   const isVideoUrl = (url: string) => {
     if (/\.(mp4|webm|mov)(\?|$)/i.test(url)) return true;
     if (/generativelanguage\.googleapis\.com/i.test(url)) return true;
+    if (/storage\.googleapis\.com/i.test(url)) return true;
     return false;
   };
 
@@ -137,14 +199,9 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
       }
 
       if (m[1] !== undefined) {
-        const url = m[2];
+        const url = resolveUrl(m[2]);
         nodes.push(
-          <Image
-            key={`${keyPrefix}-img-${m.index}`}
-            source={{ uri: url }}
-            style={[styles.inlineImage, { maxWidth: maxImageWidth }]}
-            resizeMode="contain"
-          />
+          <InlineImage key={`${keyPrefix}-img-${m.index}`} uri={url} maxWidth={maxImageWidth} />
         );
       } else if (m[3] !== undefined && isVideoUrl(m[4])) {
         nodes.push(
@@ -251,7 +308,6 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
     </View>
   );
 
-  // Use animated wrapper for assistant messages
   if (!isUser) {
     return (
       <Animated.View style={[styles.container, { backgroundColor: theme.assistantBubble }, animatedStyle]}>
@@ -264,6 +320,42 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
     <View style={[styles.container, { backgroundColor: "transparent" }]}>
       {content}
     </View>
+  );
+}
+
+function InlineImage({ uri, maxWidth }: { uri: string; maxWidth: number }) {
+  const [hasError, setHasError] = useState(false);
+
+  if (hasError) {
+    return <ImageErrorFallback />;
+  }
+
+  return (
+    <Image
+      source={{ uri }}
+      style={[styles.inlineImage, { maxWidth }]}
+      contentFit="contain"
+      transition={200}
+      onError={() => setHasError(true)}
+    />
+  );
+}
+
+function AttachmentImage({ uri, maxWidth }: { uri: string; maxWidth: number }) {
+  const [hasError, setHasError] = useState(false);
+
+  if (hasError) {
+    return <ImageErrorFallback />;
+  }
+
+  return (
+    <Image
+      source={{ uri }}
+      style={[styles.attachmentImage, { maxWidth }]}
+      contentFit="contain"
+      transition={200}
+      onError={() => setHasError(true)}
+    />
   );
 }
 
@@ -339,12 +431,12 @@ const styles = StyleSheet.create({
   },
   attachmentImage: {
     width: "100%",
-    height: 200,
+    aspectRatio: 4 / 3,
     borderRadius: BorderRadius.sm,
   },
   inlineImage: {
     width: "100%",
-    height: 200,
+    aspectRatio: 4 / 3,
     borderRadius: BorderRadius.sm,
   },
   fileAttachment: {
@@ -356,5 +448,29 @@ const styles = StyleSheet.create({
   },
   fileName: {
     flex: 1,
+  },
+  imageErrorContainer: {
+    width: "100%",
+    paddingVertical: Spacing.xl,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  videoErrorContainer: {
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  videoLoadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.3)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  retryButton: {
+    marginTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.xs,
   },
 });
