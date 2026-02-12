@@ -960,14 +960,14 @@ ${memoryContext}`;
         } catch (modelError: any) {
           const modelErrMsg = modelError?.message || String(modelError);
           
-          const isToolsIssue = modelErrMsg.includes("tools") || modelErrMsg.includes("tool_choice") || modelErrMsg.includes("not supported");
-          if (isToolsIssue && !isReasoningModel) {
+          const isToolsIssue = modelErrMsg.includes("tool") || modelErrMsg.includes("tool_choice") || modelErrMsg.includes("not supported");
+          if (isToolsIssue) {
             try {
               console.log(`Model "${activeModel}" doesn't support tools, retrying without`);
               initialCompletion = await makeRequest(activeModel, false);
             } catch (retryErr: any) {
               const retryMsg = retryErr?.message || String(retryErr);
-              console.log(`Model "${activeModel}" still failed: ${retryMsg.slice(0, 80)}`);
+              console.log(`Model "${activeModel}" still failed without tools: ${retryMsg.slice(0, 80)}`);
               if (activeModel !== FALLBACK_MODEL) {
                 activeModel = FALLBACK_MODEL;
                 initialCompletion = await makeRequest(activeModel, true);
@@ -998,25 +998,56 @@ ${memoryContext}`;
 
         let message = initialCompletion.choices[0]?.message;
         
+        // Extract reasoning content for thinking/reasoning models
+        const rawChoice = (initialCompletion as any).choices?.[0];
         const rawMsg = message as any;
-        if (!message?.content && rawMsg?.reasoning && !message?.tool_calls?.length) {
-          (message as any).content = rawMsg.reasoning;
+        const reasoningContent = rawMsg?.reasoning || rawMsg?.reasoning_content || rawChoice?.reasoning || rawChoice?.reasoning_content;
+        if (!message?.content && reasoningContent && !message?.tool_calls?.length) {
+          (message as any).content = reasoningContent;
           console.log(`Model "${activeModel}" returned reasoning-only response, using reasoning as content`);
+        }
+        
+        // For reasoning models that return empty via SDK, try raw fetch
+        if (!message?.content && !message?.tool_calls?.length && isReasoningModel && activeModel !== FALLBACK_MODEL) {
+          console.log(`Reasoning model "${activeModel}" returned empty via SDK, trying raw fetch`);
+          try {
+            const rawResp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: activeModel,
+                messages: [
+                  { role: "system", content: systemPrompt },
+                  ...chatMessages,
+                ],
+                max_tokens: 4096,
+                route: "fallback",
+              }),
+            });
+            const rawJson = await rawResp.json() as any;
+            const rawContent = rawJson?.choices?.[0]?.message?.content 
+              || rawJson?.choices?.[0]?.message?.reasoning 
+              || rawJson?.choices?.[0]?.message?.reasoning_content;
+            if (rawContent) {
+              (message as any).content = rawContent;
+              console.log(`Got reasoning response via raw fetch for "${activeModel}"`);
+              if (rawJson?.usage) {
+                tokenUsage.promptTokens += rawJson.usage.prompt_tokens || 0;
+                tokenUsage.completionTokens += rawJson.usage.completion_tokens || 0;
+              }
+            }
+          } catch (rawErr) {
+            console.log(`Raw fetch also failed for "${activeModel}":`, rawErr);
+          }
         }
         
         if (!message?.content && !message?.tool_calls?.length && activeModel !== FALLBACK_MODEL) {
           console.log(`Model "${activeModel}" returned empty response, falling back to ${FALLBACK_MODEL}`);
           activeModel = FALLBACK_MODEL;
-          const retryCompletion = await openrouter.chat.completions.create({
-            model: activeModel,
-            messages: [
-              { role: "system", content: systemPrompt },
-              ...chatMessages,
-            ],
-            tools,
-            tool_choice: "auto",
-            max_tokens: 4096,
-          });
+          const retryCompletion = await makeRequest(activeModel, true);
           message = retryCompletion.choices[0]?.message;
           if (retryCompletion.usage) {
             tokenUsage.promptTokens += retryCompletion.usage.prompt_tokens || 0;
@@ -1321,9 +1352,20 @@ ${context}`;
         sources,
         progressSteps,
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error sending message:", error);
-      res.status(500).json({ error: "Failed to send message" });
+      const errMsg = error?.message || String(error);
+      let userMsg = "Something went wrong. Please try again.";
+      if (errMsg.includes("429") || errMsg.includes("rate limit")) {
+        userMsg = "Too many requests. Please wait a moment and try again.";
+      } else if (errMsg.includes("insufficient") || errMsg.includes("quota") || errMsg.includes("credit")) {
+        userMsg = "API quota exceeded. Please check your account credits.";
+      } else if (errMsg.includes("timeout") || errMsg.includes("ETIMEDOUT")) {
+        userMsg = "The request timed out. Please try again.";
+      } else if (errMsg.includes("not a valid model") || errMsg.includes("does not exist")) {
+        userMsg = "This model is temporarily unavailable. Please try a different model.";
+      }
+      res.status(500).json({ error: userMsg });
     }
   });
 
