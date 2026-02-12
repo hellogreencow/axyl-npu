@@ -22,7 +22,7 @@ import { getApiUrl } from "@/lib/query-client";
 import type { Message, MessageAttachment } from "@/types/chat";
 
 const screenWidthStatic = Dimensions.get("window").width;
-const videoMaxWidth = Math.min(screenWidthStatic - 120, 400);
+const videoMaxWidth = Math.min(screenWidthStatic - 80, 500);
 const videoHeight = videoMaxWidth * (9 / 16);
 
 function resolveUrl(url: string): string {
@@ -83,10 +83,10 @@ function SkeletonLoader({ width, height, aspectRatio, borderRadius }: { width?: 
   );
 }
 
-function ImageErrorFallback() {
+function ImageErrorFallback({ width, height }: { width?: number; height?: number }) {
   const { theme } = useTheme();
   return (
-    <View style={[styles.imageErrorContainer, { backgroundColor: theme.backgroundSecondary }]}>
+    <View style={[styles.imageErrorContainer, { backgroundColor: theme.backgroundSecondary, width: width ?? "100%", height: height ?? 200 }]}>
       <Feather name="image" size={24} color={theme.textSecondary} />
       <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.xs }}>
         {"Failed to load"}
@@ -185,7 +185,7 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
     opacity: opacity.value,
   }));
   const screenWidth = Dimensions.get("window").width;
-  const maxImageWidth = Math.min(screenWidth - 120, 400);
+  const maxImageWidth = Math.min(screenWidth - 80, 500);
 
   const handleCopy = async () => {
     await Clipboard.setStringAsync(message.content);
@@ -381,22 +381,24 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
 function MediaImage({ uri, maxWidth }: { uri: string; maxWidth: number }) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const imageWidth = maxWidth;
+  const imageHeight = Math.round(imageWidth * 0.75);
 
   if (hasError) {
-    return <ImageErrorFallback />;
+    return <ImageErrorFallback width={imageWidth} height={imageHeight} />;
   }
 
   return (
-    <View style={[styles.mediaImageWrapper, { maxWidth }]}>
+    <View style={[styles.mediaImageWrapper, { width: imageWidth, height: imageHeight }]}>
       {!isLoaded ? (
         <View style={StyleSheet.absoluteFill}>
-          <SkeletonLoader width="100%" aspectRatio={4 / 3} />
+          <SkeletonLoader width={imageWidth} height={imageHeight} />
         </View>
       ) : null}
       <Image
         source={{ uri }}
-        style={[styles.inlineImage, { maxWidth }]}
-        contentFit="contain"
+        style={{ width: imageWidth, height: imageHeight, borderRadius: BorderRadius.sm }}
+        contentFit="cover"
         transition={300}
         onLoad={() => setIsLoaded(true)}
         onError={() => setHasError(true)}
@@ -476,8 +478,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   inlineImage: {
-    width: "100%",
-    aspectRatio: 4 / 3,
     borderRadius: BorderRadius.sm,
   },
   mediaImageWrapper: {
@@ -496,8 +496,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   imageErrorContainer: {
-    width: "100%",
-    aspectRatio: 4 / 3,
     borderRadius: BorderRadius.sm,
     alignItems: "center",
     justifyContent: "center",
