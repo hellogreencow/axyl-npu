@@ -1113,28 +1113,23 @@ ${memoryContext}`;
             actionType = "image";
             progressSteps.push("generating image");
             
-            if (!imageModel) {
-              // No image model selected - prompt user to select one
-              actionType = "image_offer";
-              fullResponse = `I'd love to create "${toolArgs.prompt}" for you! Please select an image model first.`;
+            const selectedImageModel = imageModel || "google/gemini-2.5-flash-image";
+            const userApiKey = process.env.OPENROUTER_API_KEY;
+            if (!userApiKey) {
+              fullResponse = "Image generation requires an OpenRouter API key. Please add one in Settings.";
             } else {
-              // Generate the image using user's own OpenRouter API key
-              const userApiKey = process.env.OPENROUTER_API_KEY;
-              if (!userApiKey) {
-                fullResponse = "Image generation requires an OpenRouter API key. Please add one in Settings.";
-              } else {
-                const imageResponse = await fetch("https://openrouter.ai/api/v1/responses", {
-                  method: "POST",
-                  headers: {
-                    "Authorization": `Bearer ${userApiKey}`,
-                    "Content-Type": "application/json",
-                  },
-                  body: JSON.stringify({
-                    model: imageModel,
-                    input: toolArgs.prompt,
-                    modalities: ["text", "image"],
-                  }),
-                });
+              const imageResponse = await fetch("https://openrouter.ai/api/v1/responses", {
+                method: "POST",
+                headers: {
+                  "Authorization": `Bearer ${userApiKey}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  model: selectedImageModel,
+                  input: toolArgs.prompt,
+                  modalities: ["text", "image"],
+                }),
+              });
 
               if (imageResponse.ok) {
                 const data = await imageResponse.json() as {
@@ -1162,7 +1157,6 @@ ${memoryContext}`;
                 if (!fullResponse) fullResponse = "Here's the image I created for you.";
               } else {
                 fullResponse = "I couldn't generate the image. Please try again.";
-              }
               }
             }
           } else if (toolName === "web_search") {

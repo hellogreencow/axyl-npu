@@ -14,7 +14,7 @@ import {
   Dimensions,
   Modal,
 } from "react-native";
-import Animated, { FadeIn, SlideInDown, SlideOutDown, FadeOut, Layout, useAnimatedStyle, interpolate, Extrapolation, runOnJS, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, Layout, useAnimatedStyle, interpolate, Extrapolation, runOnJS, useSharedValue, withTiming } from "react-native-reanimated";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
@@ -127,32 +127,6 @@ const MessageItem = React.memo(
 
 MessageItem.displayName = "MessageItem";
 
-const IMAGE_MODELS = [
-  { 
-    id: "google/gemini-2.5-flash-image", 
-    name: "Nano Banana", 
-    description: "Fast, great text rendering",
-    credits: 3,
-  },
-  { 
-    id: "openai/gpt-5-image-mini", 
-    name: "GPT-5 Image", 
-    description: "OpenAI's best, detailed edits",
-    credits: 8,
-  },
-  { 
-    id: "black-forest-labs/flux.2-max", 
-    name: "FLUX.2 Max", 
-    description: "Highest quality, artistic",
-    credits: 7,
-  },
-  { 
-    id: "bytedance-seed/seedream-4.5", 
-    name: "Seedream 4.5", 
-    description: "Great portraits, multi-image",
-    credits: 4,
-  },
-];
 
 export default function MainChatScreen() {
   const { theme, settings, isDark } = useTheme();
@@ -191,8 +165,6 @@ export default function MainChatScreen() {
   const [creditsModalVisible, setCreditsModalVisible] = useState(false);
   const [creditsModalType, setCreditsModalType] = useState<"out_of_credits" | "welcome_offer">("out_of_credits");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [showImagePicker, setShowImagePicker] = useState(false);
-  const [pendingImagePrompt, setPendingImagePrompt] = useState<string | null>(null);
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
   const [optimisticMessage, setOptimisticMessage] = useState<Message | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -334,19 +306,10 @@ export default function MainChatScreen() {
     setPendingMessage(userMessage);
     const lowerMessage = userMessage.toLowerCase();
     
-    const isImageRequest = /\b(generate|create|make|draw|design|imagine|picture of|image of|photo of|illustration of)\b.*\b(image|picture|photo|illustration|art|artwork|logo|icon|banner|poster)\b/i.test(userMessage);
     const isVideoRequest = /\b(generate|create|make)\b.*\b(video|animation|clip|movie)\b/i.test(userMessage) || /\b(video|animation|clip)\b.*\b(of|showing|with|featuring)\b/i.test(userMessage);
     const explicitSearch = /\b(search for|search the web|look up online|google)\b/i.test(lowerMessage);
     const timeSensitive = /\b(latest|current|today|yesterday|this week|news|price|weather|stock|score|results|happening now|right now|2024|2025|2026)\b/i.test(lowerMessage);
     const needsWebSearch = explicitSearch || timeSensitive;
-
-    if (isImageRequest && !isVideoRequest) {
-      setPendingImagePrompt(userMessage);
-      setShowImagePicker(true);
-      setMessage("");
-      setIsLoading(false);
-      return;
-    }
 
     if (isVideoRequest) {
       setLoadingAction("generating_video");
@@ -541,14 +504,6 @@ export default function MainChatScreen() {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         }
 
-        if (response.actionType === "image_offer" && !isVideoRequest) {
-          setPendingImagePrompt(messageContent);
-          setShowImagePicker(true);
-          setIsLoading(false);
-          setLoadingAction(null);
-          setPendingMessage("");
-        }
-
         await refetchConversation();
         setOptimisticMessage(null);
         refetchConversations();
@@ -602,78 +557,6 @@ export default function MainChatScreen() {
       setLoadingAction(null);
       setPendingMessage("");
       setOptimisticMessage(null);
-    }
-  };
-
-  const handleSelectImageModel = async (modelId: string) => {
-    if (!pendingImagePrompt) return;
-    
-    const modelInfo = IMAGE_MODELS.find(m => m.id === modelId);
-    const modelName = modelInfo?.name || modelId.split('/').pop() || 'AI';
-    
-    setShowImagePicker(false);
-    setPendingMessage(`generating image with ${modelName}...`);
-    setIsLoading(true);
-    setLoadingAction("generating");
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
-    try {
-      let convId = currentConversationId;
-      if (!convId) {
-        const newConv = await createConversation.mutateAsync({
-          title: pendingImagePrompt.slice(0, 50) + (pendingImagePrompt.length > 50 ? "..." : ""),
-          model: selectedModel,
-        });
-        convId = newConv.id;
-        setCurrentConversationId(convId);
-      }
-
-      await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          content: pendingImagePrompt,
-          role: "user",
-          skipAI: true,
-        }),
-      });
-
-      const response = await fetch(`${getApiUrl()}/api/generate-image`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: pendingImagePrompt,
-          model: modelId,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to generate image");
-      }
-
-      const data = await response.json();
-      
-      if (data.imageUrl) {
-        await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            content: `Here's the image I created for you.\n\n![Generated Image](${data.imageUrl})`,
-            role: "assistant",
-            skipAI: true,
-          }),
-        });
-      }
-
-      refetchConversation();
-      refetchConversations();
-    } catch (error) {
-      Alert.alert("Error", "Failed to generate image. Please try again.");
-    } finally {
-      setPendingImagePrompt(null);
-      setIsLoading(false);
-      setLoadingAction(null);
-      setPendingMessage("");
     }
   };
 
@@ -894,47 +777,6 @@ export default function MainChatScreen() {
       />
 
       <Animated.View style={[styles.inputWrapper, inputTranslateStyle]}>
-        {showImagePicker ? (
-          <Animated.View 
-            entering={SlideInDown.duration(300).damping(20)}
-            exiting={SlideOutDown.duration(200)}
-            style={[styles.inputBlurInner, inputInnerPaddingStyle, { paddingTop: Spacing.md }]}
-          >
-            <View style={styles.imagePickerHeader}>
-              <ThemedText style={[styles.imagePickerTitle, { color: theme.text }]}>
-                choose a model
-              </ThemedText>
-              <Pressable 
-                onPress={() => { setShowImagePicker(false); setPendingImagePrompt(null); setIsLoading(false); setLoadingAction(null); }}
-                hitSlop={12}
-              >
-                <Feather name="x" size={20} color={theme.textSecondary} />
-              </Pressable>
-            </View>
-            <View style={styles.imageModelList}>
-              {IMAGE_MODELS.map((model, index) => (
-                <Animated.View 
-                  key={model.id}
-                  entering={FadeIn.delay(index * 60).duration(200)}
-                >
-                  <Pressable
-                    onPress={() => handleSelectImageModel(model.id)}
-                    style={[styles.imageModelCard, { backgroundColor: theme.backgroundSecondary + "60" }]}
-                  >
-                    <View style={styles.imageModelInfo}>
-                      <ThemedText style={[styles.imageModelName, { color: theme.text }]}>{model.name}</ThemedText>
-                      <ThemedText style={[styles.imageModelDesc, { color: theme.textSecondary }]}>{model.description}</ThemedText>
-                    </View>
-                    <View style={styles.imageModelCredits}>
-                      <Feather name="zap" size={12} color={theme.primaryAccent} />
-                      <ThemedText style={[styles.imageModelCreditsText, { color: theme.textSecondary }]}>{model.credits}</ThemedText>
-                    </View>
-                  </Pressable>
-                </Animated.View>
-              ))}
-            </View>
-          </Animated.View>
-        ) : (
           <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle]}>
             {attachedFile ? (
               <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
@@ -974,7 +816,6 @@ export default function MainChatScreen() {
               </Pressable>
             </View>
           </Animated.View>
-        )}
       </Animated.View>
 
       <View style={[styles.headerOverlay, { height: totalHeaderHeight + 24 }]} pointerEvents="box-none">
@@ -1290,46 +1131,6 @@ const styles = StyleSheet.create({
     maxWidth: "90%",
     paddingVertical: Spacing.sm,
     marginBottom: Spacing.md,
-  },
-  imagePickerHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.md,
-  },
-  imagePickerTitle: {
-    fontSize: 16,
-    fontWeight: "500",
-  },
-  imageModelList: {
-    gap: Spacing.sm,
-  },
-  imageModelCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    borderRadius: 12,
-  },
-  imageModelInfo: {
-    flex: 1,
-  },
-  imageModelName: {
-    fontSize: 15,
-    fontWeight: "500",
-  },
-  imageModelDesc: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  imageModelCredits: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  imageModelCreditsText: {
-    fontSize: 13,
   },
   imageModalOverlay: {
     flex: 1,
