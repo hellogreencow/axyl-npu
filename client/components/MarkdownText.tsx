@@ -1,11 +1,22 @@
-import React, { useState, useMemo, useCallback } from "react";
-import { Text, View, StyleSheet, Linking, TextStyle, Pressable, ScrollView } from "react-native";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
+import { Text, View, StyleSheet, Linking, TextStyle, Pressable, ScrollView, Dimensions } from "react-native";
 import { Image } from "expo-image";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withTiming,
+  Easing,
+  interpolate,
+} from "react-native-reanimated";
+import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
+import { useVideoPlayer, VideoView } from "expo-video";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
+import { getApiUrl } from "@/lib/query-client";
 
 interface MarkdownTextProps {
   children: string;
@@ -14,7 +25,207 @@ interface MarkdownTextProps {
   selectable?: boolean;
 }
 
-const IMAGE_SIZE = 280;
+const screenWidth = Dimensions.get("window").width;
+const mediaMaxWidth = Math.min(screenWidth - 80, 500);
+const mediaHeight = Math.round(mediaMaxWidth * 0.75);
+const videoAspect = 9 / 16;
+const videoHeight = Math.round(mediaMaxWidth * videoAspect);
+
+function resolveUrl(url: string): string {
+  if (url.startsWith("/")) {
+    return `${getApiUrl()}${url}`;
+  }
+  return url;
+}
+
+const AnimatedLinearGradient = Animated.createAnimatedComponent(LinearGradient);
+
+function SkeletonLoader({ width, height }: { width: number; height: number }) {
+  const { isDark } = useTheme();
+  const shimmer = useSharedValue(0);
+
+  useEffect(() => {
+    shimmer.value = withRepeat(
+      withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true
+    );
+  }, []);
+
+  const baseColor = isDark ? "#1A1A1A" : "#E8E8E8";
+  const highlightColor = isDark ? "#2A2A2A" : "#F5F5F5";
+  const accentGlow = isDark
+    ? "rgba(196, 160, 82, 0.06)"
+    : "rgba(139, 105, 20, 0.04)";
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const translateX = interpolate(shimmer.value, [0, 1], [-200, 200]);
+    return { transform: [{ translateX }] };
+  });
+
+  return (
+    <View style={{ width, height, backgroundColor: baseColor, borderRadius: BorderRadius.md, overflow: "hidden" }}>
+      <View style={skeletonStyles.iconRow}>
+        <Feather name="image" size={28} color={isDark ? "#333" : "#CCC"} />
+      </View>
+      <AnimatedLinearGradient
+        colors={[baseColor, highlightColor, accentGlow, highlightColor, baseColor]}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={[StyleSheet.absoluteFill, animatedStyle, { width: 600 }]}
+      />
+    </View>
+  );
+}
+
+function VideoSkeleton({ width, height }: { width: number; height: number }) {
+  const { isDark } = useTheme();
+  const shimmer = useSharedValue(0);
+
+  useEffect(() => {
+    shimmer.value = withRepeat(
+      withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true
+    );
+  }, []);
+
+  const baseColor = isDark ? "#1A1A1A" : "#E8E8E8";
+  const highlightColor = isDark ? "#2A2A2A" : "#F5F5F5";
+  const accentGlow = isDark
+    ? "rgba(196, 160, 82, 0.06)"
+    : "rgba(139, 105, 20, 0.04)";
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const translateX = interpolate(shimmer.value, [0, 1], [-200, 200]);
+    return { transform: [{ translateX }] };
+  });
+
+  return (
+    <View style={{ width, height, backgroundColor: baseColor, borderRadius: BorderRadius.md, overflow: "hidden" }}>
+      <View style={skeletonStyles.iconRow}>
+        <Feather name="play-circle" size={36} color={isDark ? "#333" : "#CCC"} />
+      </View>
+      <AnimatedLinearGradient
+        colors={[baseColor, highlightColor, accentGlow, highlightColor, baseColor]}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={[StyleSheet.absoluteFill, animatedStyle, { width: 600 }]}
+      />
+    </View>
+  );
+}
+
+function InlineMediaImage({ uri, onPress }: { uri: string; onPress?: (url: string) => void }) {
+  const { theme } = useTheme();
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [hasError, setHasError] = useState(false);
+  const resolved = resolveUrl(uri);
+
+  if (hasError) {
+    return (
+      <View style={[styles.imageContainer, { width: mediaMaxWidth, height: mediaHeight }]}>
+        <View style={[skeletonStyles.errorBox, { width: mediaMaxWidth, height: mediaHeight, backgroundColor: theme.backgroundSecondary }]}>
+          <Feather name="image" size={24} color={theme.textSecondary} />
+          <Text style={{ color: theme.textSecondary, marginTop: Spacing.xs, fontSize: 13 }}>
+            {"Failed to load image"}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      onPress={() => onPress?.(resolved)}
+      style={[styles.imageContainer, { width: mediaMaxWidth, height: mediaHeight, overflow: "hidden", borderRadius: BorderRadius.md }]}
+    >
+      {!isLoaded ? (
+        <View style={StyleSheet.absoluteFill}>
+          <SkeletonLoader width={mediaMaxWidth} height={mediaHeight} />
+        </View>
+      ) : null}
+      <Image
+        source={{ uri: resolved }}
+        style={{ width: mediaMaxWidth, height: mediaHeight, borderRadius: BorderRadius.md }}
+        contentFit="cover"
+        transition={300}
+        onLoad={() => setIsLoaded(true)}
+        onError={() => setHasError(true)}
+      />
+    </Pressable>
+  );
+}
+
+function isVideoLink(url: string): boolean {
+  if (/\.(mp4|webm|mov)(\?|$)/i.test(url)) return true;
+  if (/generativelanguage\.googleapis\.com/i.test(url)) return true;
+  if (/storage\.googleapis\.com/i.test(url)) return true;
+  return false;
+}
+
+function InlineVideoPlayer({ uri }: { uri: string }) {
+  const { theme } = useTheme();
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
+  const resolved = resolveUrl(uri);
+
+  const player = useVideoPlayer(resolved, (p) => {
+    p.loop = false;
+  });
+
+  useEffect(() => {
+    const subscription = player.addListener("statusChange", (payload: { status: string }) => {
+      if (payload.status === "readyToPlay") {
+        setIsLoading(false);
+        setHasError(false);
+      } else if (payload.status === "error") {
+        setIsLoading(false);
+        setHasError(true);
+      }
+    });
+    return () => { subscription.remove(); };
+  }, [player]);
+
+  const handleRetry = useCallback(() => {
+    setIsLoading(true);
+    setHasError(false);
+    player.replace({ uri: resolved });
+  }, [player, resolved]);
+
+  if (hasError) {
+    return (
+      <View style={[skeletonStyles.errorBox, { width: mediaMaxWidth, height: videoHeight, backgroundColor: theme.backgroundSecondary }]}>
+        <Feather name="alert-circle" size={24} color={theme.textSecondary} />
+        <Text style={{ color: theme.textSecondary, marginTop: Spacing.xs, fontSize: 13 }}>
+          {"Video failed to load"}
+        </Text>
+        <Pressable onPress={handleRetry} style={[skeletonStyles.retryBtn, { backgroundColor: theme.primaryAccent }]}>
+          <Text style={{ color: "#FFFFFF", fontSize: 13 }}>{"Retry"}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ width: mediaMaxWidth, height: videoHeight, marginVertical: Spacing.sm }}>
+      {isLoading ? (
+        <View style={StyleSheet.absoluteFill}>
+          <VideoSkeleton width={mediaMaxWidth} height={videoHeight} />
+        </View>
+      ) : null}
+      <VideoView
+        player={player}
+        style={[
+          { width: mediaMaxWidth, height: videoHeight, borderRadius: BorderRadius.md },
+          isLoading ? { opacity: 0, position: "absolute" } : undefined,
+        ]}
+        allowsFullscreen
+        allowsPictureInPicture
+      />
+    </View>
+  );
+}
 
 function extractThinkingAndAnswer(text: string): { thinking: string | null; answer: string } {
   const thinkingMatch = text.match(/<thinking>([\s\S]*?)<\/thinking>/);
@@ -104,7 +315,7 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
 
     const codeBlockRegex = /```(\w+)?\n?([\s\S]*?)```/g;
     const tableRegex = /(\|[^\n]+\|\n\|[-:\s|]+\|\n(?:\|[^\n]+\|\n?)+)/g;
-    const imageRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
+    const mediaRegex = /!\[([^\]]*)\]\(([^)]+)\)|\[([Vv][Ii][Dd][Ee][Oo])\]\(([^)]+)\)/g;
     
     const codeBlocks: { start: number; end: number; lang: string; code: string }[] = [];
     const tables: { start: number; end: number; content: string }[] = [];
@@ -142,7 +353,7 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
       if (currentPos < block.start) {
         const segment = text.slice(currentPos, block.start);
         if (segment.trim()) {
-          elements.push(...parseTextSegment(segment, key, style, theme, imageRegex, onImagePress, selectable));
+          elements.push(...parseTextSegment(segment, key, style, theme, mediaRegex, onImagePress, selectable));
           key += 10;
         }
       }
@@ -171,24 +382,55 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
     if (currentPos < text.length) {
       const segment = text.slice(currentPos);
       if (segment.trim()) {
-        elements.push(...parseTextSegment(segment, key, style, theme, imageRegex, onImagePress, selectable));
+        elements.push(...parseTextSegment(segment, key, style, theme, mediaRegex, onImagePress, selectable));
       }
     }
 
     return elements.length > 0 ? elements : [<Text key={0} selectable={selectable} style={style}>{text}</Text>];
   };
   
-  const parseTextSegment = (segment: string, startKey: number, textStyle: TextStyle | undefined, themeColors: typeof theme, imageRegex: RegExp, imageHandler?: (url: string) => void, isSelectable?: boolean): React.ReactNode[] => {
+  const parseTextSegment = (segment: string, startKey: number, textStyle: TextStyle | undefined, themeColors: typeof theme, mediaRegex: RegExp, imageHandler?: (url: string) => void, isSelectable?: boolean): React.ReactNode[] => {
     const elements: React.ReactNode[] = [];
     let key = startKey;
     
-    const imageParts = segment.split(imageRegex);
-    let i = 0;
-    while (i < imageParts.length) {
-      if (i % 3 === 0) {
-        const textPart = imageParts[i];
-        if (textPart && textPart.trim()) {
-          const lines = textPart.split('\n');
+    const localMediaRegex = new RegExp(mediaRegex.source, mediaRegex.flags);
+    const parts: { type: "text" | "image" | "video"; content: string; alt?: string }[] = [];
+    let lastIndex = 0;
+    let match;
+
+    while ((match = localMediaRegex.exec(segment)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push({ type: "text", content: segment.slice(lastIndex, match.index) });
+      }
+      if (match[1] !== undefined) {
+        parts.push({ type: "image", content: match[2], alt: match[1] });
+      } else if (match[3] !== undefined) {
+        const url = match[4];
+        if (isVideoLink(url)) {
+          parts.push({ type: "video", content: url });
+        } else {
+          parts.push({ type: "text", content: match[0] });
+        }
+      }
+      lastIndex = match.index + match[0].length;
+    }
+    if (lastIndex < segment.length) {
+      parts.push({ type: "text", content: segment.slice(lastIndex) });
+    }
+
+    for (const part of parts) {
+      if (part.type === "image") {
+        elements.push(
+          <InlineMediaImage key={key++} uri={part.content} onPress={imageHandler} />
+        );
+      } else if (part.type === "video") {
+        elements.push(
+          <InlineVideoPlayer key={key++} uri={part.content} />
+        );
+      } else {
+        const textContent = part.content;
+        if (textContent.trim()) {
+          const lines = textContent.split('\n');
           for (const line of lines) {
             const trimmedLine = line.trim();
             if (!trimmedLine) continue;
@@ -224,25 +466,7 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
             }
           }
         }
-      } else if (i % 3 === 2) {
-        const imageUrl = imageParts[i];
-        if (imageUrl) {
-          elements.push(
-            <Pressable 
-              key={key++} 
-              onPress={() => imageHandler?.(imageUrl)}
-              style={styles.imageContainer}
-            >
-              <Image
-                source={{ uri: imageUrl }}
-                style={[styles.image, { backgroundColor: themeColors.backgroundSecondary }]}
-                contentFit="contain"
-              />
-            </Pressable>
-          );
-        }
       }
-      i++;
     }
     return elements;
   };
@@ -351,6 +575,26 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
 
 export const MarkdownText = React.memo(MarkdownTextComponent);
 
+const skeletonStyles = StyleSheet.create({
+  iconRow: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 0,
+  },
+  errorBox: {
+    borderRadius: BorderRadius.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  retryBtn: {
+    marginTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.xs,
+  },
+});
+
 const styles = StyleSheet.create({
   bold: {
     fontWeight: "700",
@@ -412,11 +656,6 @@ const styles = StyleSheet.create({
   imageContainer: {
     marginVertical: Spacing.sm,
     alignItems: "flex-start",
-  },
-  image: {
-    width: IMAGE_SIZE,
-    height: IMAGE_SIZE,
-    borderRadius: BorderRadius.md,
   },
   thinkingToggle: {
     flexDirection: "row",
