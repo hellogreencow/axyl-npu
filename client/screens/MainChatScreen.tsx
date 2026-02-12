@@ -565,7 +565,7 @@ export default function MainChatScreen() {
           {
             text: "Use Cloud Model",
             onPress: () => {
-              setSelectedModel("x-ai/grok-4.1-fast");
+              setSelectedModel("google/gemini-2.5-flash");
             },
           },
         ]);
@@ -579,7 +579,7 @@ export default function MainChatScreen() {
           {
             text: "Switch Model",
             onPress: () => {
-              setSelectedModel("google/gemini-2.0-flash");
+              setSelectedModel("google/gemini-2.5-flash");
             },
           },
         ]);

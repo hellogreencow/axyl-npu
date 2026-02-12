@@ -817,6 +817,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let actionType: "text" | "image" | "image_offer" | "web_search" | "video" = "text";
       let sources: Array<{ title: string; url: string }> = [];
       const progressSteps: string[] = [];
+      let activeModel = model;
 
       // Define tools the AI can use
       const tools: OpenAI.Chat.Completions.ChatCompletionTool[] = [
@@ -931,17 +932,42 @@ Tools:
 Only use tools when genuinely needed. Most conversations don't require them.
 ${memoryContext}`;
 
+        const FALLBACK_MODEL = "google/gemini-2.5-flash";
+
         // First call: let AI decide if it needs tools
-        const initialCompletion = await openrouter.chat.completions.create({
-          model,
-          messages: [
-            { role: "system", content: systemPrompt },
-            ...chatMessages,
-          ],
-          tools: webSearchEnabled ? tools : tools, // Always provide tools
-          tool_choice: "auto",
-          max_tokens: 4096,
-        });
+        let initialCompletion;
+        try {
+          initialCompletion = await openrouter.chat.completions.create({
+            model: activeModel,
+            messages: [
+              { role: "system", content: systemPrompt },
+              ...chatMessages,
+            ],
+            tools,
+            tool_choice: "auto",
+            max_tokens: 4096,
+          });
+        } catch (modelError: any) {
+          const modelErrMsg = modelError?.message || String(modelError);
+          const isInvalidModel = modelErrMsg.includes("not a valid model") || modelErrMsg.includes("does not exist") || modelError?.status === 400;
+          
+          if (isInvalidModel && activeModel !== FALLBACK_MODEL) {
+            console.log(`Model "${activeModel}" unavailable, falling back to ${FALLBACK_MODEL}`);
+            activeModel = FALLBACK_MODEL;
+            initialCompletion = await openrouter.chat.completions.create({
+              model: activeModel,
+              messages: [
+                { role: "system", content: systemPrompt },
+                ...chatMessages,
+              ],
+              tools,
+              tool_choice: "auto",
+              max_tokens: 4096,
+            });
+          } else {
+            throw modelError;
+          }
+        }
 
         const message = initialCompletion.choices[0]?.message;
         
@@ -1040,7 +1066,7 @@ Web research:
 ${context}`;
 
               const searchCompletion = await openrouter.chat.completions.create({
-                model,
+                model: activeModel,
                 messages: [
                   { role: "system", content: searchSystemPrompt },
                   ...chatMessages,
@@ -1187,7 +1213,7 @@ ${context}`;
       if (userId && tokenUsage.promptTokens + tokenUsage.completionTokens > 0 && actionType !== "image" && actionType !== "video") {
         const billingResult = await deductCreditsFromUsage(
           userId, 
-          model, 
+          activeModel, 
           tokenUsage.promptTokens, 
           tokenUsage.completionTokens
         );
