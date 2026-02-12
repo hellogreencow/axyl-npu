@@ -40,7 +40,13 @@
       ],
       "expo-web-browser",
       "expo-font",
-      "@stripe/stripe-react-native"
+      [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "merchant.com.jarvis.ai",
+          "enableGooglePay": false
+        }
+      ]
     ],
     "experiments": {
       "reactCompiler": true
