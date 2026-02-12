@@ -538,9 +538,7 @@ export default function MainChatScreen() {
         });
 
         if (response.modelUsed && response.modelUsed !== selectedModel) {
-          const fallbackName = response.modelUsed.split("/").pop() || response.modelUsed;
-          setPendingMessage(`Responded via ${fallbackName}`);
-          setTimeout(() => setPendingMessage(""), 3000);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         }
 
         if (response.actionType === "image_offer" && !isVideoRequest) {
