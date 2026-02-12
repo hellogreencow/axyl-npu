@@ -102,11 +102,13 @@ interface SendMessageParams {
 interface SendMessageResponse {
   userMessage: { conversationId: number; role: string; content: string };
   assistantMessage: { id: number; conversationId: number; role: string; content: string };
-  actionType: "text" | "image" | "image_offer" | "web_search";
+  actionType: "text" | "image" | "web_search" | "video" | "video_pending";
   imageUrl?: string;
   sources?: Array<{ title: string; url: string }>;
   progressSteps?: string[];
   modelUsed?: string;
+  operationName?: string;
+  videoMessageId?: number;
 }
 
 export function useSendMessage() {

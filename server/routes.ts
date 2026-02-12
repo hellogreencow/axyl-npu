@@ -855,7 +855,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let fullResponse = "";
       let imageUrl = "";
-      let actionType: "text" | "image" | "image_offer" | "web_search" | "video" = "text";
+      let actionType: "text" | "image" | "image_offer" | "web_search" | "video" | "video_pending" = "text";
       let sources: Array<{ title: string; url: string }> = [];
       const progressSteps: string[] = [];
       let activeModel = model;
@@ -1213,90 +1213,76 @@ ${context}`;
               const tier = SUBSCRIPTION_TIERS.find(t => t.name === userCreditRecord.subscriptionTier);
               if (!tier?.hasVideoAccess && !userIsAdmin) {
                 fullResponse = "Video generation requires a Creator subscription ($49.99/mo) or higher. Upgrade in Settings to unlock this feature.";
+              } else if (!process.env.GOOGLE_API_KEY) {
+                fullResponse = "Video generation is temporarily unavailable. Please try again later.";
               } else {
-                const hasVeo = !!process.env.GOOGLE_API_KEY;
-                const hasSeedance = !!process.env.BYTEPLUS_API_KEY;
-                if (!hasVeo && !hasSeedance) {
-                  fullResponse = "Video generation is temporarily unavailable. Please try again later.";
-                } else {
-                  try {
-                    let videoUrl: string | null = null;
-                    let usedModelId = "";
-
-                    if (hasSeedance && (!hasVeo || toolArgs.model?.includes("seedance"))) {
-                      usedModelId = toolArgs.model?.includes("lite") ? "bytedance/seedance-1.0-lite" : "bytedance/seedance-1.0-pro";
-                      const seedanceModel = usedModelId.includes("lite") ? "seedance-1-0-lite" : "seedance-1-0-pro";
-                      const arkBaseUrl = "https://ark.ap-southeast.bytepluses.com/api/v3";
-
-                      const createResponse = await fetch(`${arkBaseUrl}/videos/generations`, {
-                        method: "POST",
-                        headers: {
-                          "Content-Type": "application/json",
-                          "Authorization": `Bearer ${process.env.BYTEPLUS_API_KEY}`,
+                try {
+                  const veoBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
+                  const duration = Math.min(8, Math.max(4, Math.round(toolArgs.duration || 8)));
+                  const veoResponse = await fetch(
+                    `${veoBaseUrl}/models/veo-3.1-generate-preview:predictLongRunning`,
+                    {
+                      method: "POST",
+                      headers: { 
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": process.env.GOOGLE_API_KEY!,
+                      },
+                      body: JSON.stringify({
+                        instances: [{ prompt: toolArgs.prompt }],
+                        parameters: {
+                          aspectRatio: toolArgs.aspect_ratio || "16:9",
+                          durationSeconds: duration,
                         },
-                        body: JSON.stringify({
-                          model: seedanceModel,
-                          content: [{ type: "text", text: toolArgs.prompt }],
-                        }),
-                      });
+                      }),
+                    }
+                  );
 
-                      const createData = await createResponse.json();
-                      if (!createResponse.ok) {
-                        console.error("Seedance create error:", createResponse.status, JSON.stringify(createData));
-                        if (hasVeo) {
-                          usedModelId = "";
-                        } else {
-                          fullResponse = "Sorry, video generation failed. Please try again later.";
-                        }
-                      } else {
-                        const taskId = createData.id || createData.task_id;
-                        if (taskId) {
-                          for (let attempt = 0; attempt < 60; attempt++) {
-                            await new Promise(resolve => setTimeout(resolve, 5000));
-                            const statusRes = await fetch(`${arkBaseUrl}/videos/generations/${taskId}`, {
-                              headers: { "Authorization": `Bearer ${process.env.BYTEPLUS_API_KEY}` },
-                            });
-                            const statusData = await statusRes.json();
-                            if (statusData.status === "completed" || statusData.status === "succeeded") {
-                              videoUrl = statusData.video?.url || statusData.data?.[0]?.url || statusData.output?.video_url;
-                              break;
-                            } else if (statusData.status === "failed") {
-                              console.error("Seedance task failed:", JSON.stringify(statusData));
-                              break;
-                            }
-                          }
-                        }
-                      }
+                  const veoData = await veoResponse.json();
+                  if (!veoResponse.ok) {
+                    console.error("Veo tool call API error:", veoResponse.status, JSON.stringify(veoData));
+                    fullResponse = "Sorry, video generation failed. Please try again later.";
+                  } else {
+                    const operationName = veoData.name;
+                    actionType = "video_pending";
+                    fullResponse = `Generating your video now. This usually takes 1-2 minutes...`;
+
+                    const videoModel = VIDEO_MODELS.find(m => m.modelId === "google/veo-3.1");
+                    if (videoModel && userId) {
+                      const currentCredits = parseFloat(userCreditRecord.credits);
+                      const newCredits = currentCredits - videoModel.creditsPerUse;
+                      await db.update(userCredits)
+                        .set({ credits: newCredits.toString(), updatedAt: new Date() })
+                        .where(eq(userCredits.visitorId, userId));
+                      await db.insert(creditTransactions).values({
+                        visitorId: userId,
+                        amount: (-videoModel.creditsPerUse).toString(),
+                        action: "video",
+                        model: "google/veo-3.1",
+                        description: `Generated video: ${toolArgs.prompt.slice(0, 50)}...`,
+                      });
                     }
 
-                    if (!videoUrl && hasVeo && usedModelId === "") {
-                      usedModelId = "google/veo-3.1";
-                      const veoBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
-                      const veoResponse = await fetch(
-                        `${veoBaseUrl}/models/veo-3.1-generate-preview:predictLongRunning`,
-                        {
-                          method: "POST",
-                          headers: { 
-                            "Content-Type": "application/json",
-                            "x-goog-api-key": process.env.GOOGLE_API_KEY!,
-                          },
-                          body: JSON.stringify({
-                            instances: [{ prompt: toolArgs.prompt }],
-                            parameters: {
-                              aspectRatio: toolArgs.aspect_ratio || "16:9",
-                              durationSeconds: toolArgs.duration || 8,
-                            },
-                          }),
-                        }
-                      );
+                    const [assistantMsg] = await db.insert(messages).values({
+                      conversationId,
+                      role: "assistant",
+                      content: fullResponse,
+                    }).returning();
 
-                      const veoData = await veoResponse.json();
-                      if (!veoResponse.ok) {
-                        console.error("Veo tool call API error:", veoResponse.status, JSON.stringify(veoData));
-                        fullResponse = "Sorry, video generation failed. Please try again later.";
-                      } else {
-                        const operationName = veoData.name;
-                        for (let attempt = 0; attempt < 36; attempt++) {
+                    await db.update(conversations)
+                      .set({ updatedAt: new Date() })
+                      .where(eq(conversations.id, conversationId));
+
+                    res.json({
+                      userMessage: { conversationId, role: "user", content },
+                      assistantMessage: assistantMsg,
+                      actionType: "video_pending",
+                      operationName,
+                      videoMessageId: assistantMsg.id,
+                    });
+
+                    (async () => {
+                      try {
+                        for (let attempt = 0; attempt < 60; attempt++) {
                           await new Promise(resolve => setTimeout(resolve, 5000));
                           const statusResponse = await fetch(`${veoBaseUrl}/${operationName}`, {
                             headers: { "x-goog-api-key": process.env.GOOGLE_API_KEY! },
@@ -1304,38 +1290,41 @@ ${context}`;
                           const statusData = await statusResponse.json();
                           if (statusData.done) {
                             const videoData = statusData.response?.generatedVideos?.[0];
-                            videoUrl = videoData?.video?.uri;
-                            break;
+                            const videoUrl = videoData?.video?.uri;
+                            if (videoUrl) {
+                              await db.update(messages)
+                                .set({ content: `Here's your video!\n\n[Video](${videoUrl})` })
+                                .where(eq(messages.id, assistantMsg.id));
+                            } else {
+                              await db.update(messages)
+                                .set({ content: "Video generation completed but no video was returned. Please try again." })
+                                .where(eq(messages.id, assistantMsg.id));
+                            }
+                            return;
+                          }
+                          if (statusData.error) {
+                            console.error("Veo polling error:", JSON.stringify(statusData.error));
+                            await db.update(messages)
+                              .set({ content: "Video generation failed. Please try again." })
+                              .where(eq(messages.id, assistantMsg.id));
+                            return;
                           }
                         }
+                        await db.update(messages)
+                          .set({ content: "Video generation timed out. Please try again." })
+                          .where(eq(messages.id, assistantMsg.id));
+                      } catch (pollErr) {
+                        console.error("Video polling error:", pollErr);
+                        await db.update(messages)
+                          .set({ content: "Video generation encountered an error. Please try again." })
+                          .where(eq(messages.id, assistantMsg.id));
                       }
-                    }
-
-                    if (videoUrl) {
-                      actionType = "video";
-                      fullResponse = `Here's your video!\n\n[Video](${videoUrl})`;
-                      const videoModel = VIDEO_MODELS.find(m => m.modelId === usedModelId);
-                      if (videoModel && userId) {
-                        const currentCredits = parseFloat(userCreditRecord.credits);
-                        const newCredits = currentCredits - videoModel.creditsPerUse;
-                        await db.update(userCredits)
-                          .set({ credits: newCredits.toString(), updatedAt: new Date() })
-                          .where(eq(userCredits.visitorId, userId));
-                        await db.insert(creditTransactions).values({
-                          visitorId: userId,
-                          amount: (-videoModel.creditsPerUse).toString(),
-                          action: "video",
-                          model: usedModelId,
-                          description: `Generated video: ${toolArgs.prompt.slice(0, 50)}...`,
-                        });
-                      }
-                    } else if (!fullResponse) {
-                      fullResponse = "I started generating your video but it took too long. Please try again.";
-                    }
-                  } catch (videoError) {
-                    console.error("Video generation error:", videoError);
-                    fullResponse = "Sorry, there was an error generating the video. Please try again.";
+                    })();
+                    return;
                   }
+                } catch (videoError) {
+                  console.error("Video generation error:", videoError);
+                  fullResponse = "Sorry, there was an error generating the video. Please try again.";
                 }
               }
             }

@@ -504,6 +504,35 @@ export default function MainChatScreen() {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         }
 
+        if (response.actionType === "video_pending" && response.videoMessageId) {
+          setLoadingAction("generating_video");
+          setPendingMessage("generating video, this takes 1-2 minutes...");
+          await refetchConversation();
+          setOptimisticMessage(null);
+          refetchConversations();
+
+          const pollVideoStatus = async () => {
+            for (let attempt = 0; attempt < 60; attempt++) {
+              await new Promise(resolve => setTimeout(resolve, 5000));
+              await refetchConversation();
+              const updated = await refetchConversation();
+              const videoMsg = updated?.data?.messages?.find((m: any) => m.id === response.videoMessageId);
+              if (videoMsg && videoMsg.content && !videoMsg.content.includes("takes 1-2 minutes")) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                setIsLoading(false);
+                setLoadingAction(null);
+                setPendingMessage("");
+                return;
+              }
+            }
+            setIsLoading(false);
+            setLoadingAction(null);
+            setPendingMessage("");
+          };
+          pollVideoStatus();
+          return;
+        }
+
         await refetchConversation();
         setOptimisticMessage(null);
         refetchConversations();
