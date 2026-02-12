@@ -936,50 +936,73 @@ ${memoryContext}`;
 
         // First call: let AI decide if it needs tools
         let initialCompletion;
-        try {
-          initialCompletion = await openrouter.chat.completions.create({
-            model: activeModel,
+        const isReasoningModel = /\b(o1|o3-mini|o3-deep|o4-mini-deep|think)\b/.test(activeModel);
+        
+        const makeRequest = async (m: string, useTools: boolean) => {
+          const params: any = {
+            model: m,
             messages: [
               { role: "system", content: systemPrompt },
               ...chatMessages,
             ],
-            tools,
-            tool_choice: "auto",
             max_tokens: 4096,
-          });
+            route: "fallback",
+          };
+          if (useTools) {
+            params.tools = tools;
+            params.tool_choice = "auto";
+          }
+          return openrouter.chat.completions.create(params);
+        };
+        
+        try {
+          initialCompletion = await makeRequest(activeModel, !isReasoningModel);
         } catch (modelError: any) {
           const modelErrMsg = modelError?.message || String(modelError);
-          const isModelIssue = 
-            modelErrMsg.includes("not a valid model") || 
-            modelErrMsg.includes("does not exist") || 
-            modelErrMsg.includes("No endpoints found") ||
-            modelErrMsg.includes("Provider returned error") ||
-            modelErrMsg.includes("data policy") ||
-            modelErrMsg.includes("not available") ||
-            modelErrMsg.includes("unsupported") ||
-            modelError?.status === 400 ||
-            modelError?.status === 404 ||
-            modelError?.status === 503;
           
-          if (isModelIssue && activeModel !== FALLBACK_MODEL) {
-            console.log(`Model "${activeModel}" failed (${modelErrMsg.slice(0, 80)}), falling back to ${FALLBACK_MODEL}`);
-            activeModel = FALLBACK_MODEL;
-            initialCompletion = await openrouter.chat.completions.create({
-              model: activeModel,
-              messages: [
-                { role: "system", content: systemPrompt },
-                ...chatMessages,
-              ],
-              tools,
-              tool_choice: "auto",
-              max_tokens: 4096,
-            });
+          const isToolsIssue = modelErrMsg.includes("tools") || modelErrMsg.includes("tool_choice") || modelErrMsg.includes("not supported");
+          if (isToolsIssue && !isReasoningModel) {
+            try {
+              console.log(`Model "${activeModel}" doesn't support tools, retrying without`);
+              initialCompletion = await makeRequest(activeModel, false);
+            } catch (retryErr: any) {
+              const retryMsg = retryErr?.message || String(retryErr);
+              console.log(`Model "${activeModel}" still failed: ${retryMsg.slice(0, 80)}`);
+              if (activeModel !== FALLBACK_MODEL) {
+                activeModel = FALLBACK_MODEL;
+                initialCompletion = await makeRequest(activeModel, true);
+              } else { throw retryErr; }
+            }
           } else {
-            throw modelError;
+            const isModelIssue = 
+              modelErrMsg.includes("not a valid model") || 
+              modelErrMsg.includes("does not exist") || 
+              modelErrMsg.includes("No endpoints found") ||
+              modelErrMsg.includes("Provider returned error") ||
+              modelErrMsg.includes("data policy") ||
+              modelErrMsg.includes("not available") ||
+              modelErrMsg.includes("unsupported") ||
+              modelError?.status === 400 ||
+              modelError?.status === 404 ||
+              modelError?.status === 503;
+            
+            if (isModelIssue && activeModel !== FALLBACK_MODEL) {
+              console.log(`Model "${activeModel}" failed (${modelErrMsg.slice(0, 80)}), falling back to ${FALLBACK_MODEL}`);
+              activeModel = FALLBACK_MODEL;
+              initialCompletion = await makeRequest(activeModel, true);
+            } else {
+              throw modelError;
+            }
           }
         }
 
         let message = initialCompletion.choices[0]?.message;
+        
+        const rawMsg = message as any;
+        if (!message?.content && rawMsg?.reasoning && !message?.tool_calls?.length) {
+          (message as any).content = rawMsg.reasoning;
+          console.log(`Model "${activeModel}" returned reasoning-only response, using reasoning as content`);
+        }
         
         if (!message?.content && !message?.tool_calls?.length && activeModel !== FALLBACK_MODEL) {
           console.log(`Model "${activeModel}" returned empty response, falling back to ${FALLBACK_MODEL}`);
