@@ -1,11 +1,14 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { View, StyleSheet, Pressable, Dimensions, ActivityIndicator } from "react-native";
+import { View, StyleSheet, Pressable, Dimensions } from "react-native";
 import Animated, { 
   useSharedValue, 
   useAnimatedStyle, 
   withTiming,
+  withRepeat,
   Easing,
+  interpolate,
 } from "react-native-reanimated";
+import { LinearGradient } from "expo-linear-gradient";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { Feather } from "@expo/vector-icons";
@@ -27,6 +30,57 @@ function resolveUrl(url: string): string {
     return `${getApiUrl()}${url}`;
   }
   return url;
+}
+
+const AnimatedLinearGradient = Animated.createAnimatedComponent(LinearGradient);
+
+function SkeletonLoader({ width, height, aspectRatio, borderRadius }: { width?: number | string; height?: number; aspectRatio?: number; borderRadius?: number }) {
+  const { theme, isDark } = useTheme();
+  const shimmer = useSharedValue(0);
+
+  useEffect(() => {
+    shimmer.value = withRepeat(
+      withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true
+    );
+  }, []);
+
+  const baseColor = isDark ? "#1A1A1A" : "#E8E8E8";
+  const highlightColor = isDark ? "#2A2A2A" : "#F5F5F5";
+  const accentGlow = isDark
+    ? "rgba(196, 160, 82, 0.06)"
+    : "rgba(139, 105, 20, 0.04)";
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const translateX = interpolate(shimmer.value, [0, 1], [-200, 200]);
+    return {
+      transform: [{ translateX }],
+    };
+  });
+
+  const containerStyle: any = {
+    backgroundColor: baseColor,
+    borderRadius: borderRadius ?? BorderRadius.sm,
+    overflow: "hidden" as const,
+  };
+  if (width !== undefined) containerStyle.width = width;
+  if (height !== undefined) containerStyle.height = height;
+  if (aspectRatio !== undefined) containerStyle.aspectRatio = aspectRatio;
+
+  return (
+    <View style={containerStyle}>
+      <View style={styles.skeletonIconRow}>
+        <Feather name="image" size={28} color={isDark ? "#333" : "#CCC"} />
+      </View>
+      <AnimatedLinearGradient
+        colors={[baseColor, highlightColor, accentGlow, highlightColor, baseColor]}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={[StyleSheet.absoluteFill, animatedStyle, { width: 600 }]}
+      />
+    </View>
+  );
 }
 
 function ImageErrorFallback() {
@@ -90,17 +144,18 @@ function InlineVideoPlayer({ uri }: { uri: string }) {
 
   return (
     <View style={{ width: videoMaxWidth, height: videoHeight }}>
+      {isLoading ? (
+        <SkeletonLoader width={videoMaxWidth} height={videoHeight} />
+      ) : null}
       <VideoView
         player={player}
-        style={{ width: videoMaxWidth, height: videoHeight, borderRadius: BorderRadius.sm }}
+        style={[
+          { width: videoMaxWidth, height: videoHeight, borderRadius: BorderRadius.sm },
+          isLoading ? styles.hiddenMedia : undefined,
+        ]}
         allowsFullscreen
         allowsPictureInPicture
       />
-      {isLoading ? (
-        <View style={[styles.videoLoadingOverlay, { borderRadius: BorderRadius.sm }]}>
-          <ActivityIndicator size="large" color={theme.primaryAccent} />
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -159,7 +214,7 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
 
           if (isImageType(attachment.type)) {
             return (
-              <AttachmentImage key={index} uri={imageUrl} maxWidth={maxImageWidth} />
+              <MediaImage key={index} uri={imageUrl} maxWidth={maxImageWidth} />
             );
           } else {
             return (
@@ -201,7 +256,7 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
       if (m[1] !== undefined) {
         const url = resolveUrl(m[2]);
         nodes.push(
-          <InlineImage key={`${keyPrefix}-img-${m.index}`} uri={url} maxWidth={maxImageWidth} />
+          <MediaImage key={`${keyPrefix}-img-${m.index}`} uri={url} maxWidth={maxImageWidth} />
         );
       } else if (m[3] !== undefined && isVideoUrl(m[4])) {
         nodes.push(
@@ -323,7 +378,8 @@ export function MessageBubble({ message, isFirstResponse = false }: MessageBubbl
   );
 }
 
-function InlineImage({ uri, maxWidth }: { uri: string; maxWidth: number }) {
+function MediaImage({ uri, maxWidth }: { uri: string; maxWidth: number }) {
+  const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
 
   if (hasError) {
@@ -331,31 +387,21 @@ function InlineImage({ uri, maxWidth }: { uri: string; maxWidth: number }) {
   }
 
   return (
-    <Image
-      source={{ uri }}
-      style={[styles.inlineImage, { maxWidth }]}
-      contentFit="contain"
-      transition={200}
-      onError={() => setHasError(true)}
-    />
-  );
-}
-
-function AttachmentImage({ uri, maxWidth }: { uri: string; maxWidth: number }) {
-  const [hasError, setHasError] = useState(false);
-
-  if (hasError) {
-    return <ImageErrorFallback />;
-  }
-
-  return (
-    <Image
-      source={{ uri }}
-      style={[styles.attachmentImage, { maxWidth }]}
-      contentFit="contain"
-      transition={200}
-      onError={() => setHasError(true)}
-    />
+    <View style={[styles.mediaImageWrapper, { maxWidth }]}>
+      {!isLoaded ? (
+        <View style={StyleSheet.absoluteFill}>
+          <SkeletonLoader width="100%" aspectRatio={4 / 3} />
+        </View>
+      ) : null}
+      <Image
+        source={{ uri }}
+        style={[styles.inlineImage, { maxWidth }]}
+        contentFit="contain"
+        transition={300}
+        onLoad={() => setIsLoaded(true)}
+        onError={() => setHasError(true)}
+      />
+    </View>
   );
 }
 
@@ -429,15 +475,15 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     marginBottom: Spacing.sm,
   },
-  attachmentImage: {
-    width: "100%",
-    aspectRatio: 4 / 3,
-    borderRadius: BorderRadius.sm,
-  },
   inlineImage: {
     width: "100%",
     aspectRatio: 4 / 3,
     borderRadius: BorderRadius.sm,
+  },
+  mediaImageWrapper: {
+    width: "100%",
+    borderRadius: BorderRadius.sm,
+    overflow: "hidden",
   },
   fileAttachment: {
     flexDirection: "row",
@@ -451,7 +497,7 @@ const styles = StyleSheet.create({
   },
   imageErrorContainer: {
     width: "100%",
-    paddingVertical: Spacing.xl,
+    aspectRatio: 4 / 3,
     borderRadius: BorderRadius.sm,
     alignItems: "center",
     justifyContent: "center",
@@ -461,11 +507,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  videoLoadingOverlay: {
+  skeletonIconRow: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.3)",
     alignItems: "center",
     justifyContent: "center",
+    zIndex: 0,
+  },
+  hiddenMedia: {
+    opacity: 0,
+    position: "absolute",
   },
   retryButton: {
     marginTop: Spacing.sm,
