@@ -208,11 +208,7 @@ export default function SettingsScreen() {
   const [backgroundHue, setBackgroundHue] = useState(0);
   const [showMoreColors, setShowMoreColors] = useState(false);
   const [secondaryLightness, setSecondaryLightness] = useState(isDark ? 60 : 40);
-  const [tertiaryLightness, setTertiaryLightness] = useState(isDark ? 50 : 55);
-  const [borderLightness, setBorderLightness] = useState(isDark ? 20 : 85);
-  const [inputBgLightness, setInputBgLightness] = useState(isDark ? 10 : 96);
   const [userBubbleLightness, setUserBubbleLightness] = useState(isDark ? 15 : 95);
-  const [assistantBubbleLightness, setAssistantBubbleLightness] = useState(isDark ? 8 : 100);
   
 
   const handleBackgroundHueChange = (hue: number) => {
@@ -547,67 +543,7 @@ export default function SettingsScreen() {
           </View>
 
           <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
-            tertiary text
-          </ThemedText>
-          <View style={styles.sliderRow}>
-            <View style={[styles.colorPreview, { backgroundColor: settings.customTextTertiary || theme.textTertiary }]} />
-            <Slider
-              style={styles.slider}
-              minimumValue={20}
-              maximumValue={80}
-              value={tertiaryLightness}
-              onValueChange={(v) => {
-                setTertiaryLightness(v);
-                setCustomTextTertiary(hslToHex(0, 0, v));
-              }}
-              minimumTrackTintColor={settings.customTextTertiary || theme.textTertiary}
-              maximumTrackTintColor={theme.backgroundSecondary}
-              thumbTintColor={settings.customTextTertiary || theme.textTertiary}
-            />
-          </View>
-
-          <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
-            borders
-          </ThemedText>
-          <View style={styles.sliderRow}>
-            <View style={[styles.colorPreview, { backgroundColor: settings.customBorder || theme.border }]} />
-            <Slider
-              style={styles.slider}
-              minimumValue={5}
-              maximumValue={95}
-              value={borderLightness}
-              onValueChange={(v) => {
-                setBorderLightness(v);
-                setCustomBorder(hslToHex(0, 0, v));
-              }}
-              minimumTrackTintColor={settings.customBorder || theme.border}
-              maximumTrackTintColor={theme.backgroundSecondary}
-              thumbTintColor={settings.customBorder || theme.border}
-            />
-          </View>
-
-          <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
-            input background
-          </ThemedText>
-          <View style={styles.sliderRow}>
-            <View style={[styles.colorPreview, { backgroundColor: settings.customInputBackground || theme.inputBackground }]} />
-            <Slider
-              style={styles.slider}
-              minimumValue={0}
-              maximumValue={100}
-              value={inputBgLightness}
-              onValueChange={(v) => {
-                setInputBgLightness(v);
-                setCustomInputBackground(hslToHex(0, 0, v));
-              }}
-              minimumTrackTintColor={settings.customInputBackground || theme.inputBackground}
-              maximumTrackTintColor={theme.backgroundSecondary}
-              thumbTintColor={settings.customInputBackground || theme.inputBackground}
-            />
-          </View>
-
-          <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
-            your messages
+            message bubbles
           </ThemedText>
           <View style={styles.sliderRow}>
             <View style={[styles.colorPreview, { backgroundColor: settings.customUserBubble || theme.userBubble }]} />
@@ -623,26 +559,6 @@ export default function SettingsScreen() {
               minimumTrackTintColor={settings.customUserBubble || theme.userBubble}
               maximumTrackTintColor={theme.backgroundSecondary}
               thumbTintColor={settings.customUserBubble || theme.userBubble}
-            />
-          </View>
-
-          <ThemedText style={[styles.sectionLabel, { color: theme.textTertiary }]}>
-            ai messages
-          </ThemedText>
-          <View style={styles.sliderRow}>
-            <View style={[styles.colorPreview, { backgroundColor: settings.customAssistantBubble || theme.assistantBubble }]} />
-            <Slider
-              style={styles.slider}
-              minimumValue={0}
-              maximumValue={100}
-              value={assistantBubbleLightness}
-              onValueChange={(v) => {
-                setAssistantBubbleLightness(v);
-                setCustomAssistantBubble(hslToHex(0, 0, v));
-              }}
-              minimumTrackTintColor={settings.customAssistantBubble || theme.assistantBubble}
-              maximumTrackTintColor={theme.backgroundSecondary}
-              thumbTintColor={settings.customAssistantBubble || theme.assistantBubble}
             />
           </View>
         </>
