@@ -28,7 +28,7 @@ export default function ChatsScreen() {
   const deleteConversation = useDeleteConversation();
 
   const handleOpenConversation = (conversation: Conversation) => {
-    navigation.navigate("Chat", { conversationId: conversation.id });
+    navigation.navigate("Main", { conversationId: conversation.id });
   };
 
   const handleDeleteConversation = (conversation: Conversation) => {

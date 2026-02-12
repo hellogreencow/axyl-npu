@@ -31,7 +31,7 @@ export const Colors = {
     text: "#ECECEC",
     textPrimary: "#ECECEC",
     textSecondary: "#8E8E8E",
-    textTertiary: "#666666",
+    textTertiary: "#8A8A8A",
     buttonText: "#FFFFFF",
     tabIconDefault: "#8E8E8E",
     tabIconSelected: "#ECECEC",

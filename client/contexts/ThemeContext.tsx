@@ -77,7 +77,7 @@ const THEME_PRESETS: Record<ThemePreset, { light: ThemeColors; dark: ThemeColors
       text: "#ECECEC",
       textPrimary: "#ECECEC",
       textSecondary: "#8E8E8E",
-      textTertiary: "#666666",
+      textTertiary: "#8A8A8A",
       buttonText: "#FFFFFF",
       tabIconDefault: "#8E8E8E",
       tabIconSelected: "#ECECEC",
@@ -131,7 +131,7 @@ const THEME_PRESETS: Record<ThemePreset, { light: ThemeColors; dark: ThemeColors
       text: "#E2E8F0",
       textPrimary: "#E2E8F0",
       textSecondary: "#94A3B8",
-      textTertiary: "#64748B",
+      textTertiary: "#8494A7",
       buttonText: "#FFFFFF",
       tabIconDefault: "#94A3B8",
       tabIconSelected: "#E2E8F0",
@@ -185,7 +185,7 @@ const THEME_PRESETS: Record<ThemePreset, { light: ThemeColors; dark: ThemeColors
       text: "#FFFFFF",
       textPrimary: "#FFFFFF",
       textSecondary: "#A0A0A0",
-      textTertiary: "#707070",
+      textTertiary: "#808080",
       buttonText: "#FFFFFF",
       tabIconDefault: "#A0A0A0",
       tabIconSelected: "#FFFFFF",
@@ -239,7 +239,7 @@ const THEME_PRESETS: Record<ThemePreset, { light: ThemeColors; dark: ThemeColors
       text: "#F5F5F4",
       textPrimary: "#F5F5F4",
       textSecondary: "#A8A29E",
-      textTertiary: "#78716C",
+      textTertiary: "#9A938E",
       buttonText: "#FFFFFF",
       tabIconDefault: "#A8A29E",
       tabIconSelected: "#F5F5F4",
@@ -267,7 +267,7 @@ const THEME_PRESETS: Record<ThemePreset, { light: ThemeColors; dark: ThemeColors
       text: "#0C4A6E",
       textPrimary: "#0C4A6E",
       textSecondary: "#0369A1",
-      textTertiary: "#7DD3FC",
+      textTertiary: "#6B8FA3",
       buttonText: "#FFFFFF",
       tabIconDefault: "#0369A1",
       tabIconSelected: "#0C4A6E",
@@ -293,7 +293,7 @@ const THEME_PRESETS: Record<ThemePreset, { light: ThemeColors; dark: ThemeColors
       text: "#E0F2FE",
       textPrimary: "#E0F2FE",
       textSecondary: "#7DD3FC",
-      textTertiary: "#38BDF8",
+      textTertiary: "#7FADC4",
       buttonText: "#FFFFFF",
       tabIconDefault: "#7DD3FC",
       tabIconSelected: "#E0F2FE",
@@ -321,7 +321,7 @@ const THEME_PRESETS: Record<ThemePreset, { light: ThemeColors; dark: ThemeColors
       text: "#14532D",
       textPrimary: "#14532D",
       textSecondary: "#166534",
-      textTertiary: "#86EFAC",
+      textTertiary: "#6B8F78",
       buttonText: "#FFFFFF",
       tabIconDefault: "#166534",
       tabIconSelected: "#14532D",
@@ -347,7 +347,7 @@ const THEME_PRESETS: Record<ThemePreset, { light: ThemeColors; dark: ThemeColors
       text: "#DCFCE7",
       textPrimary: "#DCFCE7",
       textSecondary: "#86EFAC",
-      textTertiary: "#4ADE80",
+      textTertiary: "#7EB893",
       buttonText: "#FFFFFF",
       tabIconDefault: "#86EFAC",
       tabIconSelected: "#DCFCE7",
@@ -401,7 +401,7 @@ const THEME_PRESETS: Record<ThemePreset, { light: ThemeColors; dark: ThemeColors
       text: "#E8E8E8",
       textPrimary: "#E8E8E8",
       textSecondary: "#A0A0A0",
-      textTertiary: "#606060",
+      textTertiary: "#808080",
       buttonText: "#FFFFFF",
       tabIconDefault: "#A0A0A0",
       tabIconSelected: "#E8E8E8",
@@ -432,6 +432,12 @@ interface ThemeSettings {
   accentColor: AccentColor;
   customAccent?: string;
   customText?: string;
+  customTextSecondary?: string;
+  customTextTertiary?: string;
+  customBorder?: string;
+  customInputBackground?: string;
+  customUserBubble?: string;
+  customAssistantBubble?: string;
   backgroundImage?: string;
   backgroundBlur?: number;
   logoColor?: "white" | "black";
@@ -449,12 +455,19 @@ interface ThemeContextValue {
   setAccentColor: (color: AccentColor) => void;
   setCustomAccent: (color: string | undefined) => void;
   setCustomText: (color: string | undefined) => void;
+  setCustomTextSecondary: (color: string | undefined) => void;
+  setCustomTextTertiary: (color: string | undefined) => void;
+  setCustomBorder: (color: string | undefined) => void;
+  setCustomInputBackground: (color: string | undefined) => void;
+  setCustomUserBubble: (color: string | undefined) => void;
+  setCustomAssistantBubble: (color: string | undefined) => void;
   setBackgroundImage: (uri: string | undefined) => void;
   setBackgroundBlur: (blur: number) => void;
   setLogoColor: (color: "white" | "black") => void;
   setCustomBackground: (color: string | undefined) => void;
   setLiquidGlassEnabled: (enabled: boolean) => void;
   setCustomSystemPrompt: (prompt: string | undefined) => void;
+  resetAllCustomColors: () => void;
   accentColors: typeof ACCENT_COLORS;
   presets: ThemePreset[];
 }
@@ -507,20 +520,53 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     link: accent,
     localIndicator: accent,
     cloudIndicator: accent,
-    ...(settings.customText ? {
-      text: settings.customText,
-      textPrimary: settings.customText,
+    ...(settings.customText ? { text: settings.customText, textPrimary: settings.customText } : {}),
+    ...(settings.customTextSecondary ? { textSecondary: settings.customTextSecondary, tabIconDefault: settings.customTextSecondary } : {}),
+    ...(settings.customTextTertiary ? { textTertiary: settings.customTextTertiary } : {}),
+    ...(settings.customBorder ? { border: settings.customBorder, divider: settings.customBorder } : {}),
+    ...(settings.customInputBackground ? { inputBackground: settings.customInputBackground } : {}),
+    ...(settings.customUserBubble ? { userBubble: settings.customUserBubble } : {}),
+    ...(settings.customAssistantBubble ? { assistantBubble: settings.customAssistantBubble } : {}),
+    ...(settings.customBackground ? {
+      backgroundRoot: settings.customBackground,
+      backgroundDefault: settings.customBackground,
+      backgroundPrimary: settings.customBackground,
     } : {}),
   };
 
   const setMode = (mode: ThemeMode) => setSettings((s) => ({ ...s, mode }));
-  const setPreset = (preset: ThemePreset) => setSettings((s) => ({ ...s, preset }));
+  const setPreset = (preset: ThemePreset) =>
+    setSettings((s) => ({
+      ...s,
+      preset,
+      customAccent: undefined,
+      customText: undefined,
+      customTextSecondary: undefined,
+      customTextTertiary: undefined,
+      customBorder: undefined,
+      customInputBackground: undefined,
+      customUserBubble: undefined,
+      customAssistantBubble: undefined,
+      customBackground: undefined,
+    }));
   const setAccentColor = (accentColor: AccentColor) =>
     setSettings((s) => ({ ...s, accentColor, customAccent: undefined }));
   const setCustomAccent = (customAccent: string | undefined) =>
     setSettings((s) => ({ ...s, customAccent }));
   const setCustomText = (customText: string | undefined) =>
     setSettings((s) => ({ ...s, customText }));
+  const setCustomTextSecondary = (customTextSecondary: string | undefined) =>
+    setSettings((s) => ({ ...s, customTextSecondary }));
+  const setCustomTextTertiary = (customTextTertiary: string | undefined) =>
+    setSettings((s) => ({ ...s, customTextTertiary }));
+  const setCustomBorder = (customBorder: string | undefined) =>
+    setSettings((s) => ({ ...s, customBorder }));
+  const setCustomInputBackground = (customInputBackground: string | undefined) =>
+    setSettings((s) => ({ ...s, customInputBackground }));
+  const setCustomUserBubble = (customUserBubble: string | undefined) =>
+    setSettings((s) => ({ ...s, customUserBubble }));
+  const setCustomAssistantBubble = (customAssistantBubble: string | undefined) =>
+    setSettings((s) => ({ ...s, customAssistantBubble }));
   const setBackgroundImage = (backgroundImage: string | undefined) =>
     setSettings((s) => ({ ...s, backgroundImage }));
   const setBackgroundBlur = (backgroundBlur: number) =>
@@ -531,6 +577,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setSettings((s) => ({ ...s, customBackground }));
   const setLiquidGlassEnabled = (liquidGlassEnabled: boolean) =>
     setSettings((s) => ({ ...s, liquidGlassEnabled }));
+  const resetAllCustomColors = () =>
+    setSettings((s) => ({
+      ...s,
+      customAccent: undefined,
+      customText: undefined,
+      customTextSecondary: undefined,
+      customTextTertiary: undefined,
+      customBorder: undefined,
+      customInputBackground: undefined,
+      customUserBubble: undefined,
+      customAssistantBubble: undefined,
+      customBackground: undefined,
+    }));
 
   const setCustomSystemPrompt = (customSystemPrompt: string | undefined) =>
     setSettings((s) => ({ ...s, customSystemPrompt }));
@@ -546,12 +605,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setAccentColor,
         setCustomAccent,
         setCustomText,
+        setCustomTextSecondary,
+        setCustomTextTertiary,
+        setCustomBorder,
+        setCustomInputBackground,
+        setCustomUserBubble,
+        setCustomAssistantBubble,
         setBackgroundImage,
         setBackgroundBlur,
         setLogoColor,
         setCustomBackground,
         setLiquidGlassEnabled,
         setCustomSystemPrompt,
+        resetAllCustomColors,
         accentColors: ACCENT_COLORS,
         presets: Object.keys(THEME_PRESETS) as ThemePreset[],
       }}
