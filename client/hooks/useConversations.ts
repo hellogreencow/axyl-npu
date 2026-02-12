@@ -106,6 +106,7 @@ interface SendMessageResponse {
   imageUrl?: string;
   sources?: Array<{ title: string; url: string }>;
   progressSteps?: string[];
+  modelUsed?: string;
 }
 
 export function useSendMessage() {

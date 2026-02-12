@@ -537,6 +537,12 @@ export default function MainChatScreen() {
           customSystemPrompt: settings.customSystemPrompt,
         });
 
+        if (response.modelUsed && response.modelUsed !== selectedModel) {
+          const fallbackName = response.modelUsed.split("/").pop() || response.modelUsed;
+          setPendingMessage(`Responded via ${fallbackName}`);
+          setTimeout(() => setPendingMessage(""), 3000);
+        }
+
         if (response.actionType === "image_offer" && !isVideoRequest) {
           setPendingImagePrompt(messageContent);
           setShowImagePicker(true);
@@ -551,15 +557,14 @@ export default function MainChatScreen() {
       }
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : String(error);
-      if (errorMessage.includes("402") || errorMessage.includes("insufficient credits")) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      if (errorMessage.includes("402") || errorMessage.includes("insufficient credits") || errorMessage.includes("quota exceeded")) {
         setCreditsModalType("out_of_credits");
         setCreditsModalVisible(true);
       } else if (
         errorMessage.includes("Apple Intelligence requires") ||
         errorMessage.includes("No local model loaded")
       ) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         Alert.alert("Model Unavailable", errorMessage, [
           { text: "Cancel", style: "cancel" },
           {
@@ -569,13 +574,23 @@ export default function MainChatScreen() {
             },
           },
         ]);
-      } else if (errorMessage.includes("timeout") || errorMessage.includes("network") || errorMessage.includes("fetch")) {
+      } else if (errorMessage.includes("timeout") || errorMessage.includes("network") || errorMessage.includes("fetch") || errorMessage.includes("ETIMEDOUT")) {
         Alert.alert("Connection Issue", "Couldn't reach the server. Check your internet and try again.");
-      } else if (errorMessage.includes("not found") || errorMessage.includes("does not exist") || errorMessage.includes("invalid model")) {
-        Alert.alert("Model Unavailable", "That model isn't available right now. Try picking a different one.");
-      } else {
-        Alert.alert("Couldn't Send", "Something went wrong. Try sending again or switch to a different model.", [
+      } else if (errorMessage.includes("rate limit") || errorMessage.includes("Too many requests") || errorMessage.includes("429")) {
+        Alert.alert("Slow Down", "Too many requests. Wait a moment and try again.");
+      } else if (errorMessage.includes("not found") || errorMessage.includes("does not exist") || errorMessage.includes("invalid model") || errorMessage.includes("unavailable")) {
+        Alert.alert("Model Unavailable", "That model isn't available right now. Try picking a different one.", [
           { text: "OK", style: "cancel" },
+          {
+            text: "Switch Model",
+            onPress: () => {
+              setSelectedModel("google/gemini-2.5-flash");
+            },
+          },
+        ]);
+      } else {
+        Alert.alert("Couldn't Send", errorMessage.length > 20 && errorMessage.length < 200 ? errorMessage : "Something went wrong. Try sending again or switch to a different model.", [
+          { text: "Try Again", style: "cancel" },
           {
             text: "Switch Model",
             onPress: () => {

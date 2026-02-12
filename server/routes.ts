@@ -818,6 +818,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let sources: Array<{ title: string; url: string }> = [];
       const progressSteps: string[] = [];
       let activeModel = model;
+      const requestedModel = model;
 
       // Define tools the AI can use
       const tools: OpenAI.Chat.Completions.ChatCompletionTool[] = [
@@ -1351,6 +1352,7 @@ ${context}`;
         imageUrl,
         sources,
         progressSteps,
+        modelUsed: activeModel !== requestedModel ? activeModel : undefined,
       });
     } catch (error: any) {
       console.error("Error sending message:", error);

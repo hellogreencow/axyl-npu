@@ -231,6 +231,10 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
     return "#EF4444";
   }, [theme.textSecondary]);
 
+  const hotModelCount = useMemo(() => {
+    return models.filter(m => HOT_MODELS.includes(m.id)).length;
+  }, [models]);
+
   const renderModel = useCallback(({ item, index }: { item: Model; index: number }) => {
     const isHot = HOT_MODELS.includes(item.id);
     const isSelected = item.id === selectedModel;
@@ -240,6 +244,8 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
     const showAppleHeader = isApple && index === 0 && !search.trim();
     const showLocalHeader = isLocal && !isApple && index === appleModels.length && localModels.length > 0 && !search.trim();
     const showCloudHeader = !isLocal && (appleModels.length > 0 || localModels.length > 0) && index === appleModels.length + localModels.length && !search.trim();
+    const allModelsStart = appleModels.length + localModels.length + hotModelCount;
+    const showAllModelsHeader = !isLocal && !isHot && index === allModelsStart && !search.trim();
     const credits = getCreditsPerMessage(item);
 
     return (
@@ -257,6 +263,11 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
         {showCloudHeader ? (
           <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary, marginTop: Spacing.lg }]}>
             top picks
+          </ThemedText>
+        ) : null}
+        {showAllModelsHeader ? (
+          <ThemedText style={[styles.sectionTitle, { color: theme.textSecondary, marginTop: Spacing.lg }]}>
+            all models
           </ThemedText>
         ) : null}
         <Pressable
@@ -304,7 +315,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
         </Pressable>
       </>
     );
-  }, [selectedModel, theme, localModels.length, appleModels.length, search, getCreditsPerMessage, getPriceColor]);
+  }, [selectedModel, theme, localModels.length, appleModels.length, hotModelCount, search, getCreditsPerMessage, getPriceColor]);
 
   return (
     <>
@@ -333,7 +344,7 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
               <Feather name="x" size={24} color={theme.text} />
             </Pressable>
             <ThemedText type="h3" style={styles.headerTitle}>
-              Models
+              Models{models.length > 0 ? ` (${models.length + localModels.length + appleModels.length})` : ""}
             </ThemedText>
             <View style={{ width: 24 }} />
           </View>
