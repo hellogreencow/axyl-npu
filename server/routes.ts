@@ -181,7 +181,37 @@ async function deductCredits(userId: string, modelId: string, action: "chat" | "
   }
 }
 
+async function seedAdminAccount() {
+  try {
+    const ADMIN_ID = "0a773449-998f-4751-8f9f-4c8bad0d1a5e";
+    const [existing] = await db.select().from(users).where(eq(users.id, ADMIN_ID));
+    if (!existing) {
+      console.log("Seeding admin account...");
+      await db.insert(users).values({
+        id: ADMIN_ID,
+        username: "oli",
+        password: "$2b$12$p2juJB3Vgm5Y7XL/FRal5e4xjsZwKgP4abzpaY3UozHTdmggJGBpC",
+        email: "oliver.t.morley@gmail.com",
+        isAdmin: true,
+        appleId: "001856.36d1be0832804efea34d8156518738b0.0503",
+      });
+      const [existingCredits] = await db.select().from(userCredits).where(eq(userCredits.visitorId, ADMIN_ID));
+      if (!existingCredits) {
+        await db.insert(userCredits).values({
+          visitorId: ADMIN_ID,
+          credits: "999999",
+          subscriptionTier: "unlimited",
+        });
+      }
+      console.log("Admin account seeded successfully");
+    }
+  } catch (error) {
+    console.error("Admin seed error:", error);
+  }
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
+  await seedAdminAccount();
   const errorReports: Array<{ timestamp: string; error: string; stack?: string; platform?: string; info?: string }> = [];
 
   app.post("/api/error-report", (req: Request, res: Response) => {
