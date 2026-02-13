@@ -533,14 +533,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.params;
       
-      let [userCredit] = await db.select().from(userCredits).where(eq(userCredits.visitorId, userId));
+      let [userCredit] = await db.select().from(userCredits).where(eq(userCredits.visitorId as any, userId));
       
       if (!userCredit) {
         [userCredit] = await db.insert(userCredits).values({
           visitorId: userId,
           credits: "50",
           subscriptionTier: "free",
-        }).returning();
+        } as any).returning();
       }
 
       res.json({
@@ -1484,7 +1484,7 @@ ${context}`;
       }
       
       // Bill for actual token usage (chat/search - images are flat rate billed upfront)
-      if (userId && tokenUsage.promptTokens + tokenUsage.completionTokens > 0 && actionType !== "image" && actionType !== "video") {
+      if (userId && tokenUsage.promptTokens + tokenUsage.completionTokens > 0 && actionType !== "image" && actionType !== "video_pending") {
         const billingResult = await deductCreditsFromUsage(
           userId, 
           activeModel, 
@@ -2366,14 +2366,14 @@ ${context}`;
   app.get("/api/credits/:visitorId", async (req: Request, res: Response) => {
     try {
       const { visitorId } = req.params;
-      let [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
+      let [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId as any, visitorId));
       
       if (!user) {
         [user] = await db.insert(userCredits).values({
           visitorId,
           credits: "50",
           subscriptionTier: "free",
-        }).returning();
+        } as any).returning();
       }
       
       res.json(user);
@@ -2394,7 +2394,7 @@ ${context}`;
         return res.status(400).json({ error: "Unknown model" });
       }
       
-      const [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
+      const [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId as any, visitorId));
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
@@ -2423,7 +2423,7 @@ ${context}`;
       const newCredits = currentCredits - creditsNeeded;
       await db.update(userCredits)
         .set({ credits: newCredits.toString(), updatedAt: new Date() })
-        .where(eq(userCredits.visitorId, visitorId));
+        .where(eq(userCredits.visitorId as any, visitorId));
       
       // Log transaction
       await db.insert(creditTransactions).values({
@@ -2432,7 +2432,7 @@ ${context}`;
         action,
         model: modelId,
         description: `Used ${modelPrice.modelName}`,
-      });
+      } as any);
       
       res.json({ 
         success: true, 
@@ -2470,7 +2470,7 @@ ${context}`;
       const { visitorId } = req.params;
       const transactions = await db.select()
         .from(creditTransactions)
-        .where(eq(creditTransactions.visitorId, visitorId))
+        .where(eq(creditTransactions.visitorId as any, visitorId))
         .orderBy(desc(creditTransactions.createdAt))
         .limit(50);
       res.json(transactions);
@@ -2771,7 +2771,7 @@ ${context}`;
     try {
       const { visitorId } = req.params;
       
-      const [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
+      const [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId as any, visitorId));
       if (!user) {
         return res.json({ subscription: null });
       }
@@ -3148,7 +3148,7 @@ ${context}`;
 
   app.get("/api/crypto/check-payment/:paymentId", async (req: Request, res: Response) => {
     try {
-      const paymentId = parseInt(req.params.paymentId);
+      const paymentId = parseInt(req.params.paymentId as string);
       if (isNaN(paymentId)) {
         return res.status(400).json({ error: "invalid payment id" });
       }
