@@ -136,6 +136,7 @@ export const IMAGE_MODELS: ModelPrice[] = [
   { modelId: "black-forest-labs/flux-2-max", modelName: "FLUX 2 Max", category: "image", apiCostPerUse: 0.07, creditsPerUse: 10, provider: "Black Forest Labs" },
   { modelId: "openai/gpt-5-image", modelName: "GPT-5 Image", category: "image", apiCostPerUse: 0.08, creditsPerUse: 11.43, provider: "OpenAI" },
   { modelId: "google/gemini-3-pro-image", modelName: "Nano Banana Pro", category: "image", apiCostPerUse: 0.06, creditsPerUse: 8.58, provider: "Google" },
+  { modelId: "x-ai/grok-2-image", modelName: "Grok Aurora", category: "image", apiCostPerUse: 0.07, creditsPerUse: 10, provider: "xAI" },
 ];
 
 // Video models - priced per second of video (via Google API)
@@ -146,6 +147,7 @@ export const VIDEO_MODELS: ModelPrice[] = [
   { modelId: "google/veo-3.1", modelName: "Veo 3.1", category: "video", apiCostPerUse: 3.20, creditsPerUse: 458, provider: "Google" },
   { modelId: "bytedance/seedance-1.0-pro", modelName: "Seedance 1.0 Pro", category: "video", apiCostPerUse: 0.50, creditsPerUse: 72, provider: "ByteDance" },
   { modelId: "bytedance/seedance-1.0-lite", modelName: "Seedance 1.0 Lite", category: "video", apiCostPerUse: 0.20, creditsPerUse: 29, provider: "ByteDance" },
+  { modelId: "x-ai/grok-imagine-video", modelName: "Grok Imagine", category: "video", apiCostPerUse: 1.50, creditsPerUse: 215, provider: "xAI" },
 ];
 
 // Subscription tiers

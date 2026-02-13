@@ -1114,49 +1114,79 @@ ${memoryContext}`;
             progressSteps.push("generating image");
             
             const selectedImageModel = imageModel || "google/gemini-2.5-flash-image";
-            const userApiKey = process.env.OPENROUTER_API_KEY;
-            if (!userApiKey) {
-              fullResponse = "Image generation requires an OpenRouter API key. Please add one in Settings.";
-            } else {
-              const imageResponse = await fetch("https://openrouter.ai/api/v1/responses", {
+            
+            if (selectedImageModel.startsWith("x-ai/") && process.env.XAI_API_KEY) {
+              const xaiResponse = await fetch("https://api.x.ai/v1/images/generations", {
                 method: "POST",
                 headers: {
-                  "Authorization": `Bearer ${userApiKey}`,
+                  "Authorization": `Bearer ${process.env.XAI_API_KEY}`,
                   "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                  model: selectedImageModel,
-                  input: toolArgs.prompt,
-                  modalities: ["text", "image"],
+                  model: "grok-2-image-1212",
+                  prompt: toolArgs.prompt,
+                  n: 1,
+                  size: "1024x1024",
+                  response_format: "b64_json",
                 }),
               });
 
-              if (imageResponse.ok) {
-                const data = await imageResponse.json() as {
-                  output?: Array<{ 
-                    type?: string;
-                    result?: string;
-                    content?: Array<{ type: string; text?: string }>;
-                  }>;
-                };
-                if (data.output) {
-                  for (const item of data.output) {
-                    if (item.type === "image_generation_call" && item.result) {
-                      imageUrl = item.result.startsWith("data:") ? saveBase64Image(item.result) : item.result;
-                    }
-                    // Check for text content
-                    if (item.content) {
-                      for (const part of item.content) {
-                        if (part.type === "output_text" && part.text) {
-                          fullResponse = part.text;
+              if (xaiResponse.ok) {
+                const xaiData = await xaiResponse.json() as { data?: Array<{ b64_json?: string }> };
+                const b64Data = xaiData.data?.[0]?.b64_json;
+                if (b64Data) {
+                  imageUrl = saveBase64Image("data:image/png;base64," + b64Data);
+                  fullResponse = "Here's the image I created for you.";
+                } else {
+                  fullResponse = "I couldn't generate the image. Please try again.";
+                }
+              } else {
+                fullResponse = "I couldn't generate the image. Please try again.";
+              }
+            } else {
+              const userApiKey = process.env.OPENROUTER_API_KEY;
+              if (!userApiKey) {
+                fullResponse = "Image generation requires an OpenRouter API key. Please add one in Settings.";
+              } else {
+                const imageResponse = await fetch("https://openrouter.ai/api/v1/responses", {
+                  method: "POST",
+                  headers: {
+                    "Authorization": `Bearer ${userApiKey}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({
+                    model: selectedImageModel,
+                    input: toolArgs.prompt,
+                    modalities: ["text", "image"],
+                  }),
+                });
+
+                if (imageResponse.ok) {
+                  const data = await imageResponse.json() as {
+                    output?: Array<{ 
+                      type?: string;
+                      result?: string;
+                      content?: Array<{ type: string; text?: string }>;
+                    }>;
+                  };
+                  if (data.output) {
+                    for (const item of data.output) {
+                      if (item.type === "image_generation_call" && item.result) {
+                        imageUrl = item.result.startsWith("data:") ? saveBase64Image(item.result) : item.result;
+                      }
+                      if (item.content) {
+                        for (const part of item.content) {
+                          if (part.type === "output_text" && part.text) {
+                            fullResponse = part.text;
+                          }
                         }
                       }
                     }
                   }
+                  if (!fullResponse) fullResponse = "Here's the image I created for you.";
+                } else {
+                  fullResponse = "I couldn't generate the image. Please try again.";
                 }
-                if (!fullResponse) fullResponse = "Here's the image I created for you.";
-              } else {
-                fullResponse = "I couldn't generate the image. Please try again.";
               }
             }
           } else if (toolName === "web_search") {
@@ -1213,6 +1243,106 @@ ${context}`;
               const tier = SUBSCRIPTION_TIERS.find(t => t.name === userCreditRecord.subscriptionTier);
               if (!tier?.hasVideoAccess && !userIsAdmin) {
                 fullResponse = "Video generation requires a Creator subscription ($49.99/mo) or higher. Upgrade in Settings to unlock this feature.";
+              } else if (process.env.XAI_API_KEY) {
+                try {
+                  const xaiVideoResponse = await fetch("https://api.x.ai/v1/videos/generations", {
+                    method: "POST",
+                    headers: {
+                      "Authorization": `Bearer ${process.env.XAI_API_KEY}`,
+                      "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                      model: "grok-imagine-video",
+                      prompt: toolArgs.prompt,
+                    }),
+                  });
+
+                  const xaiVideoData = await xaiVideoResponse.json() as { request_id?: string; status?: string };
+                  if (!xaiVideoResponse.ok || !xaiVideoData.request_id) {
+                    console.error("Grok video API error:", xaiVideoResponse.status, JSON.stringify(xaiVideoData));
+                    fullResponse = "Sorry, video generation failed. Please try again later.";
+                  } else {
+                    const requestId = xaiVideoData.request_id;
+                    actionType = "video_pending";
+                    fullResponse = `Generating your video now. This usually takes 1-2 minutes...`;
+
+                    const videoModel = VIDEO_MODELS.find(m => m.modelId === "x-ai/grok-imagine-video");
+                    if (videoModel && userId) {
+                      const currentCredits = parseFloat(userCreditRecord.credits);
+                      const newCredits = currentCredits - videoModel.creditsPerUse;
+                      await db.update(userCredits)
+                        .set({ credits: newCredits.toString(), updatedAt: new Date() })
+                        .where(eq(userCredits.visitorId, userId));
+                      await db.insert(creditTransactions).values({
+                        visitorId: userId,
+                        amount: (-videoModel.creditsPerUse).toString(),
+                        action: "video",
+                        model: "x-ai/grok-imagine-video",
+                        description: `Generated video: ${toolArgs.prompt.slice(0, 50)}...`,
+                      });
+                    }
+
+                    const [assistantMsg] = await db.insert(messages).values({
+                      conversationId,
+                      role: "assistant",
+                      content: fullResponse,
+                    }).returning();
+
+                    await db.update(conversations)
+                      .set({ updatedAt: new Date() })
+                      .where(eq(conversations.id, conversationId));
+
+                    res.json({
+                      userMessage: { conversationId, role: "user", content },
+                      assistantMessage: assistantMsg,
+                      actionType: "video_pending",
+                      videoMessageId: assistantMsg.id,
+                    });
+
+                    (async () => {
+                      try {
+                        for (let attempt = 0; attempt < 60; attempt++) {
+                          await new Promise(resolve => setTimeout(resolve, 5000));
+                          const statusResponse = await fetch(`https://api.x.ai/v1/videos/generations/${requestId}`, {
+                            headers: { "Authorization": `Bearer ${process.env.XAI_API_KEY}` },
+                          });
+                          const statusData = await statusResponse.json() as { status?: string; video?: { url?: string } };
+                          if (statusData.status === "done") {
+                            const videoUrl = statusData.video?.url;
+                            if (videoUrl) {
+                              await db.update(messages)
+                                .set({ content: `Here's your video!\n\n[Video](${videoUrl})` })
+                                .where(eq(messages.id, assistantMsg.id));
+                            } else {
+                              await db.update(messages)
+                                .set({ content: "Video generation completed but no video was returned. Please try again." })
+                                .where(eq(messages.id, assistantMsg.id));
+                            }
+                            return;
+                          }
+                          if (statusData.status === "failed") {
+                            await db.update(messages)
+                              .set({ content: "Video generation failed. Please try again." })
+                              .where(eq(messages.id, assistantMsg.id));
+                            return;
+                          }
+                        }
+                        await db.update(messages)
+                          .set({ content: "Video generation timed out. Please try again." })
+                          .where(eq(messages.id, assistantMsg.id));
+                      } catch (pollErr) {
+                        console.error("Grok video polling error:", pollErr);
+                        await db.update(messages)
+                          .set({ content: "Video generation encountered an error. Please try again." })
+                          .where(eq(messages.id, assistantMsg.id));
+                      }
+                    })();
+                    return;
+                  }
+                } catch (videoError) {
+                  console.error("Grok video generation error:", videoError);
+                  fullResponse = "Sorry, there was an error generating the video. Please try again.";
+                }
               } else if (!process.env.GOOGLE_API_KEY) {
                 fullResponse = "Video generation is temporarily unavailable. Please try again later.";
               } else {
@@ -1914,6 +2044,37 @@ ${messages.join("\n---\n")}`;
         return res.status(400).json({ error: "Prompt is required" });
       }
 
+      if (model.startsWith("x-ai/") && process.env.XAI_API_KEY) {
+        const xaiResponse = await fetch("https://api.x.ai/v1/images/generations", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${process.env.XAI_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "grok-2-image-1212",
+            prompt,
+            n: 1,
+            size: "1024x1024",
+            response_format: "b64_json",
+          }),
+        });
+
+        if (!xaiResponse.ok) {
+          const errorText = await xaiResponse.text();
+          console.error("xAI image generation error:", errorText);
+          return res.status(xaiResponse.status).json({ error: `Image generation failed: ${errorText}` });
+        }
+
+        const xaiData = await xaiResponse.json() as { data?: Array<{ b64_json?: string }> };
+        const b64Data = xaiData.data?.[0]?.b64_json;
+        if (b64Data) {
+          const imageUrl = saveBase64Image("data:image/png;base64," + b64Data);
+          return res.json({ imageUrl, textResponse: "Here's your image generated by Grok Aurora." });
+        }
+        return res.status(400).json({ error: "No image generated" });
+      }
+
       const apiKey = process.env.OPENROUTER_API_KEY || process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY;
       if (!apiKey) {
         return res.status(400).json({ 
@@ -2022,6 +2183,7 @@ ${messages.join("\n---\n")}`;
       { id: "black-forest-labs/flux-1.1-pro", name: "FLUX Pro", provider: "Black Forest Labs", description: "High-quality artistic images" },
       { id: "black-forest-labs/flux-schnell", name: "FLUX Fast", provider: "Black Forest Labs", description: "Fast image generation" },
       { id: "stability/stable-diffusion-3", name: "Stable Diffusion 3", provider: "Stability AI", description: "Open-source image generation" },
+      { id: "x-ai/grok-2-image", name: "Grok Aurora", provider: "xAI", description: "xAI's Aurora image model - photorealistic with great text rendering", hot: true },
     ];
     res.json(imageModels);
   });
