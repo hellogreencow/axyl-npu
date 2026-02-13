@@ -206,16 +206,23 @@ async function seedAdminAccount() {
         isAdmin: true,
         appleId: "001856.36d1be0832804efea34d8156518738b0.0503",
       });
-      const [existingCredits] = await db.select().from(userCredits).where(eq(userCredits.visitorId, ADMIN_ID));
-      if (!existingCredits) {
-        await db.insert(userCredits).values({
-          visitorId: ADMIN_ID,
-          credits: "999999",
-          subscriptionTier: "unlimited",
-        });
-      }
-      console.log("Admin account seeded successfully");
+    } else if (!existing.isAdmin) {
+      await db.update(users).set({ isAdmin: true }).where(eq(users.id, ADMIN_ID));
     }
+    const [existingCredits] = await db.select().from(userCredits).where(eq(userCredits.visitorId, ADMIN_ID));
+    if (!existingCredits) {
+      await db.insert(userCredits).values({
+        visitorId: ADMIN_ID,
+        credits: "999999",
+        subscriptionTier: "unlimited",
+      });
+    } else if (existingCredits.subscriptionTier !== "unlimited" || parseFloat(existingCredits.credits) < 999999) {
+      await db.update(userCredits).set({
+        credits: "999999",
+        subscriptionTier: "unlimited",
+      }).where(eq(userCredits.visitorId, ADMIN_ID));
+    }
+    console.log("Admin account seeded successfully");
   } catch (error) {
     console.error("Admin seed error:", error);
   }

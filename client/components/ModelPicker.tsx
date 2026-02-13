@@ -139,12 +139,19 @@ export function ModelPicker({ selectedModel, onSelect }: ModelPickerProps) {
   const loadLocalModels = async () => {
     try {
       const downloaded = await getDownloadedModels();
+      let llamaAvailable = false;
+      try {
+        const { llamaService } = await import("@/lib/llamaService");
+        llamaAvailable = await llamaService.checkAvailability();
+      } catch {}
       const mapped: Model[] = downloaded.map((m) => ({
         id: `local:${m.id}`,
         name: m.name,
         provider: "On Device",
         contextLength: 4096,
         isLocal: true,
+        unavailable: !llamaAvailable,
+        unavailableReason: "Local AI requires a development build with native modules. This feature is not available in Expo Go or standard builds.",
       }));
       setLocalModels(mapped);
     } catch (error) {
