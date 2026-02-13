@@ -10,7 +10,14 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.jarvis.ai"
+      "bundleIdentifier": "com.jarvis.ai",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Axyl needs access to your photo library to save generated images.",
+        "NSPhotoLibraryAddUsageDescription": "Axyl needs permission to save images to your photo library.",
+        "NSCameraUsageDescription": "Axyl needs access to your camera to take photos for messages.",
+        "NSFaceIDUsageDescription": "Axyl uses Face ID for secure authentication.",
+        "NSMicrophoneUsageDescription": "Axyl needs microphone access for voice input."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -47,30 +54,7 @@
           "enableGooglePay": false
         }
       ],
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Axyl needs access to your photos to attach images to messages.",
-          "cameraPermission": "Axyl needs access to your camera to take photos for messages."
-        }
-      ],
-      [
-        "expo-media-library",
-        {
-          "photosPermission": "Axyl needs access to your photo library to save generated images.",
-          "savePhotosPermission": "Axyl needs permission to save images to your photo library.",
-          "isAccessMediaLocationEnabled": true
-        }
-      ],
-      [
-        "expo-local-authentication",
-        {
-          "faceIDPermission": "Axyl uses Face ID for secure authentication."
-        }
-      ],
-      "expo-apple-authentication",
-      "expo-document-picker",
-      "expo-video"
+      "expo-apple-authentication"
     ],
     "experiments": {
       "reactCompiler": true
