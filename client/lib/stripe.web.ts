@@ -1,6 +1,6 @@
 import React from 'react';
 
-export function StripeProvider({ children }: { children: React.ReactNode }) {
+export function StripeProvider({ children, ...rest }: { children: React.ReactNode; publishableKey?: string; [key: string]: any }) {
   return children as React.ReactElement;
 }
 
