@@ -1869,6 +1869,10 @@ ${context}`;
   app.post("/api/import-chatgpt", async (req: Request, res: Response) => {
     try {
       const { data, extractMemories = true, userId } = req.body;
+
+      if (!userId || typeof userId !== "string" || userId.trim() === "") {
+        return res.status(400).json({ error: "You must be logged in to import conversations." });
+      }
       
       let chatList: any[] = [];
       if (Array.isArray(data)) {
@@ -1892,71 +1896,106 @@ ${context}`;
         return res.status(400).json({ error: "No conversations found in the file. Supported formats: ChatGPT export (conversations.json), or any JSON with an array of conversations containing title and messages." });
       }
 
+      const extractStringParts = (parts: any[]): string => {
+        return parts
+          .map((part: any) => {
+            if (typeof part === "string") return part;
+            if (part && typeof part === "object") {
+              if (typeof part.text === "string") return part.text;
+              if (typeof part.value === "string") return part.value;
+              if (typeof part.content === "string") return part.content;
+            }
+            return "";
+          })
+          .filter((s: string) => s.length > 0)
+          .join("\n");
+      };
+
       let importedCount = 0;
       let skippedCount = 0;
+      let failedCount = 0;
       const allUserMessages: string[] = [];
 
       for (const chat of chatList) {
-        const title = chat.title || chat.name || `Imported Chat ${importedCount + 1}`;
+        try {
+          const title = chat.title || chat.name || `Imported Chat ${importedCount + 1}`;
 
-        let extractedMessages: Array<{ role: string; content: string }> = [];
+          let extractedMessages: Array<{ role: string; content: string }> = [];
 
-        if (chat.mapping && typeof chat.mapping === "object") {
-          const messageNodes = Object.values(chat.mapping) as Array<{
-            message?: {
-              author?: { role?: string };
-              content?: { parts?: string[]; text?: string };
-              create_time?: number;
-            };
-          }>;
+          if (chat.mapping && typeof chat.mapping === "object") {
+            const messageNodes = Object.values(chat.mapping) as Array<{
+              message?: {
+                author?: { role?: string };
+                content?: { parts?: any[]; text?: string; content_type?: string };
+                create_time?: number;
+              };
+            }>;
 
-          const sortedNodes = messageNodes
-            .filter((node) => node.message?.content?.parts?.[0] || node.message?.content?.text)
-            .sort((a, b) => (a.message?.create_time || 0) - (b.message?.create_time || 0));
+            const sortedNodes = messageNodes
+              .filter((node) => {
+                if (!node.message?.content) return false;
+                const { parts, text } = node.message.content;
+                if (text) return true;
+                if (Array.isArray(parts) && parts.length > 0) {
+                  return parts.some((p: any) => typeof p === "string" ? p.length > 0 : (p && typeof p === "object" && (p.text || p.value || p.content)));
+                }
+                return false;
+              })
+              .sort((a, b) => (a.message?.create_time || 0) - (b.message?.create_time || 0));
 
-          for (const node of sortedNodes) {
-            const authorRole = node.message?.author?.role;
-            if (authorRole === "system") continue;
-            const role = authorRole === "assistant" ? "assistant" : "user";
-            const content = node.message?.content?.parts?.join("\n") || node.message?.content?.text || "";
-            if (content) extractedMessages.push({ role, content });
+            for (const node of sortedNodes) {
+              const authorRole = node.message?.author?.role;
+              if (authorRole === "system" || authorRole === "tool") continue;
+              const role = authorRole === "assistant" ? "assistant" : "user";
+              const content = Array.isArray(node.message?.content?.parts)
+                ? extractStringParts(node.message!.content!.parts!)
+                : node.message?.content?.text || "";
+              if (content) extractedMessages.push({ role, content });
+            }
+          } else if (Array.isArray(chat.messages)) {
+            for (const msg of chat.messages) {
+              if (!msg) continue;
+              const authorRole = msg.role || msg.author?.role || msg.from;
+              if (authorRole === "system" || authorRole === "tool") continue;
+              const role = (authorRole === "assistant" || authorRole === "bot" || authorRole === "ai") ? "assistant" : "user";
+              const content = typeof msg.content === "string" ? msg.content :
+                Array.isArray(msg.content?.parts) ? extractStringParts(msg.content.parts) :
+                msg.content?.text || msg.text || msg.body || "";
+              if (content) extractedMessages.push({ role, content });
+            }
           }
-        } else if (Array.isArray(chat.messages)) {
-          for (const msg of chat.messages) {
-            if (!msg) continue;
-            const authorRole = msg.role || msg.author?.role || msg.from;
-            if (authorRole === "system") continue;
-            const role = (authorRole === "assistant" || authorRole === "bot" || authorRole === "ai") ? "assistant" : "user";
-            const content = typeof msg.content === "string" ? msg.content :
-              Array.isArray(msg.content?.parts) ? msg.content.parts.join("\n") :
-              msg.content?.text || msg.text || msg.body || "";
-            if (content) extractedMessages.push({ role, content });
+
+          if (extractedMessages.length === 0) {
+            skippedCount++;
+            continue;
           }
-        }
 
-        if (extractedMessages.length === 0) {
-          skippedCount++;
-          continue;
-        }
+          const [conversation] = await db.insert(conversations).values({
+            userId,
+            title,
+            model: "imported"
+          }).returning();
 
-        const [conversation] = await db.insert(conversations).values({
-          userId,
-          title,
-          model: "imported"
-        }).returning();
-
-        for (const msg of extractedMessages) {
-          await db.insert(messages).values({
-            conversationId: conversation.id,
-            role: msg.role,
-            content: msg.content,
-          });
-          if (msg.role === "user" && msg.content.length > 10) {
-            allUserMessages.push(msg.content);
+          for (const msg of extractedMessages) {
+            await db.insert(messages).values({
+              conversationId: conversation.id,
+              role: msg.role,
+              content: msg.content,
+            });
+            if (msg.role === "user" && msg.content.length > 10) {
+              allUserMessages.push(msg.content);
+            }
           }
-        }
 
-        importedCount++;
+          importedCount++;
+        } catch (convError) {
+          console.error(`Failed to import conversation "${chat.title || "unknown"}":`, convError);
+          failedCount++;
+        }
+      }
+
+      if (importedCount === 0 && failedCount > 0) {
+        return res.status(500).json({ error: `Failed to import any conversations. ${failedCount} conversation(s) had errors.` });
       }
 
       let extractedMemories: string[] = [];
@@ -1969,7 +2008,7 @@ ${context}`;
             batches.push(allUserMessages.slice(i, i + BATCH_SIZE));
           }
 
-          const analysisPrompt = (messages: string[]) => `Analyze these user messages from past conversations and extract key facts about this person. Focus on:
+          const analysisPrompt = (msgs: string[]) => `Analyze these user messages from past conversations and extract key facts about this person. Focus on:
 - Personal details (name, location, job, family)
 - Preferences (likes, dislikes, hobbies, interests)
 - Goals and aspirations
@@ -1983,27 +2022,31 @@ Return ONLY a JSON array of strings, each being a concise fact about this person
 ["works as a software engineer", "lives in San Francisco", "has a dog named Max", "prefers concise answers"]
 
 User messages:
-${messages.join("\n---\n")}`;
+${msgs.join("\n---\n")}`;
+
+          const MEMORY_MODELS = ["x-ai/grok-4-0414", "google/gemini-2.5-flash"];
 
           const batchPromises = batches.slice(0, 4).map(async (batch) => {
-            try {
-              const completion = await openrouter.chat.completions.create({
-                model: "x-ai/grok-4-0414",
-                messages: [{ role: "user", content: analysisPrompt(batch) }],
-                max_tokens: 2000,
-              });
+            for (const model of MEMORY_MODELS) {
+              try {
+                const completion = await openrouter.chat.completions.create({
+                  model,
+                  messages: [{ role: "user", content: analysisPrompt(batch) }],
+                  max_tokens: 2000,
+                });
 
-              const responseText = completion.choices[0]?.message?.content || "";
-              const jsonMatch = responseText.match(/\[[\s\S]*\]/);
-              
-              if (jsonMatch) {
-                return JSON.parse(jsonMatch[0]) as string[];
+                const responseText = completion.choices[0]?.message?.content || "";
+                const jsonMatch = responseText.match(/\[[\s\S]*\]/);
+                
+                if (jsonMatch) {
+                  return JSON.parse(jsonMatch[0]) as string[];
+                }
+                return [];
+              } catch (err) {
+                console.error(`Memory extraction with ${model} failed:`, err);
               }
-              return [];
-            } catch (err) {
-              console.error("Batch analysis failed:", err);
-              return [];
             }
+            return [];
           });
 
           const batchResults = await Promise.all(batchPromises);
@@ -2026,13 +2069,15 @@ ${messages.join("\n---\n")}`;
 
       res.json({ 
         success: true, 
-        importedCount, 
+        importedCount,
+        skippedCount,
+        failedCount,
         extractedMemories: extractedMemories.length,
         memories: extractedMemories 
       });
-    } catch (error) {
-      console.error("Error importing ChatGPT data:", error);
-      res.status(500).json({ error: "Failed to import data" });
+    } catch (error: any) {
+      console.error("Error importing ChatGPT data:", error?.message || error, error?.stack);
+      res.status(500).json({ error: `Failed to import data: ${error?.message || "unknown error"}` });
     }
   });
 

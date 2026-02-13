@@ -143,8 +143,30 @@ export function useImportChatGPT() {
   
   return useMutation({
     mutationFn: async ({ data, userId, extractMemories = true }: { data: unknown; userId: string; extractMemories?: boolean }) => {
-      const res = await apiRequest("POST", "/api/import-chatgpt", { data, userId, extractMemories });
-      return res.json();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5 * 60 * 1000);
+      try {
+        const baseUrl = getApiUrl();
+        const url = new URL("/api/import-chatgpt", baseUrl);
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data, userId, extractMemories }),
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          const text = (await res.text()) || res.statusText;
+          throw new Error(`${res.status}: ${text}`);
+        }
+        return res.json();
+      } catch (err: any) {
+        if (err.name === "AbortError") {
+          throw new Error("Import timed out. The file may be too large. Try a smaller export.");
+        }
+        throw err;
+      } finally {
+        clearTimeout(timeoutId);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });

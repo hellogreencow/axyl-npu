@@ -224,6 +224,11 @@ export default function SettingsScreen() {
 
   const handleImportChatGPT = useCallback(async () => {
     try {
+      if (!user?.id) {
+        Alert.alert("Import Failed", "You must be logged in to import conversations.");
+        return;
+      }
+
       const result = await DocumentPicker.getDocumentAsync({
         type: "application/json",
         copyToCacheDirectory: true,
@@ -236,6 +241,18 @@ export default function SettingsScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
       const fileUri = result.assets[0].uri;
+      const fileSize = result.assets[0].size;
+      const MAX_FILE_SIZE = 50 * 1024 * 1024;
+
+      if (fileSize && fileSize > MAX_FILE_SIZE) {
+        setIsImporting(false);
+        Alert.alert(
+          "File Too Large",
+          `This file is ${Math.round(fileSize / (1024 * 1024))}MB. Files over 50MB may cause issues on mobile. Try splitting the file or importing from a desktop browser.`
+        );
+        return;
+      }
+
       const content = await FileSystem.readAsStringAsync(fileUri);
       let data: unknown;
       try {
@@ -250,7 +267,7 @@ export default function SettingsScreen() {
       await new Promise(r => setTimeout(r, 500));
       
       setImportStatus("analyzing with ai...");
-      const importResult = await importChatGPT.mutateAsync({ data: data as any, userId: user?.id || "" });
+      const importResult = await importChatGPT.mutateAsync({ data: data as any, userId: user.id });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setImportResults({
@@ -263,10 +280,22 @@ export default function SettingsScreen() {
       console.error("Import error:", error);
       setIsImporting(false);
       const errMsg = error instanceof Error ? error.message : "";
-      const serverErr = errMsg.includes("No conversations found") 
-        ? "No conversations were found in this file. Try a ChatGPT conversations.json export."
-        : "Something went wrong during import. Check that the file contains conversation data.";
-      Alert.alert("Import Failed", serverErr);
+      const statusMatch = errMsg.match(/^\d+:\s*(.*)/);
+      const serverDetail = statusMatch ? statusMatch[1] : "";
+      let displayMsg: string;
+      if (serverDetail) {
+        try {
+          const parsed = JSON.parse(serverDetail);
+          displayMsg = parsed.error || serverDetail;
+        } catch {
+          displayMsg = serverDetail;
+        }
+      } else if (errMsg) {
+        displayMsg = errMsg;
+      } else {
+        displayMsg = "Something went wrong during import. Check that the file contains conversation data.";
+      }
+      Alert.alert("Import Failed", displayMsg);
     }
   }, [importChatGPT, user?.id]);
 
