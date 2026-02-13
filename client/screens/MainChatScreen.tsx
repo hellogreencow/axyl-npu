@@ -388,6 +388,26 @@ export default function MainChatScreen() {
         setOptimisticMessage(null);
         refetchConversations();
       } else if (isLocalModel && !isSpecialRequest) {
+        const llamaAvailable = await llamaService.checkAvailability();
+        if (!llamaAvailable) {
+          Alert.alert(
+            "Development Build Required",
+            "Local models require a development build with native modules. Please switch to a cloud model.",
+            [
+              { text: "OK" },
+              {
+                text: "Use Cloud Model",
+                onPress: () => setSelectedModel("google/gemini-2.5-flash"),
+              },
+            ]
+          );
+          setIsLoading(false);
+          setLoadingAction(null);
+          setPendingMessage("");
+          setOptimisticMessage(null);
+          return;
+        }
+
         const localStatus = llamaService.getStatus();
         if (!localStatus.isLoaded) {
           try {

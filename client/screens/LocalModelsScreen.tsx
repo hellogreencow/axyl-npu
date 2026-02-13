@@ -216,6 +216,14 @@ export default function LocalModelsScreen() {
   };
 
   const handleSelect = async (modelId: string) => {
+    if (serviceStatus.error && serviceStatus.error.includes("native module")) {
+      Alert.alert(
+        "Development Build Required",
+        "Local AI requires a development build with native modules included. Models can be downloaded but won't run in Expo Go.",
+        [{ text: "OK" }]
+      );
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setLoadingModelId(modelId);
     try {
@@ -296,6 +304,15 @@ export default function LocalModelsScreen() {
                 <Feather name="alert-triangle" size={20} color={theme.destructive} />
                 <ThemedText type="small" style={{ color: theme.destructive, marginLeft: Spacing.sm, flex: 1 }}>
                   {unsupportedReason}
+                </ThemedText>
+              </View>
+            ) : null}
+
+            {isSupported && serviceStatus.error && serviceStatus.error.includes("native module") ? (
+              <View style={[styles.warningBox, { backgroundColor: theme.link + "20", borderColor: theme.link }]}>
+                <Feather name="info" size={20} color={theme.link} />
+                <ThemedText type="small" style={{ color: theme.link, marginLeft: Spacing.sm, flex: 1 }}>
+                  Local AI requires a development build. Models can be downloaded but won't run until you build the app with native modules included.
                 </ThemedText>
               </View>
             ) : null}
