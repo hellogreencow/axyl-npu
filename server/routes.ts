@@ -1238,7 +1238,7 @@ ${context}`;
             if (!userCreditRecord) {
               fullResponse = "You need to be logged in to generate videos.";
             } else {
-              const [userRec] = await db.select().from(users).where(eq(users.id, userId || ""));
+              const [userRec] = await db.select().from(users).where(eq(users.username, userId || ""));
               const userIsAdmin = userRec?.isAdmin || false;
               const tier = SUBSCRIPTION_TIERS.find(t => t.name === userCreditRecord.subscriptionTier);
               if (!tier?.hasVideoAccess && !userIsAdmin) {
@@ -1306,21 +1306,14 @@ ${context}`;
                           const statusResponse = await fetch(`https://api.x.ai/v1/videos/${requestId}`, {
                             headers: { "Authorization": `Bearer ${process.env.XAI_API_KEY}` },
                           });
-                          const statusData = await statusResponse.json() as { status?: string; video?: { url?: string } };
-                          if (statusData.status === "done") {
-                            const videoUrl = statusData.video?.url;
-                            if (videoUrl) {
-                              await db.update(messages)
-                                .set({ content: `Here's your video!\n\n[Video](${videoUrl})` })
-                                .where(eq(messages.id, assistantMsg.id));
-                            } else {
-                              await db.update(messages)
-                                .set({ content: "Video generation completed but no video was returned. Please try again." })
-                                .where(eq(messages.id, assistantMsg.id));
-                            }
+                          const statusData = await statusResponse.json() as { status?: string; video?: { url?: string }; error?: string };
+                          if (statusData.video?.url) {
+                            await db.update(messages)
+                              .set({ content: `Here's your video!\n\n[Video](${statusData.video.url})` })
+                              .where(eq(messages.id, assistantMsg.id));
                             return;
                           }
-                          if (statusData.status === "failed") {
+                          if (statusData.status === "failed" || statusData.error) {
                             await db.update(messages)
                               .set({ content: "Video generation failed. Please try again." })
                               .where(eq(messages.id, assistantMsg.id));
@@ -2503,7 +2496,7 @@ ${context}`;
         return res.status(404).json({ error: "User not found" });
       }
       
-      const [userRecord] = await db.select().from(users).where(eq(users.id, visitorId));
+      const [userRecord] = await db.select().from(users).where(eq(users.username, visitorId));
       const isAdmin = userRecord?.isAdmin || false;
       
       const tier = SUBSCRIPTION_TIERS.find(t => t.name === user.subscriptionTier);
