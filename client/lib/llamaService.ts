@@ -2,19 +2,16 @@ import { Platform } from "react-native";
 import { getModelPath, LocalModelConfig } from "./localLLM";
 
 let llamaRn: typeof import("llama.rn") | null = null;
-let llamaLoadFailed = false;
 let currentContext: any = null;
 
 async function loadLlamaRn() {
   if (llamaRn) return llamaRn;
-  if (llamaLoadFailed) return null;
   
   try {
     llamaRn = await import("llama.rn");
     return llamaRn;
   } catch (error) {
     console.log("llama.rn not available - native module required");
-    llamaLoadFailed = true;
     return null;
   }
 }
