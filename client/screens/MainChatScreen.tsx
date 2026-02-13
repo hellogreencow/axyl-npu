@@ -761,7 +761,7 @@ export default function MainChatScreen() {
         style={styles.keyboardView}
         contentContainerStyle={[
           styles.messagesList,
-          { paddingTop: totalHeaderHeight + Spacing.md, paddingBottom: insets.bottom + 80 + Spacing.md },
+          { paddingTop: totalHeaderHeight + Spacing.xl + Spacing.md, paddingBottom: insets.bottom + 80 + Spacing.md },
           messages.length === 0 ? { flex: 1 } : undefined,
         ]}
         inverted={false}
