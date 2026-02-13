@@ -160,6 +160,7 @@ export default function MainChatScreen() {
   const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | "generating_video" | null>(null);
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
   const [selectedModel, setSelectedModel] = useState("x-ai/grok-4.1-fast");
+  const [selectedVideoModel, setSelectedVideoModel] = useState("x-ai/grok-imagine-video");
   const defaultModelChecked = useRef(false);
   const [pendingMessage, setPendingMessage] = useState("");
   const [creditsModalVisible, setCreditsModalVisible] = useState(false);
@@ -304,20 +305,8 @@ export default function MainChatScreen() {
 
     const userMessage = message.trim();
     setPendingMessage(userMessage);
-    const lowerMessage = userMessage.toLowerCase();
     
-    const isVideoRequest = /\b(generate|create|make)\b.*\b(video|animation|clip|movie)\b/i.test(userMessage) || /\b(video|animation|clip)\b.*\b(of|showing|with|featuring)\b/i.test(userMessage);
-    const explicitSearch = /\b(search for|search the web|look up online|google)\b/i.test(lowerMessage);
-    const timeSensitive = /\b(latest|current|today|yesterday|this week|news|price|weather|stock|score|results|happening now|right now|2024|2025|2026)\b/i.test(lowerMessage);
-    const needsWebSearch = explicitSearch || timeSensitive;
-
-    if (isVideoRequest) {
-      setLoadingAction("generating_video");
-    } else if (needsWebSearch) {
-      setLoadingAction("searching");
-    } else {
-      setLoadingAction("thinking");
-    }
+    setLoadingAction("thinking");
 
     try {
       const messageContent = attachedFile
@@ -349,7 +338,7 @@ export default function MainChatScreen() {
 
       const isLocalModel = selectedModel.startsWith("local:");
       const isAppleModel = selectedModel.startsWith("apple:");
-      const isSpecialRequest = isVideoRequest || needsWebSearch;
+      const isSpecialRequest = false;
 
       if (isAppleModel && !isSpecialRequest) {
         await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
@@ -496,12 +485,19 @@ export default function MainChatScreen() {
           conversationId: convId!,
           content: messageContent,
           model: selectedModel,
+          videoModel: selectedVideoModel,
           userId: user?.id,
           customSystemPrompt: settings.customSystemPrompt,
         });
 
         if (response.modelUsed && response.modelUsed !== selectedModel) {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        }
+
+        if (response.actionType === "image") {
+          setLoadingAction("generating");
+        } else if (response.actionType === "web_search") {
+          setLoadingAction("searching");
         }
 
         if (response.actionType === "video_pending" && response.videoMessageId) {

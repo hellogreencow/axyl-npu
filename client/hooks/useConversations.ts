@@ -93,6 +93,7 @@ interface SendMessageParams {
   content: string;
   model?: string;
   imageModel?: string;
+  videoModel?: string;
   webSearchEnabled?: boolean;
   userId?: string;
   attachments?: string;
@@ -115,11 +116,12 @@ export function useSendMessage() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async ({ conversationId, content, model, imageModel, webSearchEnabled, userId, attachments, customSystemPrompt }: SendMessageParams): Promise<SendMessageResponse> => {
+    mutationFn: async ({ conversationId, content, model, imageModel, videoModel, webSearchEnabled, userId, attachments, customSystemPrompt }: SendMessageParams): Promise<SendMessageResponse> => {
       const res = await apiRequest("POST", `/api/conversations/${conversationId}/messages`, { 
         content, 
         model, 
         imageModel,
+        videoModel,
         webSearchEnabled,
         attachments,
         userId,

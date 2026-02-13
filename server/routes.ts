@@ -1303,7 +1303,7 @@ ${context}`;
                       try {
                         for (let attempt = 0; attempt < 60; attempt++) {
                           await new Promise(resolve => setTimeout(resolve, 5000));
-                          const statusResponse = await fetch(`https://api.x.ai/v1/videos/generations/${requestId}`, {
+                          const statusResponse = await fetch(`https://api.x.ai/v1/videos/${requestId}`, {
                             headers: { "Authorization": `Bearer ${process.env.XAI_API_KEY}` },
                           });
                           const statusData = await statusResponse.json() as { status?: string; video?: { url?: string } };
