@@ -195,24 +195,52 @@ async function deductCredits(userId: string, modelId: string, action: "chat" | "
 async function seedAdminAccount() {
   try {
     const ADMIN_ID = "0a773449-998f-4751-8f9f-4c8bad0d1a5e";
-    const [existing] = await db.select().from(users).where(eq(users.id, ADMIN_ID));
-    if (!existing) {
-      console.log("Seeding admin account...");
-      await db.insert(users).values({
-        id: ADMIN_ID,
-        username: "oli",
-        password: "$2b$12$p2juJB3Vgm5Y7XL/FRal5e4xjsZwKgP4abzpaY3UozHTdmggJGBpC",
-        email: "oliver.t.morley@gmail.com",
-        isAdmin: true,
-        appleId: "001856.36d1be0832804efea34d8156518738b0.0503",
-      });
-    } else if (!existing.isAdmin) {
-      await db.update(users).set({ isAdmin: true }).where(eq(users.id, ADMIN_ID));
+    const ADMIN_USERNAME = "oli";
+    const ADMIN_APPLE_IDS = [
+      "001856.36d1be0832804efea34d8156518738b0.0503",
+      "001856.f1a9eac8f639415899343e2b746e2e57.2225",
+    ];
+    const ADMIN_EMAIL = "oliver.t.morley@gmail.com";
+
+    let adminUser: any = null;
+
+    const [byId] = await db.select().from(users).where(eq(users.id, ADMIN_ID));
+    if (byId) {
+      adminUser = byId;
     }
-    const [existingCredits] = await db.select().from(userCredits).where(eq(userCredits.visitorId, ADMIN_ID));
+
+    if (!adminUser) {
+      const [byUsername] = await db.select().from(users).where(eq(users.username, ADMIN_USERNAME));
+      if (byUsername) adminUser = byUsername;
+    }
+
+    if (!adminUser) {
+      for (const appleId of ADMIN_APPLE_IDS) {
+        const [byApple] = await db.select().from(users).where(eq(users.appleId, appleId));
+        if (byApple) { adminUser = byApple; break; }
+      }
+    }
+
+    if (!adminUser) {
+      console.log("Seeding admin account...");
+      const [newAdmin] = await db.insert(users).values({
+        id: ADMIN_ID,
+        username: ADMIN_USERNAME,
+        password: "$2b$12$p2juJB3Vgm5Y7XL/FRal5e4xjsZwKgP4abzpaY3UozHTdmggJGBpC",
+        email: ADMIN_EMAIL,
+        isAdmin: true,
+        appleId: ADMIN_APPLE_IDS[0],
+      }).returning();
+      adminUser = newAdmin;
+    } else if (!adminUser.isAdmin) {
+      await db.update(users).set({ isAdmin: true }).where(eq(users.id, adminUser.id));
+    }
+
+    const adminId = adminUser.id;
+    const [existingCredits] = await db.select().from(userCredits).where(eq(userCredits.visitorId, adminId));
     if (!existingCredits) {
       await db.insert(userCredits).values({
-        visitorId: ADMIN_ID,
+        visitorId: adminId,
         credits: "999999",
         subscriptionTier: "unlimited",
       });
@@ -220,9 +248,9 @@ async function seedAdminAccount() {
       await db.update(userCredits).set({
         credits: "999999",
         subscriptionTier: "unlimited",
-      }).where(eq(userCredits.visitorId, ADMIN_ID));
+      }).where(eq(userCredits.visitorId, adminId));
     }
-    console.log("Admin account seeded successfully");
+    console.log("Admin account seeded successfully (id:", adminId + ")");
   } catch (error) {
     console.error("Admin seed error:", error);
   }

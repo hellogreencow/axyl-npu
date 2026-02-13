@@ -308,7 +308,18 @@ async function initStripe() {
     await runMigrations({ databaseUrl, schema: "stripe" } as any);
     log("Stripe schema ready");
 
-    const stripeSync = await getStripeSync();
+    let stripeSync: any;
+    try {
+      stripeSync = await getStripeSync();
+    } catch (credError: any) {
+      const isProduction = process.env.REPLIT_DEPLOYMENT === '1';
+      if (isProduction) {
+        log("Stripe production keys not configured yet. Stripe features will be unavailable until production keys are added in the Publish settings.");
+      } else {
+        log("Stripe connection not found. Add Stripe integration to enable payment features.");
+      }
+      return;
+    }
 
     log("Setting up managed webhook...");
     const webhookBaseUrl = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
