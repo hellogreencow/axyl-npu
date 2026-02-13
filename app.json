@@ -11,6 +11,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.jarvis.ai",
+      "deploymentTarget": "15.0",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Axyl needs access to your photo library to save generated images.",
         "NSPhotoLibraryAddUsageDescription": "Axyl needs permission to save images to your photo library.",

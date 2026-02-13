@@ -25,7 +25,7 @@ function setupCors(app: express.Application) {
     }
 
     if (process.env.REPLIT_DOMAINS) {
-      process.env.REPLIT_DOMAINS.split(",").forEach((d) => {
+      process.env.REPLIT_DOMAINS.split(",").forEach((d: string) => {
         origins.add(`https://${d.trim()}`);
       });
     }
@@ -232,7 +232,7 @@ function configureExpoAndLanding(app: express.Application) {
   });
 
   app.get("/api/auth/wallet-session/:sessionId", (req: Request, res: Response) => {
-    const { sessionId } = req.params;
+    const sessionId = req.params.sessionId as string;
     const session = walletSessions.get(sessionId);
     if (!session) {
       return res.json({ found: false });
@@ -305,7 +305,7 @@ async function initStripe() {
 
   try {
     log("Initializing Stripe schema...");
-    await runMigrations({ databaseUrl, schema: "stripe" });
+    await runMigrations({ databaseUrl, schema: "stripe" } as any);
     log("Stripe schema ready");
 
     const stripeSync = await getStripeSync();

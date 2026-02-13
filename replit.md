@@ -106,3 +106,24 @@ Think first principles. Testing at every phase, every line of code. King of syst
 
 ### Other Integrations
 - **Resend**: For sending password reset emails.
+
+## iOS Build & TestFlight Deployment
+
+### Build Configuration
+- **eas.json**: Defines development, preview, and production build profiles.
+- **.easignore**: Excludes server templates, logs, caches, and other non-mobile files from EAS builds.
+- **Deployment target**: iOS 15.0 minimum (set in app.json `ios.deploymentTarget`).
+- **Encryption**: `usesNonExemptEncryption: false` set to skip export compliance on TestFlight uploads.
+
+### Known Build Pitfalls & Solutions
+1. **Stripe merchantIdentifier**: The `@stripe/stripe-react-native` plugin REQUIRES a `merchantIdentifier` field or it crashes during prebuild. Use `"merchantIdentifier": []` (empty array) to satisfy the plugin without adding Apple Pay entitlements. A string value like `"merchant.com.example"` will add `com.apple.developer.in-app-payments` entitlement which requires the Apple Pay capability enabled in the provisioning profile.
+2. **Swift version**: The `ios/FoundationModelsModule` podspec must use Swift 5.9, NOT Swift 6.0. Swift 6.0 enables full strict concurrency checking by default which conflicts with ExpoModulesCore's closure-based module definition patterns. Keep at 5.9 until ExpoModulesCore officially supports Swift 6.0.
+3. **FoundationModelsModule concurrency**: All async FoundationModels logic must live in a static helper enum (not instance methods on the Module class) to avoid `self` capture issues in async closures.
+4. **Config plugins**: Do NOT add native SDK plugins (like `expo-camera`, `expo-media-library`) to the plugins array unless they specifically need config generation. Permissions should go in `ios.infoPlist` instead. Adding unnecessary config plugins can cause compilation failures when the plugin generates incompatible native code.
+5. **Apple Developer 403 errors**: Intermittent "Unable to find team" errors from Apple's API are transient. Switching browsers or retrying usually resolves them. Not a code issue.
+
+### FoundationModelsModule (ios/FoundationModelsModule/)
+- Local Expo module for Apple's on-device AI (iOS 26+).
+- Uses `#if canImport(FoundationModels)` for conditional compilation — compiles cleanly on older SDKs.
+- NOT included in git (ios/ is gitignored) but IS picked up by EAS builds from disk.
+- Provides: `isAvailable()`, `getAvailability()`, `generateText()`, `generateWithTools()`, `chat()`.
