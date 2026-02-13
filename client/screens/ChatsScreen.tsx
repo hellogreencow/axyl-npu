@@ -58,7 +58,7 @@ export default function ChatsScreen() {
   const regularConversations = conversations?.filter((c) => !c.isPinned) || [];
   const sortedConversations = [...pinnedConversations, ...regularConversations];
 
-  if (isLoading) {
+  if (isLoading && !(conversations as Conversation[] | undefined)?.length) {
     return (
       <View style={[styles.container, { backgroundColor: theme.backgroundRoot, paddingTop: headerHeight }]}>
         <LoadingState message="Loading conversations..." />

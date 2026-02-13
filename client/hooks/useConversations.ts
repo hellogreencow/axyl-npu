@@ -16,6 +16,8 @@ export function useConversations() {
       return res.json();
     },
     enabled: !!userId,
+    staleTime: 1000 * 60 * 2,
+    placeholderData: (prev) => prev,
   });
 }
 

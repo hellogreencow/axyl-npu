@@ -1,9 +1,7 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import type { Persister, PersistedClient } from "@tanstack/react-query-persist-client";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-/**
- * Gets the base URL for the Express API server (e.g., "http://localhost:3000")
- * @returns {string} The API base URL
- */
 export function getApiUrl(): string {
   let host = process.env.EXPO_PUBLIC_DOMAIN;
 
@@ -13,7 +11,6 @@ export function getApiUrl(): string {
 
   let url = new URL(`https://${host}`);
 
-  // Remove trailing slash to avoid double-slash issues
   return url.href.replace(/\/$/, "");
 }
 
@@ -70,7 +67,8 @@ export const queryClient = new QueryClient({
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
-      staleTime: Infinity,
+      staleTime: 1000 * 60 * 5,
+      gcTime: 1000 * 60 * 60 * 24,
       retry: false,
     },
     mutations: {
@@ -78,3 +76,29 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+const CACHE_KEY = "AXYL_QUERY_CACHE";
+let throttleTimer: ReturnType<typeof setTimeout> | null = null;
+
+export const asyncStoragePersister: Persister = {
+  persistClient: async (client: PersistedClient) => {
+    if (throttleTimer) return;
+    throttleTimer = setTimeout(() => { throttleTimer = null; }, 1000);
+    try {
+      await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(client));
+    } catch {}
+  },
+  restoreClient: async () => {
+    try {
+      const data = await AsyncStorage.getItem(CACHE_KEY);
+      return data ? (JSON.parse(data) as PersistedClient) : undefined;
+    } catch {
+      return undefined;
+    }
+  },
+  removeClient: async () => {
+    try {
+      await AsyncStorage.removeItem(CACHE_KEY);
+    } catch {}
+  },
+};
