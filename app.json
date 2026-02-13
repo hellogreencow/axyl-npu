@@ -47,13 +47,7 @@
       ],
       "expo-web-browser",
       "expo-font",
-      [
-        "@stripe/stripe-react-native",
-        {
-          "merchantIdentifier": "merchant.com.jarvis.ai",
-          "enableGooglePay": false
-        }
-      ],
+      "@stripe/stripe-react-native",
       "expo-apple-authentication"
     ],
     "experiments": {
