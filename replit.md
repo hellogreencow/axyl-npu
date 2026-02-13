@@ -51,6 +51,9 @@ Preferred communication style: Simple, everyday language.
     - Memories are categorized (personality, preference, fact, etc.) and ranked by strength and recency.
     - Supports memory consolidation and local model integration.
 - **Local AI Models**: Supports downloading and running local GGUF models (e.g., Qwen, Llama, Gemma, Phi-3) for offline capability, requiring a development build with native modules.
+- **Local Model Guards**: Both LocalModelsScreen and MainChatScreen check llama.rn availability before attempting to load models. Shows informative warnings and offers cloud model fallback when native module is unavailable.
+- **ChatGPT Import**: `POST /api/import-chatgpt` with robust error handling: 50MB file size warning, 5-minute timeout, per-conversation error isolation, multimodal content support for newer export formats.
+- **Admin Seed**: Admin account (username: "oli") is automatically seeded with `isAdmin: true`, unlimited subscription tier, and 999999 credits on server startup. Works for both new and existing accounts.
 
 ### Database Schema
 - `conversations`: Stores chat sessions.
@@ -115,6 +118,11 @@ Think first principles. Testing at every phase, every line of code. King of syst
 - **Deployment target**: iOS 15.0 minimum (set in app.json `ios.deploymentTarget`).
 - **Encryption**: `usesNonExemptEncryption: false` set to skip export compliance on TestFlight uploads.
 
+### EAS Build with Local Models (llama.rn)
+- **app.config.js**: Conditionally adds `llama.rn` and `expo-build-properties` plugins only during EAS builds (when `EAS_BUILD=true`). This prevents the dev server from crashing since `llama.rn` isn't installed as a node module locally.
+- **To enable local models in a build**: Run `npm install llama.rn` before `eas build`. The `app.config.js` will automatically include the plugin config.
+- **Plugin config**: `llama.rn` with `enableEntitlements: true`, `entitlementsProfile: "production"`, `forceCxx20: true`.
+
 ### Known Build Pitfalls & Solutions
 1. **Stripe merchantIdentifier**: The `@stripe/stripe-react-native` plugin REQUIRES a `merchantIdentifier` field or it crashes during prebuild. Use `"merchantIdentifier": []` (empty array) to satisfy the plugin without adding Apple Pay entitlements. A string value like `"merchant.com.example"` will add `com.apple.developer.in-app-payments` entitlement which requires the Apple Pay capability enabled in the provisioning profile.
 2. **Swift version**: The `ios/FoundationModelsModule` podspec must use Swift 5.9, NOT Swift 6.0. Swift 6.0 enables full strict concurrency checking by default which conflicts with ExpoModulesCore's closure-based module definition patterns. Keep at 5.9 until ExpoModulesCore officially supports Swift 6.0.
@@ -127,3 +135,5 @@ Think first principles. Testing at every phase, every line of code. King of syst
 - Uses `#if canImport(FoundationModels)` for conditional compilation — compiles cleanly on older SDKs.
 - NOT included in git (ios/ is gitignored) but IS picked up by EAS builds from disk.
 - Provides: `isAvailable()`, `getAvailability()`, `generateText()`, `generateWithTools()`, `chat()`.
+- **Multi-turn conversations**: The `chat()` function uses `LanguageModelSession` to maintain conversation history across multiple `respond(to:)` calls, properly supporting back-and-forth conversations instead of just sending the last message.
+- **Client integration**: `client/lib/appleFoundationModels.ts` handles lazy module loading, availability checks, and graceful fallbacks when the module is unavailable.
