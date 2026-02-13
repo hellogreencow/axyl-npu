@@ -119,8 +119,8 @@ Think first principles. Testing at every phase, every line of code. King of syst
 - **Encryption**: `usesNonExemptEncryption: false` set to skip export compliance on TestFlight uploads.
 
 ### EAS Build with Local Models (llama.rn)
-- **app.config.js**: Conditionally adds `llama.rn` and `expo-build-properties` plugins only during EAS builds (when `EAS_BUILD=true`). This prevents the dev server from crashing since `llama.rn` isn't installed as a node module locally.
-- **To enable local models in a build**: Run `npm install llama.rn` before `eas build`. The `app.config.js` will automatically include the plugin config.
+- **No app.config.js**: The project uses only `app.json` (static config) to avoid EAS "Cannot automatically write to dynamic config" errors. Dynamic config files prevent EAS from injecting required build fields.
+- **scripts/eas-prebuild.sh**: Shell script that adds `llama.rn` and `expo-build-properties` plugins to `app.json` before the EAS build. Run manually before `eas build` if you need local models: `bash scripts/eas-prebuild.sh && npm install llama.rn && eas build`.
 - **Plugin config**: `llama.rn` with `enableEntitlements: true`, `entitlementsProfile: "production"`, `forceCxx20: true`.
 
 ### Known Build Pitfalls & Solutions
