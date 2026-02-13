@@ -797,7 +797,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
     try {
       const conversationId = parseInt(req.params.id as string);
-      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, webSearchEnabled, userId, attachments, skipAI, role, customSystemPrompt } = req.body;
+      const { content, model = "meta-llama/llama-3.3-70b-instruct", imageModel, videoModel, webSearchEnabled, userId, attachments, skipAI, role, customSystemPrompt } = req.body;
 
       // Direct message insertion (used for adding assistant messages without AI)
       if (skipAI) {
@@ -1243,7 +1243,7 @@ ${context}`;
               const tier = SUBSCRIPTION_TIERS.find(t => t.name === userCreditRecord.subscriptionTier);
               if (!tier?.hasVideoAccess && !userIsAdmin) {
                 fullResponse = "Video generation requires a Creator subscription ($49.99/mo) or higher. Upgrade in Settings to unlock this feature.";
-              } else if (process.env.XAI_API_KEY) {
+              } else if (videoModel === "x-ai/grok-imagine-video" && process.env.XAI_API_KEY) {
                 try {
                   const xaiVideoResponse = await fetch("https://api.x.ai/v1/videos/generations", {
                     method: "POST",
@@ -1343,9 +1343,7 @@ ${context}`;
                   console.error("Grok video generation error:", videoError);
                   fullResponse = "Sorry, there was an error generating the video. Please try again.";
                 }
-              } else if (!process.env.GOOGLE_API_KEY) {
-                fullResponse = "Video generation is temporarily unavailable. Please try again later.";
-              } else {
+              } else if (videoModel === "google/veo-3.1" && process.env.GOOGLE_API_KEY) {
                 try {
                   const veoBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
                   const duration = Math.min(8, Math.max(4, Math.round(toolArgs.duration || 8)));
@@ -1456,6 +1454,8 @@ ${context}`;
                   console.error("Video generation error:", videoError);
                   fullResponse = "Sorry, there was an error generating the video. Please try again.";
                 }
+              } else {
+                fullResponse = "Video generation is temporarily unavailable. Please try again later.";
               }
             }
           }
