@@ -23,7 +23,9 @@ Preferred communication style: Simple, everyday language.
     - **Authentication UI**: Text-based, minimal styling onboarding, login, and registration screens. Supports username/password, Apple Sign In (iOS), and MetaMask wallet login.
     - **Image Generation UI**: Supports various aspect ratios and saving.
     - **Video Generation**: In-chat only (via AI tool calling), renders inline video player using expo-video. No separate screen.
-    - **MessageBubble Rendering**: Parses markdown images `![alt](url)`, video links `[Video](url)`, and code blocks with syntax display.
+    - **MessageBubble Rendering**: Parses markdown images `![alt](url)`, video links `[Video](url)`, price charts `[PriceChart](chart:base64)`, and code blocks with syntax display.
+    - **File Upload**: Action sheet (Photos/Files) via expo-image-picker and expo-document-picker. Image attachments show preview in input area and are sent to vision-capable models via OpenRouter's image_url format.
+    - **Price Charts**: Inline SVG line charts for stocks/crypto rendered via react-native-svg. Data from CoinGecko (crypto) and Yahoo Finance (stocks).
     - **Memory Management UI**: Displays strength indicators, source badges, and tags.
 
 ### Backend Architecture
@@ -37,7 +39,7 @@ Preferred communication style: Simple, everyday language.
 - **Shared Schema**: Database schemas in `shared/schema.ts` for type safety.
 - **Component Architecture**: Themed components (ThemedText, ThemedView).
 - **Error Handling**: ErrorBoundary component.
-- **AI Tool Calling**: AI automatically decides when to use `generate_image` or `web_search` based on context, without hardcoded pattern matching.
+- **AI Tool Calling**: AI automatically decides when to use `generate_image`, `web_search`, `generate_video`, or `get_price_chart` based on context, without hardcoded pattern matching.
 - **Model Reliability System**: All 342+ OpenRouter models work reliably through intelligent error handling:
     - **Tool parameter detection**: Models that don't support tools automatically retry without the tools parameter.
     - **Reasoning model extraction**: Responses from reasoning models (o1, o3-mini, QwQ) are extracted from reasoning fields with raw fetch fallback.
