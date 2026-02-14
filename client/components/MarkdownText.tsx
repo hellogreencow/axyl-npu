@@ -120,10 +120,49 @@ function VideoSkeleton({ width, height }: { width: number; height: number }) {
 }
 
 function InlineMediaImage({ uri, onPress }: { uri: string; onPress?: (url: string) => void }) {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const resolved = resolveUrl(uri);
+
+  const handleSaveImage = useCallback(async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      if (Platform.OS === "web") {
+        Linking.openURL(resolved);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setIsSaving(false);
+        return;
+      }
+
+      const { status } = await MediaLibrary.requestPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission needed", "Allow access to save images to your library.");
+        setIsSaving(false);
+        return;
+      }
+
+      const filename = `axyl_image_${Date.now()}.png`;
+      const fileUri = `${FileSystem.cacheDirectory}${filename}`;
+      if (resolved.startsWith("data:image")) {
+        const base64Data = resolved.split(",")[1];
+        await FileSystem.writeAsStringAsync(fileUri, base64Data, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+      } else {
+        await FileSystem.downloadAsync(resolved, fileUri);
+      }
+      await MediaLibrary.saveToLibraryAsync(fileUri);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      console.error("Save image error:", err);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [resolved, isSaving]);
 
   if (hasError) {
     return (
@@ -139,24 +178,40 @@ function InlineMediaImage({ uri, onPress }: { uri: string; onPress?: (url: strin
   }
 
   return (
-    <Pressable
-      onPress={() => onPress?.(resolved)}
-      style={[styles.imageContainer, { width: mediaMaxWidth, height: mediaHeight, overflow: "hidden", borderRadius: BorderRadius.md }]}
-    >
-      {!isLoaded ? (
-        <View style={StyleSheet.absoluteFill}>
-          <SkeletonLoader width={mediaMaxWidth} height={mediaHeight} />
-        </View>
+    <View style={{ marginVertical: Spacing.sm }}>
+      <Pressable
+        onPress={() => onPress?.(resolved)}
+        style={[styles.imageContainer, { width: mediaMaxWidth, height: mediaHeight, overflow: "hidden", borderRadius: BorderRadius.md }]}
+      >
+        {!isLoaded ? (
+          <View style={StyleSheet.absoluteFill}>
+            <SkeletonLoader width={mediaMaxWidth} height={mediaHeight} />
+          </View>
+        ) : null}
+        <Image
+          source={{ uri: resolved }}
+          style={{ width: mediaMaxWidth, height: mediaHeight, borderRadius: BorderRadius.md }}
+          contentFit="cover"
+          transition={300}
+          onLoad={() => setIsLoaded(true)}
+          onError={() => setHasError(true)}
+        />
+      </Pressable>
+      {isLoaded ? (
+        <Pressable
+          onPress={handleSaveImage}
+          style={[
+            videoSaveStyles.button,
+            { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.05)" },
+          ]}
+        >
+          <Feather name={isSaving ? "loader" : "download"} size={14} color={theme.textSecondary} />
+          <Text style={[videoSaveStyles.text, { color: theme.textSecondary }]}>
+            {isSaving ? "Saving..." : "Save image"}
+          </Text>
+        </Pressable>
       ) : null}
-      <Image
-        source={{ uri: resolved }}
-        style={{ width: mediaMaxWidth, height: mediaHeight, borderRadius: BorderRadius.md }}
-        contentFit="cover"
-        transition={300}
-        onLoad={() => setIsLoaded(true)}
-        onError={() => setHasError(true)}
-      />
-    </Pressable>
+    </View>
   );
 }
 
