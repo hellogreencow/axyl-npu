@@ -152,6 +152,10 @@ export default function MainChatScreen() {
     transform: [{ translateY: keyboardHeight.value }],
   }));
 
+  const listBottomStyle = useAnimatedStyle(() => ({
+    marginBottom: Math.abs(keyboardHeight.value),
+  }));
+
   const scrollRef = useRef<() => void>(() => {});
 
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
@@ -839,7 +843,7 @@ export default function MainChatScreen() {
         data={messages}
         renderItem={renderMessage}
         keyExtractor={(item: Message) => item.id.toString()}
-        style={styles.keyboardView}
+        style={[styles.keyboardView, listBottomStyle]}
         contentContainerStyle={[
           styles.messagesList,
           { paddingTop: totalHeaderHeight + Spacing.xl + Spacing.md, paddingBottom: insets.bottom + 80 + Spacing.md },
