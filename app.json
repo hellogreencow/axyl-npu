@@ -66,23 +66,7 @@
           "enableGooglePay": false
         }
       ],
-      "expo-apple-authentication",
-      [
-        "llama.rn",
-        {
-          "enableEntitlements": true,
-          "entitlementsProfile": "production",
-          "forceCxx20": true
-        }
-      ],
-      [
-        "expo-build-properties",
-        {
-          "ios": {
-            "deploymentTarget": "15.0"
-          }
-        }
-      ]
+      "expo-apple-authentication"
     ],
     "experiments": {
       "reactCompiler": true

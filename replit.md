@@ -120,7 +120,8 @@ Think first principles. Testing at every phase, every line of code. King of syst
 
 ### EAS Build with Local Models (llama.rn)
 - **No app.config.js**: The project uses only `app.json` (static config) to avoid EAS "Cannot automatically write to dynamic config" errors. Dynamic config files prevent EAS from injecting required build fields.
-- **scripts/eas-prebuild.sh**: Shell script that adds `llama.rn` and `expo-build-properties` plugins to `app.json` before the EAS build. Run manually before `eas build` if you need local models: `bash scripts/eas-prebuild.sh && npm install llama.rn && eas build`.
+- **llama.rn NOT in app.json**: The `llama.rn` and `expo-build-properties` plugins must NOT be in app.json because the package is not installed in node_modules (it's a native module only needed at build time). Having it in app.json crashes the Expo dev server with "Failed to resolve plugin for module llama.rn".
+- **scripts/eas-prebuild.sh**: Shell script that adds `llama.rn` and `expo-build-properties` plugins to `app.json` temporarily before the EAS build. Run manually before `eas build` if you need local models: `bash scripts/eas-prebuild.sh && npm install llama.rn && eas build`.
 - **Plugin config**: `llama.rn` with `enableEntitlements: true`, `entitlementsProfile: "production"`, `forceCxx20: true`.
 
 ### Known Build Pitfalls & Solutions
