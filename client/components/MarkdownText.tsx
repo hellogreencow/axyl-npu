@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from "react";
-import { Text, View, StyleSheet, Linking, TextStyle, Pressable, ScrollView, Dimensions } from "react-native";
+import { Text, View, StyleSheet, Linking, TextStyle, Pressable, ScrollView, Dimensions, Platform, Alert } from "react-native";
 import { Image } from "expo-image";
 import Animated, {
   useSharedValue,
@@ -13,6 +13,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
+import * as FileSystem from "expo-file-system";
+import * as MediaLibrary from "expo-media-library";
 import { useVideoPlayer, VideoView } from "expo-video";
 import Svg, { Path, Line, Circle, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { useTheme } from "@/hooks/useTheme";
@@ -166,9 +168,10 @@ function isVideoLink(url: string): boolean {
 }
 
 function InlineVideoPlayer({ uri }: { uri: string }) {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const resolved = resolveUrl(uri);
 
   const player = useVideoPlayer(resolved, (p) => {
@@ -194,6 +197,38 @@ function InlineVideoPlayer({ uri }: { uri: string }) {
     player.replace({ uri: resolved });
   }, [player, resolved]);
 
+  const handleSaveVideo = useCallback(async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      if (Platform.OS === "web") {
+        Linking.openURL(resolved);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setIsSaving(false);
+        return;
+      }
+
+      const { status } = await MediaLibrary.requestPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission needed", "Allow access to save videos to your library.");
+        setIsSaving(false);
+        return;
+      }
+
+      const filename = `axyl_video_${Date.now()}.mp4`;
+      const fileUri = `${FileSystem.cacheDirectory}${filename}`;
+      const download = await FileSystem.downloadAsync(resolved, fileUri);
+
+      await MediaLibrary.saveToLibraryAsync(download.uri);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      console.error("Save video error:", err);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [resolved, isSaving]);
+
   if (hasError) {
     return (
       <View style={[skeletonStyles.errorBox, { width: mediaMaxWidth, height: videoHeight, backgroundColor: theme.backgroundSecondary }]}>
@@ -209,24 +244,56 @@ function InlineVideoPlayer({ uri }: { uri: string }) {
   }
 
   return (
-    <View style={{ width: mediaMaxWidth, height: videoHeight, marginVertical: Spacing.sm }}>
-      {isLoading ? (
-        <View style={StyleSheet.absoluteFill}>
-          <VideoSkeleton width={mediaMaxWidth} height={videoHeight} />
-        </View>
+    <View style={{ width: mediaMaxWidth, marginVertical: Spacing.sm }}>
+      <View style={{ width: mediaMaxWidth, height: videoHeight }}>
+        {isLoading ? (
+          <View style={StyleSheet.absoluteFill}>
+            <VideoSkeleton width={mediaMaxWidth} height={videoHeight} />
+          </View>
+        ) : null}
+        <VideoView
+          player={player}
+          style={[
+            { width: mediaMaxWidth, height: videoHeight, borderRadius: BorderRadius.md },
+            isLoading ? { opacity: 0, position: "absolute" } : undefined,
+          ]}
+          allowsFullscreen
+          allowsPictureInPicture
+        />
+      </View>
+      {!isLoading ? (
+        <Pressable
+          onPress={handleSaveVideo}
+          style={[
+            videoSaveStyles.button,
+            { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.05)" },
+          ]}
+        >
+          <Feather name={isSaving ? "loader" : "download"} size={14} color={theme.textSecondary} />
+          <Text style={[videoSaveStyles.text, { color: theme.textSecondary }]}>
+            {isSaving ? "Saving..." : "Save video"}
+          </Text>
+        </Pressable>
       ) : null}
-      <VideoView
-        player={player}
-        style={[
-          { width: mediaMaxWidth, height: videoHeight, borderRadius: BorderRadius.md },
-          isLoading ? { opacity: 0, position: "absolute" } : undefined,
-        ]}
-        allowsFullscreen
-        allowsPictureInPicture
-      />
     </View>
   );
 }
+
+const videoSaveStyles = StyleSheet.create({
+  button: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  text: {
+    fontSize: 13,
+  },
+});
 
 function SourceCards({ sources }: { sources: Array<{ title: string; url: string; source: string; image?: string; time?: string }> }) {
   const { theme, isDark } = useTheme();
