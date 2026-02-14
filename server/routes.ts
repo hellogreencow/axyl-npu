@@ -1224,7 +1224,7 @@ ${memoryContext}`;
                   "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                  model: "grok-2-image-1212",
+                  model: "grok-2-image",
                   prompt: toolArgs.prompt,
                   n: 1,
                   size: "1024x1024",
@@ -1245,11 +1245,11 @@ ${memoryContext}`;
                 fullResponse = "I couldn't generate the image. Please try again.";
               }
             } else {
-              const userApiKey = process.env.OPENROUTER_API_KEY;
+              const userApiKey = process.env.OPENROUTER_API_KEY || process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY;
               if (!userApiKey) {
                 fullResponse = "Image generation requires an OpenRouter API key. Please add one in Settings.";
               } else {
-                const imageResponse = await fetch("https://openrouter.ai/api/v1/responses", {
+                const imageResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
                   method: "POST",
                   headers: {
                     "Authorization": `Bearer ${userApiKey}`,
@@ -1257,32 +1257,20 @@ ${memoryContext}`;
                   },
                   body: JSON.stringify({
                     model: selectedImageModel,
-                    input: toolArgs.prompt,
-                    modalities: ["text", "image"],
+                    messages: [{ role: "user", content: toolArgs.prompt }],
+                    modalities: ["image", "text"],
                   }),
                 });
 
                 if (imageResponse.ok) {
-                  const data = await imageResponse.json() as {
-                    output?: Array<{ 
-                      type?: string;
-                      result?: string;
-                      content?: Array<{ type: string; text?: string }>;
-                    }>;
-                  };
-                  if (data.output) {
-                    for (const item of data.output) {
-                      if (item.type === "image_generation_call" && item.result) {
-                        imageUrl = item.result.startsWith("data:") ? saveBase64Image(item.result) : item.result;
-                      }
-                      if (item.content) {
-                        for (const part of item.content) {
-                          if (part.type === "output_text" && part.text) {
-                            fullResponse = part.text;
-                          }
-                        }
-                      }
-                    }
+                  const data = await imageResponse.json() as any;
+                  const img = data.choices?.[0]?.message?.images?.[0];
+                  if (img) {
+                    const raw = typeof img === "string" ? img : img.image_url?.url || img.url || "";
+                    imageUrl = raw.startsWith("data:") ? saveBase64Image(raw) : raw;
+                  }
+                  if (data.choices?.[0]?.message?.content) {
+                    fullResponse = data.choices[0].message.content;
                   }
                   if (!fullResponse) fullResponse = "Here's the image I created for you.";
                 } else {
@@ -2291,7 +2279,7 @@ ${msgs.join("\n---\n")}`;
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model: "grok-2-image-1212",
+            model: "grok-2-image",
             prompt,
             n: 1,
             size: "1024x1024",
@@ -2326,7 +2314,6 @@ ${msgs.join("\n---\n")}`;
         "google/gemini-3-pro-image",
         "openai/gpt-5-image",
         "openai/gpt-5-image-mini",
-        "openai/gpt-image-1",
       ];
 
       const isMultimodal = multimodalModels.some(m => model.startsWith(m));
@@ -2335,7 +2322,7 @@ ${msgs.join("\n---\n")}`;
       let textResponse = "";
 
       if (isMultimodal) {
-        const response = await fetch("https://openrouter.ai/api/v1/responses", {
+        const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
           headers: {
             "Authorization": `Bearer ${apiKey}`,
@@ -2343,8 +2330,8 @@ ${msgs.join("\n---\n")}`;
           },
           body: JSON.stringify({
             model,
-            input: prompt,
-            modalities: ["text", "image"],
+            messages: [{ role: "user", content: prompt }],
+            modalities: ["image", "text"],
           }),
         });
 
@@ -2355,21 +2342,13 @@ ${msgs.join("\n---\n")}`;
         }
 
         const data = await response.json() as any;
-        textResponse = data.output_text || "";
-
-        if (data.output) {
-          for (const item of data.output) {
-            if (item.type === "image_generation_call" && item.result) {
-              imageUrl = item.result.startsWith("data:") ? saveBase64Image(item.result) : item.result;
-            }
-            if (item.content) {
-              for (const part of item.content) {
-                if (part.type === "output_text" && part.text) {
-                  textResponse = part.text;
-                }
-              }
-            }
-          }
+        const img = data.choices?.[0]?.message?.images?.[0];
+        if (img) {
+          const raw = typeof img === "string" ? img : img.image_url?.url || img.url || "";
+          imageUrl = raw.startsWith("data:") ? saveBase64Image(raw) : raw;
+        }
+        if (data.choices?.[0]?.message?.content) {
+          textResponse = data.choices[0].message.content;
         }
       } else {
         const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -2418,11 +2397,12 @@ ${msgs.join("\n---\n")}`;
   app.get("/api/image-models", async (req: Request, res: Response) => {
     const imageModels = [
       { id: "google/gemini-2.5-flash-image", name: "Nano Banana", provider: "Google", description: "Ultra-fast image generation", hot: true },
-      { id: "openai/gpt-image-1", name: "GPT Image", provider: "OpenAI", description: "OpenAI's image model", hot: true },
-      { id: "black-forest-labs/flux-1.1-pro", name: "FLUX Pro", provider: "Black Forest Labs", description: "High-quality artistic images" },
+      { id: "openai/gpt-5-image", name: "GPT-5 Image", provider: "OpenAI", description: "Best quality image generation with excellent text rendering", hot: true },
+      { id: "openai/gpt-5-image-mini", name: "GPT-5 Image Mini", provider: "OpenAI", description: "Fast, cost-effective image generation" },
+      { id: "google/gemini-3-pro-image", name: "Nano Banana Pro", provider: "Google", description: "Advanced image generation with identity preservation" },
+      { id: "x-ai/grok-2-image", name: "Grok Aurora", provider: "xAI", description: "Photorealistic images with great text rendering", hot: true },
       { id: "black-forest-labs/flux-schnell", name: "FLUX Fast", provider: "Black Forest Labs", description: "Fast image generation" },
-      { id: "stability/stable-diffusion-3", name: "Stable Diffusion 3", provider: "Stability AI", description: "Open-source image generation" },
-      { id: "x-ai/grok-2-image", name: "Grok Aurora", provider: "xAI", description: "xAI's Aurora image model - photorealistic with great text rendering", hot: true },
+      { id: "black-forest-labs/flux-1.1-pro", name: "FLUX Pro", provider: "Black Forest Labs", description: "High-quality artistic images" },
     ];
     res.json(imageModels);
   });
