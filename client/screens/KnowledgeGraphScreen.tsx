@@ -1,13 +1,22 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
   View,
   StyleSheet,
   Dimensions,
   ActivityIndicator,
   Pressable,
-  ScrollView,
+  Platform,
 } from "react-native";
-import Svg, { Circle, Line, Text as SvgText, G, Defs, RadialGradient, Stop, Rect } from "react-native-svg";
+import Svg, {
+  Circle,
+  Line,
+  Text as SvgText,
+  G,
+  Defs,
+  RadialGradient,
+  Stop,
+  LinearGradient,
+} from "react-native-svg";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -15,7 +24,12 @@ import Animated, {
   withRepeat,
   withSequence,
   Easing,
+  runOnJS,
 } from "react-native-reanimated";
+import {
+  Gesture,
+  GestureDetector,
+} from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useQuery } from "@tanstack/react-query";
@@ -29,10 +43,6 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
-const GRAPH_WIDTH = SCREEN_WIDTH;
-const GRAPH_HEIGHT = SCREEN_HEIGHT * 0.65;
-const CENTER_X = GRAPH_WIDTH / 2;
-const CENTER_Y = GRAPH_HEIGHT / 2;
 
 interface GraphNode {
   id: string;
@@ -42,10 +52,6 @@ interface GraphNode {
   color: string;
   category?: string;
   strength?: number;
-  x?: number;
-  y?: number;
-  vx?: number;
-  vy?: number;
 }
 
 interface GraphEdge {
@@ -65,263 +71,176 @@ interface GraphData {
   };
 }
 
-interface PositionedNode extends GraphNode {
+interface Node3D extends GraphNode {
   x: number;
   y: number;
-  vx: number;
-  vy: number;
+  z: number;
 }
 
-function getThemedNodeColor(node: GraphNode, primaryAccent: string): string {
-  return primaryAccent;
+interface ProjectedNode extends Node3D {
+  px: number;
+  py: number;
+  scale: number;
+  depthOpacity: number;
 }
 
-function getNodeAlpha(node: GraphNode, index: number): number {
-  switch (node.type) {
-    case "user":
-      return 1;
-    case "category":
-      return 0.7 + (index % 3) * 0.1;
-    case "memory":
-      return 0.4 + (index % 5) * 0.06;
-    case "tag":
-      return 0.3 + (index % 4) * 0.05;
-    default:
-      return 0.5;
-  }
-}
+const FOCAL_LENGTH = 600;
+const WORLD_RADIUS = 200;
 
-function layoutGraph(data: GraphData): PositionedNode[] {
+function layout3D(data: GraphData): Node3D[] {
   if (!data.nodes.length) return [];
 
-  const nodes: PositionedNode[] = data.nodes.map((node) => ({
-    ...node,
-    x: 0,
-    y: 0,
-    vx: 0,
-    vy: 0,
-  }));
+  const nodes: Node3D[] = [];
+  const nodeMap = new Map<string, Node3D>();
 
-  const nodeMap = new Map<string, PositionedNode>();
-  nodes.forEach((n) => nodeMap.set(n.id, n));
-
-  const userNode = nodes.find((n) => n.type === "user");
+  const userNode = data.nodes.find(n => n.type === "user");
   if (userNode) {
-    userNode.x = CENTER_X;
-    userNode.y = CENTER_Y;
+    const n3d: Node3D = { ...userNode, x: 0, y: 0, z: 0 };
+    nodes.push(n3d);
+    nodeMap.set(n3d.id, n3d);
   }
 
-  const categoryNodes = nodes.filter((n) => n.type === "category");
-  const catRadius = Math.min(GRAPH_WIDTH, GRAPH_HEIGHT) * 0.28;
+  const categoryNodes = data.nodes.filter(n => n.type === "category");
+  const catRadius = WORLD_RADIUS * 0.55;
   categoryNodes.forEach((cat, i) => {
-    const angle = (i / Math.max(categoryNodes.length, 1)) * Math.PI * 2 - Math.PI / 2;
-    cat.x = CENTER_X + Math.cos(angle) * catRadius;
-    cat.y = CENTER_Y + Math.sin(angle) * catRadius;
+    const phi = (i / Math.max(categoryNodes.length, 1)) * Math.PI * 2;
+    const theta = Math.PI / 2 + (Math.random() - 0.5) * 0.6;
+    const n3d: Node3D = {
+      ...cat,
+      x: Math.cos(phi) * Math.sin(theta) * catRadius,
+      y: Math.cos(theta) * catRadius * 0.5,
+      z: Math.sin(phi) * Math.sin(theta) * catRadius,
+    };
+    nodes.push(n3d);
+    nodeMap.set(n3d.id, n3d);
   });
 
-  const memoryNodes = nodes.filter((n) => n.type === "memory");
-  const catMemMap = new Map<string, PositionedNode[]>();
+  const catMemMap = new Map<string, string[]>();
   for (const edge of data.edges) {
     if (edge.type === "contains") {
-      const mem = nodeMap.get(edge.target);
-      if (mem) {
-        if (!catMemMap.has(edge.source)) catMemMap.set(edge.source, []);
-        catMemMap.get(edge.source)!.push(mem);
-      }
+      if (!catMemMap.has(edge.source)) catMemMap.set(edge.source, []);
+      catMemMap.get(edge.source)!.push(edge.target);
     }
   }
 
-  for (const [catId, mems] of catMemMap) {
-    const cat = nodeMap.get(catId);
-    if (!cat) continue;
-    const memRadius = 40 + mems.length * 8;
-    mems.forEach((mem, i) => {
-      const angle = (i / Math.max(mems.length, 1)) * Math.PI * 2 - Math.PI / 2;
-      const jitter = (Math.random() - 0.5) * 10;
-      mem.x = cat.x + Math.cos(angle) * (memRadius + jitter);
-      mem.y = cat.y + Math.sin(angle) * (memRadius + jitter);
-    });
+  const memoryNodes = data.nodes.filter(n => n.type === "memory");
+  for (const mem of memoryNodes) {
+    let parentCat: Node3D | undefined;
+    for (const [catId, memIds] of catMemMap) {
+      if (memIds.includes(mem.id)) {
+        parentCat = nodeMap.get(catId);
+        break;
+      }
+    }
+
+    const spread = 40 + Math.random() * 30;
+    const phi = Math.random() * Math.PI * 2;
+    const theta = Math.random() * Math.PI;
+    const ox = Math.cos(phi) * Math.sin(theta) * spread;
+    const oy = Math.cos(theta) * spread * 0.6;
+    const oz = Math.sin(phi) * Math.sin(theta) * spread;
+
+    const n3d: Node3D = {
+      ...mem,
+      x: (parentCat?.x || 0) + ox,
+      y: (parentCat?.y || 0) + oy,
+      z: (parentCat?.z || 0) + oz,
+    };
+    nodes.push(n3d);
+    nodeMap.set(n3d.id, n3d);
   }
 
-  const unpositionedMems = memoryNodes.filter((m) => m.x === 0 && m.y === 0);
-  unpositionedMems.forEach((mem, i) => {
-    const angle = (i / Math.max(unpositionedMems.length, 1)) * Math.PI * 2;
-    mem.x = CENTER_X + Math.cos(angle) * (catRadius + 60);
-    mem.y = CENTER_Y + Math.sin(angle) * (catRadius + 60);
-  });
-
-  const tagNodes = nodes.filter((n) => n.type === "tag");
-  const tagMemMap = new Map<string, PositionedNode[]>();
+  const tagMemMap = new Map<string, string[]>();
   for (const edge of data.edges) {
     if (edge.type === "tagged_with") {
-      const tag = nodeMap.get(edge.target);
-      const mem = nodeMap.get(edge.source);
-      if (tag && mem) {
-        if (!tagMemMap.has(tag.id)) tagMemMap.set(tag.id, []);
-        tagMemMap.get(tag.id)!.push(mem);
-      }
+      if (!tagMemMap.has(edge.target)) tagMemMap.set(edge.target, []);
+      tagMemMap.get(edge.target)!.push(edge.source);
     }
   }
 
-  for (const [tagId, connectedMems] of tagMemMap) {
-    const tag = nodeMap.get(tagId);
-    if (!tag || connectedMems.length === 0) continue;
-    let avgX = 0, avgY = 0;
-    connectedMems.forEach((m) => { avgX += m.x; avgY += m.y; });
-    avgX /= connectedMems.length;
-    avgY /= connectedMems.length;
-    const dirX = avgX - CENTER_X;
-    const dirY = avgY - CENTER_Y;
-    const dist = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
-    const pushDist = 25;
-    tag.x = avgX + (dirX / dist) * pushDist + (Math.random() - 0.5) * 15;
-    tag.y = avgY + (dirY / dist) * pushDist + (Math.random() - 0.5) * 15;
-  }
-
-  const unpositionedTags = tagNodes.filter((t) => t.x === 0 && t.y === 0);
-  unpositionedTags.forEach((tag, i) => {
-    const outerRadius = catRadius + 100;
-    const angle = (i / Math.max(unpositionedTags.length, 1)) * Math.PI * 2;
-    tag.x = CENTER_X + Math.cos(angle) * outerRadius;
-    tag.y = CENTER_Y + Math.sin(angle) * outerRadius;
-  });
-
-  for (let iter = 0; iter < 50; iter++) {
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const a = nodes[i];
-        const b = nodes[j];
-        let dx = b.x - a.x;
-        let dy = b.y - a.y;
-        let dist = Math.sqrt(dx * dx + dy * dy) || 1;
-        const minDist = (a.size + b.size) * 0.8 + 15;
-        if (dist < minDist) {
-          const force = (minDist - dist) / dist * 0.3;
-          const fx = dx * force;
-          const fy = dy * force;
-          if (a.type !== "user") { a.x -= fx; a.y -= fy; }
-          if (b.type !== "user") { b.x += fx; b.y += fy; }
-        }
-      }
+  const tagNodes = data.nodes.filter(n => n.type === "tag");
+  for (const tag of tagNodes) {
+    const connectedMemIds = tagMemMap.get(tag.id) || [];
+    let avgX = 0, avgY = 0, avgZ = 0, count = 0;
+    for (const memId of connectedMemIds) {
+      const m = nodeMap.get(memId);
+      if (m) { avgX += m.x; avgY += m.y; avgZ += m.z; count++; }
     }
+    if (count > 0) {
+      avgX /= count; avgY /= count; avgZ /= count;
+    }
+    const push = 20 + Math.random() * 15;
+    const phi = Math.random() * Math.PI * 2;
+    const n3d: Node3D = {
+      ...tag,
+      x: avgX + Math.cos(phi) * push,
+      y: avgY + (Math.random() - 0.5) * push,
+      z: avgZ + Math.sin(phi) * push,
+    };
+    nodes.push(n3d);
+    nodeMap.set(n3d.id, n3d);
   }
-
-  const padding = 30;
-  nodes.forEach((n) => {
-    n.x = Math.max(padding, Math.min(GRAPH_WIDTH - padding, n.x));
-    n.y = Math.max(padding, Math.min(GRAPH_HEIGHT - padding, n.y));
-  });
 
   return nodes;
 }
 
-const TOOLTIP_MAX_WIDTH = 140;
+function projectNode(
+  node: Node3D,
+  rotY: number,
+  rotX: number,
+  zoom: number,
+  panX: number,
+  panY: number,
+  cx: number,
+  cy: number,
+): ProjectedNode {
+  const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+  let rx = node.x * cosY - node.z * sinY;
+  let rz = node.x * sinY + node.z * cosY;
+  let ry = node.y;
 
-function truncateLabel(label: string, maxLen: number): string {
-  if (label.length <= maxLen) return label;
-  return label.slice(0, maxLen - 1) + "...";
-}
+  const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+  const ry2 = ry * cosX - rz * sinX;
+  const rz2 = ry * sinX + rz * cosX;
+  ry = ry2;
+  rz = rz2;
 
-function NodeTooltip({ node, theme, nx, ny, nodeSize }: { node: PositionedNode; theme: any; nx: number; ny: number; nodeSize: number }) {
-  const typeLabels: Record<string, string> = {
-    user: "You",
-    category: "Category",
-    memory: "Memory",
-    tag: "Tag",
-  };
-  const typeLabel = typeLabels[node.type] || node.type;
-  const label = truncateLabel(node.label, 40);
-  const strengthText = node.strength ? "|".repeat(Math.min(node.strength, 5)) : "";
-  const lines: string[] = [typeLabel, label];
-  if (strengthText) lines.push(strengthText);
-  if (node.category) lines.push(node.category);
+  const perspectiveDivisor = 1 + rz / (FOCAL_LENGTH * zoom);
+  const safeDiv = Math.max(perspectiveDivisor, 0.2);
+  const px = cx + (rx * zoom) / safeDiv + panX;
+  const py = cy + (ry * zoom) / safeDiv + panY;
+  const scale = zoom / safeDiv;
+  const depthOpacity = Math.max(0.15, Math.min(1, 1 - rz / (WORLD_RADIUS * 2)));
 
-  const lineHeight = 13;
-  const paddingH = 8;
-  const paddingV = 6;
-  const tooltipH = lines.length * lineHeight + paddingV * 2;
-  const tooltipW = TOOLTIP_MAX_WIDTH;
-  let tx = nx - tooltipW / 2;
-  let ty = ny - nodeSize - tooltipH - 8;
-  if (ty < 5) ty = ny + nodeSize + 8;
-  if (tx < 5) tx = 5;
-  if (tx + tooltipW > GRAPH_WIDTH - 5) tx = GRAPH_WIDTH - tooltipW - 5;
-
-  return (
-    <G>
-      <Rect
-        x={tx}
-        y={ty}
-        width={tooltipW}
-        height={tooltipH}
-        rx={6}
-        ry={6}
-        fill={theme.backgroundSecondary}
-        stroke={theme.border}
-        strokeWidth={1}
-        opacity={0.95}
-      />
-      {lines.map((line, i) => (
-        <SvgText
-          key={i}
-          x={tx + paddingH}
-          y={ty + paddingV + (i + 1) * lineHeight - 2}
-          fontSize={i === 0 ? 9 : 10}
-          fill={i === 0 ? theme.textTertiary : theme.text}
-          fontWeight={i === 1 ? "600" : "normal"}
-          fontFamily={i === 1 ? "Manrope_600SemiBold" : "Manrope_400Regular"}
-        >
-          {line}
-        </SvgText>
-      ))}
-    </G>
-  );
+  return { ...node, px, py, scale, depthOpacity };
 }
 
 export function KnowledgeGraphScreen() {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const { user } = useAuth();
   const userId = user?.id;
 
-  const [selectedNode, setSelectedNode] = useState<PositionedNode | null>(null);
-  const [positionedNodes, setPositionedNodes] = useState<PositionedNode[]>([]);
-  const [showLabels, setShowLabels] = useState(true);
-  const [filterType, setFilterType] = useState<string | null>(null);
-  const [wobbleOffset, setWobbleOffset] = useState(0);
+  const [nodes3D, setNodes3D] = useState<Node3D[]>([]);
+  const [selectedNode, setSelectedNode] = useState<ProjectedNode | null>(null);
+  const [rotationY, setRotationY] = useState(0);
+  const [rotationX, setRotationX] = useState(0.15);
+  const [zoomLevel, setZoomLevel] = useState(1);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [autoRotate, setAutoRotate] = useState(true);
 
-  const pulseAnim = useSharedValue(1);
+  const savedRotY = useRef(0);
+  const savedRotX = useRef(0.15);
+  const savedZoom = useRef(1);
+  const savedPan = useRef({ x: 0, y: 0 });
+
   const fadeIn = useSharedValue(0);
 
-  useEffect(() => {
-    pulseAnim.value = withRepeat(
-      withSequence(
-        withTiming(1.15, { duration: 2000, easing: Easing.inOut(Easing.ease) }),
-        withTiming(1, { duration: 2000, easing: Easing.inOut(Easing.ease) })
-      ),
-      -1,
-      true
-    );
-  }, []);
+  const graphCX = SCREEN_WIDTH / 2;
+  const graphCY = (SCREEN_HEIGHT - headerHeight) / 2;
 
-  useEffect(() => {
-    let frame = 0;
-    const interval = setInterval(() => {
-      frame += 1;
-      setWobbleOffset(frame);
-    }, 80);
-    return () => clearInterval(interval);
-  }, []);
-
-  const getWobble = useCallback((nodeId: string, axis: "x" | "y") => {
-    const hash = nodeId.charCodeAt(0) + (nodeId.charCodeAt(1) || 0);
-    const speed = 0.04 + (hash % 10) * 0.003;
-    const phase = hash * 0.7 + (axis === "y" ? 1.5 : 0);
-    return Math.sin(wobbleOffset * speed + phase) * 1.5;
-  }, [wobbleOffset]);
-
-  const { data: graphData, isLoading, error } = useQuery<GraphData>({
+  const { data: graphData, isLoading } = useQuery<GraphData>({
     queryKey: ["/api/memories/knowledge-graph", { userId }],
     queryFn: async () => {
       if (!userId) return { nodes: [], edges: [], stats: { totalMemories: 0, categories: 0, tags: 0, connections: 0 } };
@@ -334,66 +253,112 @@ export function KnowledgeGraphScreen() {
 
   useEffect(() => {
     if (graphData && graphData.nodes.length > 0) {
-      const laid = layoutGraph(graphData);
-      laid.forEach((node) => {
-        node.color = getThemedNodeColor(node, theme.primaryAccent);
-      });
-      setPositionedNodes(laid);
-      fadeIn.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.ease) });
+      const laid = layout3D(graphData);
+      setNodes3D(laid);
+      fadeIn.value = withTiming(1, { duration: 800, easing: Easing.out(Easing.ease) });
     }
-  }, [graphData, theme.primaryAccent]);
+  }, [graphData]);
+
+  useEffect(() => {
+    if (!autoRotate) return;
+    const interval = setInterval(() => {
+      setRotationY(prev => prev + 0.004);
+    }, 32);
+    return () => clearInterval(interval);
+  }, [autoRotate]);
+
+  const updateRotation = useCallback((y: number, x: number) => {
+    setRotationY(y);
+    setRotationX(x);
+  }, []);
+
+  const updateZoom = useCallback((z: number) => {
+    setZoomLevel(z);
+  }, []);
+
+  const updatePan = useCallback((x: number, y: number) => {
+    setPanOffset({ x, y });
+  }, []);
+
+  const panGesture = Gesture.Pan()
+    .onBegin(() => {
+      runOnJS(setAutoRotate)(false);
+      savedRotY.current = rotationY;
+      savedRotX.current = rotationX;
+    })
+    .onUpdate((e) => {
+      const newY = savedRotY.current + e.translationX * 0.005;
+      const newX = Math.max(-0.8, Math.min(0.8, savedRotX.current - e.translationY * 0.005));
+      runOnJS(updateRotation)(newY, newX);
+    });
+
+  const pinchGesture = Gesture.Pinch()
+    .onBegin(() => {
+      runOnJS(setAutoRotate)(false);
+      savedZoom.current = zoomLevel;
+    })
+    .onUpdate((e) => {
+      const newZ = Math.max(0.4, Math.min(3, savedZoom.current * e.scale));
+      runOnJS(updateZoom)(newZ);
+    });
+
+  const doubleTap = Gesture.Tap()
+    .numberOfTaps(2)
+    .onEnd(() => {
+      runOnJS(setAutoRotate)(true);
+      runOnJS(updateRotation)(0, 0.15);
+      runOnJS(updateZoom)(1);
+      runOnJS(updatePan)(0, 0);
+      runOnJS(setSelectedNode)(null);
+    });
+
+  const composed = Gesture.Simultaneous(panGesture, pinchGesture, doubleTap);
+
+  const projected = useMemo(() => {
+    if (!nodes3D.length) return [];
+    return nodes3D
+      .map(n => projectNode(n, rotationY, rotationX, zoomLevel, panOffset.x, panOffset.y, graphCX, graphCY))
+      .sort((a, b) => {
+        const az = a.x * Math.sin(rotationY) + a.z * Math.cos(rotationY);
+        const bz = b.x * Math.sin(rotationY) + b.z * Math.cos(rotationY);
+        return az - bz;
+      });
+  }, [nodes3D, rotationY, rotationX, zoomLevel, panOffset, graphCX, graphCY]);
+
+  const projectedMap = useMemo(() => {
+    const m = new Map<string, ProjectedNode>();
+    projected.forEach(n => m.set(n.id, n));
+    return m;
+  }, [projected]);
+
+  const handleNodePress = useCallback((node: ProjectedNode) => {
+    setSelectedNode(prev => prev?.id === node.id ? null : node);
+  }, []);
 
   const fadeInStyle = useAnimatedStyle(() => ({
     opacity: fadeIn.value,
   }));
 
-  const handleNodePress = useCallback((node: PositionedNode) => {
-    setSelectedNode((prev) => (prev?.id === node.id ? null : node));
-  }, []);
+  const getNodeRadius = (node: ProjectedNode): number => {
+    const base = node.type === "user" ? 18 : node.type === "category" ? 10 : node.type === "tag" ? 4 : 6;
+    return base * node.scale;
+  };
 
-  const nodeMap = new Map<string, PositionedNode>();
-  positionedNodes.forEach((n) => nodeMap.set(n.id, n));
+  const getNodeAlpha = (node: ProjectedNode): number => {
+    const baseAlpha = node.type === "user" ? 1 : node.type === "category" ? 0.85 : node.type === "memory" ? 0.5 : 0.35;
+    return baseAlpha * node.depthOpacity;
+  };
 
-  const filteredNodes = filterType
-    ? positionedNodes.filter((n) => n.type === filterType || n.type === "user")
-    : positionedNodes;
-
-  const filteredNodeIds = new Set(filteredNodes.map((n) => n.id));
-  const filteredEdges = graphData
-    ? graphData.edges.filter((e) => filteredNodeIds.has(e.source) && filteredNodeIds.has(e.target))
-    : [];
+  const getEdgeDepth = (source: ProjectedNode, target: ProjectedNode): number => {
+    return Math.min(source.depthOpacity, target.depthOpacity);
+  };
 
   const stats = graphData?.stats;
-
-  const getEdgeOpacity = (edge: GraphEdge) => {
-    if (selectedNode) {
-      if (edge.source === selectedNode.id || edge.target === selectedNode.id) return 0.6;
-      return 0.05;
-    }
-    return 0.15;
-  };
-
-  const getNodeOpacity = (node: PositionedNode) => {
-    if (!selectedNode) return 1;
-    if (node.id === selectedNode.id) return 1;
-    const connected = graphData?.edges.some(
-      (e) =>
-        (e.source === selectedNode.id && e.target === node.id) ||
-        (e.target === selectedNode.id && e.source === node.id)
-    );
-    return connected ? 1 : 0.15;
-  };
-
-  const legendItems = [
-    { color: theme.primaryAccent, label: "you", opacity: 1 },
-    { color: theme.primaryAccent, label: "categories", opacity: 0.75 },
-    { color: theme.primaryAccent, label: "memories", opacity: 0.45 },
-    { color: theme.primaryAccent, label: "themes", opacity: 0.3 },
-  ];
+  const edges = graphData?.edges || [];
 
   if (isLoading) {
     return (
-      <ThemedView style={[styles.container, { paddingTop: headerHeight + Spacing.xl }]}>
+      <ThemedView style={[styles.container, { paddingTop: headerHeight }]}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="small" color={theme.primaryAccent} />
           <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
@@ -406,7 +371,7 @@ export function KnowledgeGraphScreen() {
 
   if (!graphData || graphData.nodes.length === 0) {
     return (
-      <ThemedView style={[styles.container, { paddingTop: headerHeight + Spacing.xl }]}>
+      <ThemedView style={[styles.container, { paddingTop: headerHeight }]}>
         <View style={styles.emptyContainer}>
           <Feather name="share-2" size={48} color={theme.textTertiary} />
           <ThemedText style={[styles.emptyTitle, { color: theme.text }]}>
@@ -420,224 +385,237 @@ export function KnowledgeGraphScreen() {
     );
   }
 
+  const accentColor = theme.primaryAccent;
+  const isNodeHighlighted = (nodeId: string): boolean => {
+    if (!selectedNode) return true;
+    if (nodeId === selectedNode.id) return true;
+    return edges.some(
+      e => (e.source === selectedNode.id && e.target === nodeId) ||
+           (e.target === selectedNode.id && e.source === nodeId)
+    );
+  };
+
   return (
     <ThemedView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingTop: headerHeight + Spacing.md, paddingBottom: insets.bottom + Spacing.xl },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <ThemedText style={[styles.statValue, { color: theme.primaryAccent }]}>
-              {stats?.totalMemories || 0}
-            </ThemedText>
-            <ThemedText style={[styles.statLabel, { color: theme.textTertiary }]}>
-              memories
-            </ThemedText>
-          </View>
-          <View style={styles.statItem}>
-            <ThemedText style={[styles.statValue, { color: theme.primaryAccent }]}>
-              {stats?.categories || 0}
-            </ThemedText>
-            <ThemedText style={[styles.statLabel, { color: theme.textTertiary }]}>
-              facets
-            </ThemedText>
-          </View>
-          <View style={styles.statItem}>
-            <ThemedText style={[styles.statValue, { color: theme.primaryAccent }]}>
-              {stats?.tags || 0}
-            </ThemedText>
-            <ThemedText style={[styles.statLabel, { color: theme.textTertiary }]}>
-              themes
-            </ThemedText>
-          </View>
-          <View style={styles.statItem}>
-            <ThemedText style={[styles.statValue, { color: theme.primaryAccent }]}>
-              {stats?.connections || 0}
-            </ThemedText>
-            <ThemedText style={[styles.statLabel, { color: theme.textTertiary }]}>
-              links
-            </ThemedText>
-          </View>
-        </View>
+      <GestureDetector gesture={composed}>
+        <Animated.View style={[styles.graphFill, fadeInStyle]}>
+          <Svg width={SCREEN_WIDTH} height={SCREEN_HEIGHT} viewBox={`0 0 ${SCREEN_WIDTH} ${SCREEN_HEIGHT}`}>
+            <Defs>
+              <RadialGradient id="centerGlow" cx="50%" cy="50%" r="50%">
+                <Stop offset="0%" stopColor={accentColor} stopOpacity={isDark ? "0.15" : "0.08"} />
+                <Stop offset="60%" stopColor={accentColor} stopOpacity={isDark ? "0.04" : "0.02"} />
+                <Stop offset="100%" stopColor={accentColor} stopOpacity="0" />
+              </RadialGradient>
+              <RadialGradient id="nodeGlow" cx="50%" cy="50%" r="50%">
+                <Stop offset="0%" stopColor={accentColor} stopOpacity="0.6" />
+                <Stop offset="100%" stopColor={accentColor} stopOpacity="0" />
+              </RadialGradient>
+              <LinearGradient id="fadeBottom" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0%" stopColor={theme.backgroundRoot} stopOpacity="0" />
+                <Stop offset="100%" stopColor={theme.backgroundRoot} stopOpacity="1" />
+              </LinearGradient>
+              <LinearGradient id="fadeTop" x1="0" y1="1" x2="0" y2="0">
+                <Stop offset="0%" stopColor={theme.backgroundRoot} stopOpacity="0" />
+                <Stop offset="100%" stopColor={theme.backgroundRoot} stopOpacity="1" />
+              </LinearGradient>
+            </Defs>
 
-        <Animated.View style={fadeInStyle}>
-          <View style={[styles.graphContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
-            <Svg width={GRAPH_WIDTH - Spacing.lg * 2} height={GRAPH_HEIGHT} viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`}>
-              <Defs>
-                <RadialGradient id="userGlow" cx="50%" cy="50%" r="50%">
-                  <Stop offset="0%" stopColor={theme.primaryAccent} stopOpacity="0.3" />
-                  <Stop offset="100%" stopColor={theme.primaryAccent} stopOpacity="0" />
-                </RadialGradient>
-              </Defs>
+            <Circle
+              cx={graphCX}
+              cy={graphCY}
+              r={WORLD_RADIUS * zoomLevel * 1.5}
+              fill="url(#centerGlow)"
+            />
 
-              {filteredEdges.map((edge, i) => {
-                const source = nodeMap.get(edge.source);
-                const target = nodeMap.get(edge.target);
-                if (!source || !target) return null;
-                const sx = source.x + getWobble(source.id, "x");
-                const sy = source.y + getWobble(source.id, "y");
-                const tx = target.x + getWobble(target.id, "x");
-                const ty = target.y + getWobble(target.id, "y");
-                const edgeOpacity = getEdgeOpacity(edge);
-                const speed = 0.012 + (i % 7) * 0.004;
-                const t = ((wobbleOffset * speed + i * 0.3) % 1);
-                const px = sx + (tx - sx) * t;
-                const py = sy + (ty - sy) * t;
-                return (
-                  <G key={`edge-${i}`}>
-                    <Line
-                      x1={sx}
-                      y1={sy}
-                      x2={tx}
-                      y2={ty}
-                      stroke={theme.border}
-                      strokeWidth={edge.type === "related" ? 1.5 : 0.8}
-                      opacity={edgeOpacity}
-                      strokeDasharray={edge.type === "tagged_with" ? "3,3" : undefined}
-                    />
-                    {edgeOpacity > 0.1 ? (
-                      <Circle
-                        cx={px}
-                        cy={py}
-                        r={edge.type === "related" ? 2.5 : 1.8}
-                        fill={theme.primaryAccent}
-                        opacity={edgeOpacity * 0.8}
-                      />
-                    ) : null}
-                  </G>
-                );
-              })}
+            {edges.map((edge, i) => {
+              const source = projectedMap.get(edge.source);
+              const target = projectedMap.get(edge.target);
+              if (!source || !target) return null;
 
-              {filteredNodes.map((node, idx) => {
-                const opacity = getNodeOpacity(node);
-                const isSelected = selectedNode?.id === node.id;
-                const nodeSize = Math.max(node.size * 0.35, node.type === "user" ? 22 : node.type === "category" ? 14 : node.type === "tag" ? 6 : 8);
-                const nx = node.x + (node.type === "user" ? 0 : getWobble(node.id, "x"));
-                const ny = node.y + (node.type === "user" ? 0 : getWobble(node.id, "y"));
-                const alpha = getNodeAlpha(node, idx);
+              const depth = getEdgeDepth(source, target);
+              const highlighted = isNodeHighlighted(edge.source) && isNodeHighlighted(edge.target);
+              const baseOpacity = selectedNode ? (highlighted ? 0.3 : 0.03) : 0.12;
 
-                return (
-                  <G key={node.id} opacity={opacity}>
-                    {node.type === "user" ? (
-                      <Circle
-                        cx={nx}
-                        cy={ny}
-                        r={nodeSize * 2.5}
-                        fill="url(#userGlow)"
-                      />
-                    ) : null}
+              return (
+                <Line
+                  key={`e-${i}`}
+                  x1={source.px}
+                  y1={source.py}
+                  x2={target.px}
+                  y2={target.py}
+                  stroke={accentColor}
+                  strokeWidth={Math.max(0.3, (edge.type === "related" ? 1.2 : 0.6) * Math.min(source.scale, target.scale))}
+                  opacity={baseOpacity * depth}
+                  strokeDasharray={edge.type === "tagged_with" ? "2,2" : undefined}
+                />
+              );
+            })}
+
+            {projected.map((node) => {
+              const r = getNodeRadius(node);
+              const alpha = getNodeAlpha(node);
+              const highlighted = isNodeHighlighted(node.id);
+              const isSelected = selectedNode?.id === node.id;
+              const dimFactor = highlighted ? 1 : 0.12;
+
+              if (r < 1) return null;
+
+              return (
+                <G key={node.id}>
+                  {node.type === "user" ? (
                     <Circle
-                      cx={nx}
-                      cy={ny}
-                      r={isSelected ? nodeSize + 3 : nodeSize}
-                      fill={node.color}
-                      opacity={alpha}
-                      onPress={() => handleNodePress(node)}
+                      cx={node.px}
+                      cy={node.py}
+                      r={r * 3}
+                      fill="url(#nodeGlow)"
+                      opacity={dimFactor}
                     />
-                    {isSelected ? (
-                      <Circle
-                        cx={nx}
-                        cy={ny}
-                        r={nodeSize + 6}
-                        fill="none"
-                        stroke={node.color}
-                        strokeWidth={1.5}
-                        opacity={0.5}
-                      />
-                    ) : null}
-                    {showLabels && !isSelected && (node.type === "user" || node.type === "category") ? (
-                      <SvgText
-                        x={nx}
-                        y={ny + nodeSize + 12}
-                        fontSize={node.type === "user" ? 12 : 10}
-                        fill={theme.textSecondary}
-                        textAnchor="middle"
-                        fontFamily={node.type === "user" ? "Manrope_600SemiBold" : "Manrope_400Regular"}
-                      >
-                        {node.label}
-                      </SvgText>
-                    ) : null}
-                  </G>
-                );
-              })}
+                  ) : null}
+                  <Circle
+                    cx={node.px}
+                    cy={node.py}
+                    r={isSelected ? r * 1.3 : r}
+                    fill={accentColor}
+                    opacity={alpha * dimFactor}
+                    onPress={() => handleNodePress(node)}
+                  />
+                  {isSelected ? (
+                    <Circle
+                      cx={node.px}
+                      cy={node.py}
+                      r={r * 1.8}
+                      fill="none"
+                      stroke={accentColor}
+                      strokeWidth={0.8}
+                      opacity={0.4}
+                    />
+                  ) : null}
+                  {node.type === "user" && r > 8 ? (
+                    <SvgText
+                      x={node.px}
+                      y={node.py + r + 14}
+                      fontSize={12 * node.scale}
+                      fill={theme.text}
+                      textAnchor="middle"
+                      fontFamily="Manrope_600SemiBold"
+                      opacity={node.depthOpacity * dimFactor}
+                    >
+                      you
+                    </SvgText>
+                  ) : null}
+                  {node.type === "category" && r > 5 && !isSelected ? (
+                    <SvgText
+                      x={node.px}
+                      y={node.py + r + 11}
+                      fontSize={Math.max(8, 9 * node.scale)}
+                      fill={theme.textSecondary}
+                      textAnchor="middle"
+                      fontFamily="Manrope_400Regular"
+                      opacity={node.depthOpacity * 0.7 * dimFactor}
+                    >
+                      {node.label.length > 14 ? node.label.slice(0, 13) + "\u2026" : node.label}
+                    </SvgText>
+                  ) : null}
+                </G>
+              );
+            })}
 
-              {selectedNode && nodeMap.has(selectedNode.id) ? (() => {
-                const sn = selectedNode;
-                const snSize = Math.max(sn.size * 0.35, sn.type === "user" ? 22 : sn.type === "category" ? 14 : sn.type === "tag" ? 6 : 8);
-                const snx = sn.x + (sn.type === "user" ? 0 : getWobble(sn.id, "x"));
-                const sny = sn.y + (sn.type === "user" ? 0 : getWobble(sn.id, "y"));
-                return <NodeTooltip node={sn} theme={theme} nx={snx} ny={sny} nodeSize={snSize} />;
-              })() : null}
-            </Svg>
-          </View>
+            {/* Fade edges for depth */}
+            <G>
+              <Circle
+                cx={0}
+                cy={0}
+                r={0}
+                fill="transparent"
+              />
+            </G>
+          </Svg>
         </Animated.View>
+      </GestureDetector>
 
-        <View style={styles.filterRow}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
-            <Pressable
-              style={[
-                styles.filterChip,
-                {
-                  backgroundColor: !filterType ? theme.primaryAccent : theme.backgroundSecondary,
-                  borderColor: theme.border,
-                },
-              ]}
-              onPress={() => setFilterType(null)}
-            >
-              <ThemedText
-                style={[styles.filterText, { color: !filterType ? "#fff" : theme.textSecondary }]}
-              >
-                all
-              </ThemedText>
-            </Pressable>
-            {(["category", "memory", "tag"] as const).map((type) => (
-              <Pressable
-                key={type}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: filterType === type ? theme.primaryAccent : theme.backgroundSecondary,
-                    borderColor: theme.border,
-                  },
-                ]}
-                onPress={() => setFilterType(filterType === type ? null : type)}
-              >
-                <ThemedText
-                  style={[styles.filterText, { color: filterType === type ? "#fff" : theme.textSecondary }]}
-                >
-                  {type === "category" ? "facets" : type === "memory" ? "memories" : "themes"}
-                </ThemedText>
-              </Pressable>
-            ))}
-            <Pressable
-              style={[styles.filterChip, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
-              onPress={() => setShowLabels(!showLabels)}
-            >
-              <Feather name={showLabels ? "eye" : "eye-off"} size={14} color={theme.textSecondary} />
-            </Pressable>
-          </ScrollView>
-        </View>
-
-        <View style={styles.legendSection}>
-          <ThemedText style={[styles.legendTitle, { color: theme.textTertiary }]}>
-            legend
-          </ThemedText>
-          <View style={styles.legendGrid}>
-            {legendItems.map((item) => (
-              <View key={item.label} style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: item.color, opacity: item.opacity }]} />
-                <ThemedText style={[styles.legendLabel, { color: theme.textTertiary }]}>
-                  {item.label}
-                </ThemedText>
-              </View>
-            ))}
+      {selectedNode ? (
+        <Pressable
+          style={[
+            styles.detailCard,
+            {
+              backgroundColor: isDark ? "rgba(20,20,20,0.92)" : "rgba(255,255,255,0.92)",
+              borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)",
+              bottom: insets.bottom + 16,
+            },
+          ]}
+          onPress={() => setSelectedNode(null)}
+        >
+          <View style={styles.detailHeader}>
+            <View style={[styles.detailDot, { backgroundColor: accentColor, opacity: getNodeAlpha(selectedNode) }]} />
+            <ThemedText style={[styles.detailType, { color: theme.textTertiary }]}>
+              {selectedNode.type === "user" ? "you" : selectedNode.type}
+            </ThemedText>
           </View>
-        </View>
-      </ScrollView>
+          <ThemedText style={[styles.detailLabel, { color: theme.text }]} numberOfLines={2}>
+            {selectedNode.label}
+          </ThemedText>
+          {selectedNode.strength ? (
+            <View style={styles.strengthRow}>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <View
+                  key={i}
+                  style={[
+                    styles.strengthBar,
+                    {
+                      backgroundColor: i < selectedNode.strength! ? accentColor : (isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.08)"),
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+          ) : null}
+          {selectedNode.category ? (
+            <ThemedText style={[styles.detailCategory, { color: theme.textTertiary }]}>
+              {selectedNode.category}
+            </ThemedText>
+          ) : null}
+        </Pressable>
+      ) : null}
+
+      <View
+        style={[
+          styles.statsOverlay,
+          {
+            top: headerHeight + 8,
+            left: 16,
+          },
+        ]}
+      >
+        <ThemedText style={[styles.statsText, { color: theme.textTertiary }]}>
+          {stats?.totalMemories || 0} memories
+        </ThemedText>
+        <View style={[styles.statsDivider, { backgroundColor: theme.textTertiary }]} />
+        <ThemedText style={[styles.statsText, { color: theme.textTertiary }]}>
+          {stats?.connections || 0} links
+        </ThemedText>
+      </View>
+
+      {!autoRotate ? (
+        <Pressable
+          style={[
+            styles.resetButton,
+            {
+              bottom: insets.bottom + (selectedNode ? 110 : 16),
+              backgroundColor: isDark ? "rgba(20,20,20,0.8)" : "rgba(255,255,255,0.8)",
+              borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)",
+            },
+          ]}
+          onPress={() => {
+            setAutoRotate(true);
+            setRotationX(0.15);
+            setZoomLevel(1);
+            setPanOffset({ x: 0, y: 0 });
+            setSelectedNode(null);
+          }}
+        >
+          <Feather name="refresh-cw" size={14} color={theme.textSecondary} />
+        </Pressable>
+      ) : null}
     </ThemedView>
   );
 }
@@ -646,8 +624,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  scrollContent: {
-    paddingHorizontal: Spacing.lg,
+  graphFill: {
+    flex: 1,
   },
   loadingContainer: {
     flex: 1,
@@ -675,72 +653,74 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 20,
   },
-  statsRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    marginBottom: Spacing.md,
-  },
-  statItem: {
-    alignItems: "center",
-  },
-  statValue: {
-    fontSize: 22,
-    fontFamily: "Manrope_600SemiBold",
-  },
-  statLabel: {
-    fontSize: 11,
-    marginTop: 2,
-  },
-  graphContainer: {
-    borderRadius: BorderRadius.lg,
+  detailCard: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    borderRadius: 16,
     borderWidth: 1,
-    overflow: "hidden",
-    marginBottom: Spacing.md,
+    padding: 16,
   },
-  filterRow: {
-    marginBottom: Spacing.md,
-  },
-  filterScroll: {
-    gap: Spacing.sm,
-    paddingVertical: Spacing.xs,
-  },
-  filterChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: BorderRadius.full,
-    borderWidth: 1,
-  },
-  filterText: {
-    fontSize: 12,
-  },
-  legendSection: {
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.lg,
-  },
-  legendTitle: {
-    fontSize: 12,
-    marginBottom: Spacing.sm,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  legendGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-  },
-  legendItem: {
+  detailHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    marginRight: Spacing.sm,
+    gap: 8,
+    marginBottom: 6,
   },
-  legendDot: {
+  detailDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
   },
-  legendLabel: {
+  detailType: {
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+  },
+  detailLabel: {
+    fontSize: 16,
+    fontFamily: "Manrope_600SemiBold",
+    lineHeight: 22,
+  },
+  detailCategory: {
     fontSize: 12,
+    marginTop: 4,
+  },
+  strengthRow: {
+    flexDirection: "row",
+    gap: 3,
+    marginTop: 8,
+  },
+  strengthBar: {
+    width: 20,
+    height: 3,
+    borderRadius: 1.5,
+  },
+  statsOverlay: {
+    position: "absolute",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  statsText: {
+    fontSize: 11,
+    letterSpacing: 0.5,
+  },
+  statsDivider: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    opacity: 0.4,
+  },
+  resetButton: {
+    position: "absolute",
+    right: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
 
