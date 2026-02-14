@@ -124,18 +124,14 @@ export const CHAT_MODELS: ModelPrice[] = [
 
 // Image models - priced per image
 export const IMAGE_MODELS: ModelPrice[] = [
-  // Budget options
-  { modelId: "black-forest-labs/flux-schnell", modelName: "FLUX Fast", category: "image", apiCostPerUse: 0.003, creditsPerUse: 0.43, provider: "Black Forest Labs" },
-  
-  // Mid-tier
+  // Budget
   { modelId: "google/gemini-2.5-flash-image", modelName: "Nano Banana", category: "image", apiCostPerUse: 0.02, creditsPerUse: 2.86, provider: "Google" },
   { modelId: "openai/gpt-5-image-mini", modelName: "GPT-5 Image Mini", category: "image", apiCostPerUse: 0.04, creditsPerUse: 5.72, provider: "OpenAI" },
-  { modelId: "black-forest-labs/flux-1.1-pro", modelName: "FLUX Pro", category: "image", apiCostPerUse: 0.05, creditsPerUse: 7.15, provider: "Black Forest Labs" },
-  
+
   // Premium
-  { modelId: "openai/gpt-5-image", modelName: "GPT-5 Image", category: "image", apiCostPerUse: 0.08, creditsPerUse: 11.43, provider: "OpenAI" },
-  { modelId: "google/gemini-3-pro-image", modelName: "Nano Banana Pro", category: "image", apiCostPerUse: 0.06, creditsPerUse: 8.58, provider: "Google" },
+  { modelId: "google/gemini-3-pro-image-preview", modelName: "Nano Banana Pro", category: "image", apiCostPerUse: 0.06, creditsPerUse: 8.58, provider: "Google" },
   { modelId: "x-ai/grok-2-image", modelName: "Grok Aurora", category: "image", apiCostPerUse: 0.07, creditsPerUse: 10, provider: "xAI" },
+  { modelId: "openai/gpt-5-image", modelName: "GPT-5 Image", category: "image", apiCostPerUse: 0.08, creditsPerUse: 11.43, provider: "OpenAI" },
 ];
 
 // Video models - priced per second of video (via Google API)

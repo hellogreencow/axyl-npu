@@ -1224,10 +1224,9 @@ ${memoryContext}`;
                   "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                  model: "grok-2-image",
+                  model: "grok-2-image-1212",
                   prompt: toolArgs.prompt,
                   n: 1,
-                  size: "1024x1024",
                   response_format: "b64_json",
                 }),
               });
@@ -2279,10 +2278,9 @@ ${msgs.join("\n---\n")}`;
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model: "grok-2-image",
+            model: "grok-2-image-1212",
             prompt,
             n: 1,
-            size: "1024x1024",
             response_format: "b64_json",
           }),
         });
@@ -2311,7 +2309,7 @@ ${msgs.join("\n---\n")}`;
 
       const multimodalModels = [
         "google/gemini-2.5-flash-image",
-        "google/gemini-3-pro-image",
+        "google/gemini-3-pro-image-preview",
         "openai/gpt-5-image",
         "openai/gpt-5-image-mini",
       ];
@@ -2397,12 +2395,10 @@ ${msgs.join("\n---\n")}`;
   app.get("/api/image-models", async (req: Request, res: Response) => {
     const imageModels = [
       { id: "google/gemini-2.5-flash-image", name: "Nano Banana", provider: "Google", description: "Ultra-fast image generation", hot: true },
-      { id: "openai/gpt-5-image", name: "GPT-5 Image", provider: "OpenAI", description: "Best quality image generation with excellent text rendering", hot: true },
+      { id: "openai/gpt-5-image", name: "GPT-5 Image", provider: "OpenAI", description: "Best quality with excellent text rendering", hot: true },
       { id: "openai/gpt-5-image-mini", name: "GPT-5 Image Mini", provider: "OpenAI", description: "Fast, cost-effective image generation" },
-      { id: "google/gemini-3-pro-image", name: "Nano Banana Pro", provider: "Google", description: "Advanced image generation with identity preservation" },
+      { id: "google/gemini-3-pro-image-preview", name: "Nano Banana Pro", provider: "Google", description: "Advanced generation with identity preservation" },
       { id: "x-ai/grok-2-image", name: "Grok Aurora", provider: "xAI", description: "Photorealistic images with great text rendering", hot: true },
-      { id: "black-forest-labs/flux-schnell", name: "FLUX Fast", provider: "Black Forest Labs", description: "Fast image generation" },
-      { id: "black-forest-labs/flux-1.1-pro", name: "FLUX Pro", provider: "Black Forest Labs", description: "High-quality artistic images" },
     ];
     res.json(imageModels);
   });
