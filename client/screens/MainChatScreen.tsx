@@ -158,6 +158,10 @@ export default function MainChatScreen() {
     marginBottom: Math.abs(keyboardHeight.value),
   }));
 
+  const emptyStateStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: keyboardHeight.value / 2 }],
+  }));
+
   const scrollRef = useRef<() => void>(() => {});
 
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
@@ -929,14 +933,14 @@ export default function MainChatScreen() {
         ListEmptyComponent={
           !isLoading ? (
             <Pressable style={styles.emptyState} onPress={Keyboard.dismiss}>
-              <View style={styles.emptyStateContent}>
+              <Animated.View style={[styles.emptyStateContent, emptyStateStyle]}>
                 <ThemedText type="h2" style={styles.greeting}>
                   hi there
                 </ThemedText>
                 <ThemedText type="body" style={{ color: theme.textSecondary }}>
                   where should we start?
                 </ThemedText>
-              </View>
+              </Animated.View>
             </Pressable>
           ) : null
         }
