@@ -36,6 +36,7 @@ export function useConversation(id: number | null) {
       return res.json();
     },
     enabled: id !== null,
+    staleTime: 1000 * 30,
   });
 }
 

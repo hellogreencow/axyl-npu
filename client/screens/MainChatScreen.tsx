@@ -425,14 +425,10 @@ export default function MainChatScreen() {
       const isSpecialRequest = false;
 
       if (isAppleModel && !isSpecialRequest) {
-        await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
+        const saveUserMsg = fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            content: messageContent,
-            role: "user",
-            skipAI: true,
-          }),
+          body: JSON.stringify({ content: messageContent, role: "user", skipAI: true }),
         });
 
         const existingMessages: AIMessage[] = (currentConversation?.messages || []).map((m) => ({
@@ -441,20 +437,19 @@ export default function MainChatScreen() {
         }));
         existingMessages.push({ role: "user", content: messageContent });
 
-        const result = await generateResponse(existingMessages, {
-          provider: "apple",
-          systemPrompt: settings.customSystemPrompt,
-          userId: user?.id,
-        });
+        const [result] = await Promise.all([
+          generateResponse(existingMessages, {
+            provider: "apple",
+            systemPrompt: settings.customSystemPrompt,
+            userId: user?.id,
+          }),
+          saveUserMsg,
+        ]);
 
         await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            content: result.text,
-            role: "assistant",
-            skipAI: true,
-          }),
+          body: JSON.stringify({ content: result.text, role: "assistant", skipAI: true }),
         });
 
         if (user?.id) {
@@ -474,77 +469,30 @@ export default function MainChatScreen() {
       } else if (isLocalModel && !isSpecialRequest) {
         const llamaAvailable = await llamaService.checkAvailability();
         if (!llamaAvailable) {
-          Alert.alert(
-            "Development Build Required",
-            "Local models require a development build with native modules. Please switch to a cloud model.",
-            [
-              { text: "OK" },
-              {
-                text: "Use Cloud Model",
-                onPress: () => setSelectedModel("google/gemini-2.5-flash"),
-              },
-            ]
-          );
-          setIsLoading(false);
-          setLoadingAction(null);
-          setPendingMessage("");
-          setOptimisticMessage(null);
-          return;
+          throw new Error("Local models require a development build with native modules. Please switch to a cloud model.");
         }
 
         const localStatus = llamaService.getStatus();
         if (!localStatus.isLoaded) {
-          try {
-            const AsyncStorageMod = (await import("@react-native-async-storage/async-storage")).default;
-            const storedId = await AsyncStorageMod.getItem("@jarvis/selected_local_model");
-            if (storedId) {
-              const { LOCAL_MODELS, isModelDownloaded } = await import("@/lib/localLLM");
-              const model = LOCAL_MODELS.find((m) => m.id === storedId);
-              if (model && await isModelDownloaded(model)) {
-                const loaded = await llamaService.loadModel(model);
-                if (!loaded) {
-                  const status = llamaService.getStatus();
-                  Alert.alert("Failed to Load Model", status.error || "Could not load the local model. Please try again from the Local Models screen.");
-                  setIsLoading(false);
-                  setLoadingAction(null);
-                  setPendingMessage("");
-                  setOptimisticMessage(null);
-                  return;
-                }
-              } else {
-                Alert.alert("No Model Available", "Please download and select a model from the Local Models screen.");
-                setIsLoading(false);
-                setLoadingAction(null);
-                setPendingMessage("");
-                setOptimisticMessage(null);
-                return;
-              }
-            } else {
-              Alert.alert("No Model Selected", "Please select a model from the Local Models screen.");
-              setIsLoading(false);
-              setLoadingAction(null);
-              setPendingMessage("");
-              setOptimisticMessage(null);
-              return;
-            }
-          } catch (loadError) {
-            Alert.alert("Failed to Load Model", loadError instanceof Error ? loadError.message : "Could not load the local model.");
-            setIsLoading(false);
-            setLoadingAction(null);
-            setPendingMessage("");
-            setOptimisticMessage(null);
-            return;
+          const storedId = await AsyncStorage.getItem("@jarvis/selected_local_model");
+          if (!storedId) {
+            throw new Error("No local model selected. Please select a model from the Local Models screen.");
+          }
+          const { LOCAL_MODELS, isModelDownloaded } = await import("@/lib/localLLM");
+          const model = LOCAL_MODELS.find((m) => m.id === storedId);
+          if (!model || !(await isModelDownloaded(model))) {
+            throw new Error("No local model available. Please download a model from the Local Models screen.");
+          }
+          const loaded = await llamaService.loadModel(model);
+          if (!loaded) {
+            throw new Error(llamaService.getStatus().error || "Could not load the local model.");
           }
         }
 
-        await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
+        const saveUserMsg = fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            content: messageContent,
-            role: "user",
-            skipAI: true,
-          }),
+          body: JSON.stringify({ content: messageContent, role: "user", skipAI: true }),
         });
 
         const existingMessages: AIMessage[] = (currentConversation?.messages || []).map((m) => ({
@@ -553,21 +501,20 @@ export default function MainChatScreen() {
         }));
         existingMessages.push({ role: "user", content: messageContent });
 
-        const result = await generateResponse(existingMessages, {
-          provider: "local",
-          model: selectedModel.replace("local:", ""),
-          systemPrompt: settings.customSystemPrompt,
-          userId: user?.id,
-        });
+        const [result] = await Promise.all([
+          generateResponse(existingMessages, {
+            provider: "local",
+            model: selectedModel.replace("local:", ""),
+            systemPrompt: settings.customSystemPrompt,
+            userId: user?.id,
+          }),
+          saveUserMsg,
+        ]);
 
         await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            content: result.text,
-            role: "assistant",
-            skipAI: true,
-          }),
+          body: JSON.stringify({ content: result.text, role: "assistant", skipAI: true }),
         });
 
         if (user?.id) {

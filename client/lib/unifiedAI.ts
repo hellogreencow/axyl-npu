@@ -218,39 +218,19 @@ async function generateWithLocal(
     throw new Error("No local model loaded. Download a model first or use a cloud model.");
   }
 
-  const conversationParts: string[] = [];
-  
-  if (systemPrompt) {
-    conversationParts.push(`System: ${systemPrompt}`);
-  }
-  
-  for (const message of messages) {
-    if (message.role === "user") {
-      conversationParts.push(`User: ${message.content}`);
-    } else if (message.role === "assistant") {
-      conversationParts.push(`Assistant: ${message.content}`);
-    }
-  }
-  
-  conversationParts.push("Assistant:");
-  
-  const prompt = conversationParts.join("\n\n");
-  
   const response = await llamaService.generate({
     messages: [
       { role: "system", content: systemPrompt },
       ...messages.map(m => ({ role: m.role as "user" | "assistant" | "system", content: m.content }))
     ],
-    maxTokens: options.maxTokens || 512,
+    maxTokens: options.maxTokens || 1024,
     temperature: options.temperature || 0.7,
   });
-  
-  const status = llamaService.getStatus();
-  
+
   return {
     text: response,
     provider: "local",
-    model: status.currentModel || "local-model",
+    model: localStatus.currentModel || "local-model",
   };
 }
 
