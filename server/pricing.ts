@@ -140,8 +140,6 @@ export const IMAGE_MODELS: ModelPrice[] = [
 export const VIDEO_MODELS: ModelPrice[] = [
   { modelId: "google/veo-3.1-fast", modelName: "Veo 3.1 Fast", category: "video", apiCostPerUse: 1.20, creditsPerUse: 172, provider: "Google" },
   { modelId: "google/veo-3.1", modelName: "Veo 3.1", category: "video", apiCostPerUse: 3.20, creditsPerUse: 458, provider: "Google" },
-  { modelId: "bytedance/seedance-1.0-pro", modelName: "Seedance 1.0 Pro", category: "video", apiCostPerUse: 0.50, creditsPerUse: 72, provider: "ByteDance" },
-  { modelId: "bytedance/seedance-1.0-lite", modelName: "Seedance 1.0 Lite", category: "video", apiCostPerUse: 0.20, creditsPerUse: 29, provider: "ByteDance" },
   { modelId: "x-ai/grok-imagine-video", modelName: "Grok Imagine", category: "video", apiCostPerUse: 1.50, creditsPerUse: 215, provider: "xAI" },
 ];
 

@@ -1445,12 +1445,13 @@ ${context}`;
                   console.error("Grok video generation error:", videoError);
                   fullResponse = "Sorry, there was an error generating the video. Please try again.";
                 }
-              } else if (videoModel === "google/veo-3.1" && process.env.GOOGLE_API_KEY) {
+              } else if ((videoModel === "google/veo-3.1" || videoModel === "google/veo-3.1-fast") && process.env.GOOGLE_API_KEY) {
                 try {
                   const veoBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
                   const duration = Math.min(8, Math.max(4, Math.round(toolArgs.duration || 8)));
+                  const veoModelName = videoModel === "google/veo-3.1-fast" ? "veo-3.1-fast-generate-preview" : "veo-3.1-generate-preview";
                   const veoResponse = await fetch(
-                    `${veoBaseUrl}/models/veo-3.1-generate-preview:predictLongRunning`,
+                    `${veoBaseUrl}/models/${veoModelName}:predictLongRunning`,
                     {
                       method: "POST",
                       headers: { 
@@ -1476,18 +1477,18 @@ ${context}`;
                     actionType = "video_pending";
                     fullResponse = `Generating your video now. This usually takes 1-2 minutes...`;
 
-                    const videoModel = VIDEO_MODELS.find(m => m.modelId === "google/veo-3.1");
-                    if (videoModel && userId) {
+                    const veoModelPricing = VIDEO_MODELS.find(m => m.modelId === videoModel);
+                    if (veoModelPricing && userId) {
                       const currentCredits = parseFloat(userCreditRecord.credits);
-                      const newCredits = currentCredits - videoModel.creditsPerUse;
+                      const newCredits = currentCredits - veoModelPricing.creditsPerUse;
                       await db.update(userCredits)
                         .set({ credits: newCredits.toString(), updatedAt: new Date() })
                         .where(eq(userCredits.visitorId, userId));
                       await db.insert(creditTransactions).values({
                         visitorId: userId,
-                        amount: (-videoModel.creditsPerUse).toString(),
+                        amount: (-veoModelPricing.creditsPerUse).toString(),
                         action: "video",
-                        model: "google/veo-3.1",
+                        model: videoModel,
                         description: `Generated video: ${toolArgs.prompt.slice(0, 50)}...`,
                       });
                     }
@@ -2706,7 +2707,7 @@ ${context}`;
 
   app.post("/api/generate-video", async (req: Request, res: Response) => {
     try {
-      const { prompt, visitorId, duration = 8, aspectRatio = "16:9" } = req.body;
+      const { prompt, visitorId, duration = 8, aspectRatio = "16:9", model: requestedModel } = req.body;
       
       if (!process.env.GOOGLE_API_KEY) {
         return res.status(500).json({ error: "Google API key not configured" });
@@ -2727,7 +2728,8 @@ ${context}`;
       }
 
       // Check credits
-      const videoModel = VIDEO_MODELS.find(m => m.modelId === "google/veo-3.1");
+      const selectedModel = requestedModel === "google/veo-3.1-fast" ? "google/veo-3.1-fast" : "google/veo-3.1";
+      const videoModel = VIDEO_MODELS.find(m => m.modelId === selectedModel);
       if (!videoModel) {
         return res.status(500).json({ error: "Video model not configured" });
       }
@@ -2743,8 +2745,9 @@ ${context}`;
 
       // Start video generation with Google Gemini API (REST: predictLongRunning)
       const veoBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
+      const veoModelName = selectedModel === "google/veo-3.1-fast" ? "veo-3.1-fast-generate-preview" : "veo-3.1-generate-preview";
       const response = await fetch(
-        `${veoBaseUrl}/models/veo-3.1-generate-preview:predictLongRunning`,
+        `${veoBaseUrl}/models/${veoModelName}:predictLongRunning`,
         {
           method: "POST",
           headers: { 
@@ -2788,7 +2791,7 @@ ${context}`;
         visitorId,
         amount: (-videoModel.creditsPerUse).toString(),
         action: "video",
-        model: "google/veo-3.1",
+        model: selectedModel,
         description: `Generated video: ${prompt.slice(0, 50)}...`,
       });
 
