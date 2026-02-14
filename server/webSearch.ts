@@ -4,6 +4,8 @@ export interface SearchResult {
   title: string;
   url: string;
   snippet: string;
+  image?: string;
+  publishedTime?: string;
 }
 
 export interface ScrapedPage {
@@ -11,6 +13,8 @@ export interface ScrapedPage {
   title: string;
   content: string;
   wordCount: number;
+  ogImage?: string;
+  publishedTime?: string;
 }
 
 export interface WebSearchResponse {
@@ -215,6 +219,13 @@ export async function scrapePage(url: string): Promise<ScrapedPage | null> {
     const html = await response.text();
     const $ = cheerio.load(html);
 
+    const ogImage = $('meta[property="og:image"]').attr('content') || 
+                    $('meta[name="twitter:image"]').attr('content') || 
+                    $('meta[property="og:image:url"]').attr('content') || '';
+
+    const publishedTime = $('meta[property="article:published_time"]').attr('content') ||
+                          $('time[datetime]').first().attr('datetime') || '';
+
     $("script, style, nav, header, footer, aside, iframe, noscript").remove();
     $("[class*='nav'], [class*='menu'], [class*='sidebar'], [class*='footer'], [class*='header'], [class*='ad'], [class*='cookie']").remove();
     $("[id*='nav'], [id*='menu'], [id*='sidebar'], [id*='footer'], [id*='header'], [id*='ad'], [id*='cookie']").remove();
@@ -243,6 +254,8 @@ export async function scrapePage(url: string): Promise<ScrapedPage | null> {
       title,
       content: textContent,
       wordCount,
+      ogImage: ogImage || undefined,
+      publishedTime: publishedTime || undefined,
     };
   } catch (error) {
     console.error(`Failed to scrape ${url}:`, error);
@@ -260,6 +273,14 @@ export async function searchAndScrape(
   const scrapePromises = results.slice(0, maxScrape).map((result) => scrapePage(result.url));
   const scrapedPages = await Promise.all(scrapePromises);
   const scrapedContent = scrapedPages.filter((page): page is ScrapedPage => page !== null);
+
+  for (const page of scrapedContent) {
+    const result = results.find(r => r.url === page.url);
+    if (result) {
+      if (page.ogImage) result.image = page.ogImage;
+      if (page.publishedTime) result.publishedTime = page.publishedTime;
+    }
+  }
 
   return {
     query,

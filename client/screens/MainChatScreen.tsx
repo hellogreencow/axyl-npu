@@ -355,13 +355,28 @@ export default function MainChatScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     const userMessage = message.trim();
+    const currentAttachedFile = attachedFile;
     setPendingMessage(userMessage);
-    
+    setMessage("");
+    setAttachedFile(null);
+
+    const messageContent = currentAttachedFile
+      ? `[Attached: ${currentAttachedFile.name}]\n\n${userMessage}`
+      : userMessage;
+
+    setOptimisticMessage({
+      id: Date.now(),
+      conversationId: currentConversationId || -1,
+      role: "user",
+      content: messageContent,
+      createdAt: new Date().toISOString(),
+    });
+    scrollToBottom();
+
     setLoadingAction("thinking");
 
     try {
       let uploadedUrl = "";
-      const currentAttachedFile = attachedFile;
 
       if (currentAttachedFile?.type === 'image') {
         try {
@@ -386,10 +401,6 @@ export default function MainChatScreen() {
         }
       }
 
-      const messageContent = currentAttachedFile
-        ? `[Attached: ${currentAttachedFile.name}]\n\n${userMessage}`
-        : userMessage;
-
       const imageAttachments = uploadedUrl && currentAttachedFile?.type === 'image'
         ? JSON.stringify([{ url: uploadedUrl, type: 'image', name: currentAttachedFile.name }])
         : undefined;
@@ -404,18 +415,6 @@ export default function MainChatScreen() {
         convId = newConv.id;
         setCurrentConversationId(convId);
       }
-
-      setMessage("");
-      setAttachedFile(null);
-      
-      setOptimisticMessage({
-        id: Date.now(),
-        conversationId: convId!,
-        role: "user",
-        content: messageContent,
-        createdAt: new Date().toISOString(),
-      });
-      scrollToBottom();
 
       const isLocalModel = selectedModel.startsWith("local:");
       const isAppleModel = selectedModel.startsWith("apple:");
@@ -815,15 +814,12 @@ export default function MainChatScreen() {
     : fetchedMessages;
 
   const scrollToBottom = useCallback((animated = true) => {
+    requestAnimationFrame(() => {
+      flatListRef.current?.scrollToEnd({ animated });
+    });
     setTimeout(() => {
       flatListRef.current?.scrollToEnd({ animated });
-    }, 50);
-    setTimeout(() => {
-      flatListRef.current?.scrollToEnd({ animated });
-    }, 250);
-    setTimeout(() => {
-      flatListRef.current?.scrollToEnd({ animated });
-    }, 500);
+    }, 200);
   }, []);
 
   useEffect(() => {
@@ -832,15 +828,6 @@ export default function MainChatScreen() {
       scrollToBottom();
     }
   }, [messages.length, scrollToBottom]);
-
-  useEffect(() => {
-    if (messages.length > 0) {
-      const lastMsg = messages[messages.length - 1];
-      if (lastMsg) {
-        scrollToBottom();
-      }
-    }
-  }, [messages, scrollToBottom]);
 
   useEffect(() => {
     if (isLoading) {

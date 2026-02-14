@@ -1310,7 +1310,9 @@ ${memoryContext}`;
               const context = buildSearchContext(searchData);
               sources = searchData.results.map(r => ({ title: r.title, url: r.url }));
 
-              const searchSystemPrompt = `You are a helpful AI assistant. Use the web search results below to answer the user's question accurately. Cite sources when helpful.
+              const searchSystemPrompt = `You are a helpful AI assistant. Use the web search results below to answer the user's question accurately.
+
+When citing information, naturally include the source name in your text. For example: "According to Reuters, ..." or "The Guardian reports that...". Keep citations natural and inline with the text flow.
 
 Web research:
 ${context}`;
@@ -1329,6 +1331,25 @@ ${context}`;
               if (searchCompletion.usage) {
                 tokenUsage.promptTokens += searchCompletion.usage.prompt_tokens || 0;
                 tokenUsage.completionTokens += searchCompletion.usage.completion_tokens || 0;
+              }
+
+              if (sources.length > 0) {
+                const sourceCards = sources.map((s, i) => {
+                  const scraped = searchData.scrapedContent?.find(sc => sc.url === s.url);
+                  const hostname = new URL(s.url).hostname.replace('www.', '');
+                  return {
+                    title: s.title,
+                    url: s.url,
+                    source: hostname,
+                    image: searchData.results[i]?.image || scraped?.ogImage || '',
+                    time: scraped?.publishedTime || searchData.results[i]?.publishedTime || '',
+                  };
+                }).filter(s => s.title);
+                
+                if (sourceCards.length > 0) {
+                  const sourceDataB64 = Buffer.from(JSON.stringify(sourceCards)).toString('base64');
+                  fullResponse = `[Sources](sources:${sourceDataB64})\n\n${fullResponse}`;
+                }
               }
             } else {
               fullResponse = "I tried to search but couldn't find relevant results. Let me answer based on what I know.";

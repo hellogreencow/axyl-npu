@@ -228,6 +228,137 @@ function InlineVideoPlayer({ uri }: { uri: string }) {
   );
 }
 
+function SourceCards({ sources }: { sources: Array<{ title: string; url: string; source: string; image?: string; time?: string }> }) {
+  const { theme, isDark } = useTheme();
+  
+  const formatTime = (timeStr: string): string => {
+    if (!timeStr) return '';
+    try {
+      const date = new Date(timeStr);
+      const now = new Date();
+      const diffMs = now.getTime() - date.getTime();
+      const diffMins = Math.floor(diffMs / 60000);
+      if (diffMins < 60) return `${diffMins}m ago`;
+      const diffHours = Math.floor(diffMins / 60);
+      if (diffHours < 24) return `${diffHours}h ago`;
+      const diffDays = Math.floor(diffHours / 24);
+      if (diffDays < 7) return `${diffDays}d ago`;
+      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    } catch {
+      return '';
+    }
+  };
+
+  const getFaviconUrl = (url: string): string => {
+    try {
+      const hostname = new URL(url).hostname;
+      return `https://www.google.com/s2/favicons?domain=${hostname}&sz=32`;
+    } catch {
+      return '';
+    }
+  };
+
+  return (
+    <ScrollView 
+      horizontal 
+      showsHorizontalScrollIndicator={false}
+      style={{ marginVertical: Spacing.sm }}
+      contentContainerStyle={{ gap: Spacing.sm, paddingRight: Spacing.sm }}
+    >
+      {sources.map((source, i) => (
+        <Pressable
+          key={i}
+          onPress={() => Linking.openURL(source.url)}
+          style={[
+            sourceCardStyles.card,
+            { 
+              backgroundColor: isDark ? '#1a1a1a' : '#f5f5f5',
+              borderColor: isDark ? '#2a2a2a' : '#e5e5e5',
+            }
+          ]}
+        >
+          {source.image ? (
+            <Image 
+              source={{ uri: source.image }} 
+              style={sourceCardStyles.cardImage}
+              contentFit="cover"
+            />
+          ) : (
+            <View style={[sourceCardStyles.cardImagePlaceholder, { backgroundColor: isDark ? '#222' : '#eee' }]}>
+              <Feather name="globe" size={20} color={theme.textSecondary} />
+            </View>
+          )}
+          <View style={sourceCardStyles.cardContent}>
+            <View style={sourceCardStyles.sourceRow}>
+              <Image 
+                source={{ uri: getFaviconUrl(source.url) }}
+                style={sourceCardStyles.favicon}
+              />
+              <Text style={[sourceCardStyles.sourceName, { color: theme.textSecondary }]} numberOfLines={1}>
+                {source.source}
+              </Text>
+            </View>
+            <Text style={[sourceCardStyles.cardTitle, { color: theme.text }]} numberOfLines={2}>
+              {source.title}
+            </Text>
+            {source.time ? (
+              <Text style={[sourceCardStyles.cardTime, { color: theme.textTertiary }]}>
+                {formatTime(source.time)}
+              </Text>
+            ) : null}
+          </View>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
+
+const sourceCardStyles = StyleSheet.create({
+  card: {
+    width: 200,
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1,
+  },
+  cardImage: {
+    width: '100%' as any,
+    height: 100,
+  },
+  cardImagePlaceholder: {
+    width: '100%' as any,
+    height: 100,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardContent: {
+    padding: 10,
+    gap: 4,
+  },
+  sourceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  favicon: {
+    width: 14,
+    height: 14,
+    borderRadius: 3,
+  },
+  sourceName: {
+    fontSize: 12,
+    flex: 1,
+  },
+  cardTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 17,
+  },
+  cardTime: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+});
+
 function PriceChartComponent({ chartData }: { chartData: any }) {
   const { theme, isDark } = useTheme();
   const { symbol, currentPrice, priceChange, percentChange, isUp, dataPoints, high, low, period } = chartData;
@@ -390,7 +521,7 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
 
     const codeBlockRegex = /```(\w+)?\n?([\s\S]*?)```/g;
     const tableRegex = /(\|[^\n]+\|\n\|[-:\s|]+\|\n(?:\|[^\n]+\|\n?)+)/g;
-    const mediaRegex = /!\[([^\]]*)\]\(([^)]+)\)|\[([Vv][Ii][Dd][Ee][Oo]|PriceChart)\]\(([^)]+)\)/g;
+    const mediaRegex = /!\[([^\]]*)\]\(([^)]+)\)|\[([Vv][Ii][Dd][Ee][Oo]|PriceChart|Sources)\]\(([^)]+)\)/g;
     
     const codeBlocks: { start: number; end: number; lang: string; code: string }[] = [];
     const tables: { start: number; end: number; content: string }[] = [];
@@ -469,7 +600,7 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
     let key = startKey;
     
     const localMediaRegex = new RegExp(mediaRegex.source, mediaRegex.flags);
-    const parts: { type: "text" | "image" | "video" | "chart"; content: string; alt?: string }[] = [];
+    const parts: { type: "text" | "image" | "video" | "chart" | "sources"; content: string; alt?: string }[] = [];
     let lastIndex = 0;
     let match;
 
@@ -484,6 +615,9 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
         if (match[3] === 'PriceChart' && url.startsWith('chart:')) {
           const b64 = url.slice(6);
           parts.push({ type: "chart", content: b64 });
+        } else if (match[3] === 'Sources' && url.startsWith('sources:')) {
+          const b64 = url.slice(8);
+          parts.push({ type: 'sources', content: b64 });
         } else if (isVideoLink(url)) {
           parts.push({ type: "video", content: url });
         } else {
@@ -510,6 +644,13 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
           const decoded = atob(part.content);
           const chartData = JSON.parse(decoded);
           elements.push(<PriceChartComponent key={key++} chartData={chartData} />);
+        } catch (e) {
+        }
+      } else if (part.type === 'sources') {
+        try {
+          const decoded = atob(part.content);
+          const sourcesData = JSON.parse(decoded);
+          elements.push(<SourceCards key={key++} sources={sourcesData} />);
         } catch (e) {
         }
       } else {
