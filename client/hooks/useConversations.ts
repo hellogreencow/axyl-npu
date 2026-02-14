@@ -144,7 +144,7 @@ export function useImportChatGPT() {
   return useMutation({
     mutationFn: async ({ data, userId, extractMemories = true }: { data: unknown; userId: string; extractMemories?: boolean }) => {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5 * 60 * 1000);
+      const timeoutId = setTimeout(() => controller.abort(), 15 * 60 * 1000);
       try {
         const baseUrl = getApiUrl();
         const url = new URL("/api/import-chatgpt", baseUrl);

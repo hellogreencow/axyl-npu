@@ -242,24 +242,31 @@ export default function SettingsScreen() {
 
       const fileUri = result.assets[0].uri;
       const fileSize = result.assets[0].size;
-      const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
-      if (fileSize && fileSize > MAX_FILE_SIZE) {
-        setIsImporting(false);
-        Alert.alert(
-          "File Too Large",
-          `This file is ${Math.round(fileSize / (1024 * 1024))}MB. Files over 50MB may cause issues on mobile. Try splitting the file or importing from a desktop browser.`
-        );
-        return;
+      // Show status for large files
+      if (fileSize && fileSize > 50 * 1024 * 1024) {
+        setImportStatus("reading large file...");
+        await new Promise(r => setTimeout(r, 100));
       }
 
-      const content = await FileSystem.readAsStringAsync(fileUri);
+      let content: string;
       let data: unknown;
       try {
-        data = JSON.parse(content);
-      } catch {
-        Alert.alert("Import Failed", "The file isn't valid JSON. Please select a conversations.json file.");
+        content = await FileSystem.readAsStringAsync(fileUri);
+        try {
+          data = JSON.parse(content);
+        } catch {
+          Alert.alert("Import Failed", "The file isn't valid JSON. Please select a conversations.json file.");
+          setIsImporting(false);
+          return;
+        }
+      } catch (err) {
         setIsImporting(false);
+        const errMsg = err instanceof Error ? err.message : "Unknown error";
+        Alert.alert(
+          "Import Failed",
+          "This file is too large for this device. Try importing from a desktop browser or split the file into smaller parts."
+        );
         return;
       }
 

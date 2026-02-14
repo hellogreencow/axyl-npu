@@ -161,6 +161,7 @@ export default function MainChatScreen() {
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
   const [selectedModel, setSelectedModel] = useState("x-ai/grok-4.1-fast");
   const [selectedVideoModel, setSelectedVideoModel] = useState("x-ai/grok-imagine-video");
+  const [selectedImageModel, setSelectedImageModel] = useState("openai/dall-e-3");
   const defaultModelChecked = useRef(false);
   const [pendingMessage, setPendingMessage] = useState("");
   const [creditsModalVisible, setCreditsModalVisible] = useState(false);
@@ -505,6 +506,7 @@ export default function MainChatScreen() {
           conversationId: convId!,
           content: messageContent,
           model: selectedModel,
+          imageModel: selectedImageModel,
           videoModel: selectedVideoModel,
           userId: user?.id,
           customSystemPrompt: settings.customSystemPrompt,
@@ -659,6 +661,65 @@ export default function MainChatScreen() {
       await Share.share({ message: fullText });
     }
   }, [currentConversation]);
+
+  const IMAGE_MODEL_OPTIONS = [
+    { id: "openai/dall-e-3", name: "DALL-E 3" },
+    { id: "stability/sdxl", name: "SDXL" },
+    { id: "black-forest-labs/flux-1.1-pro", name: "Flux Pro" },
+  ];
+
+  const VIDEO_MODEL_OPTIONS = [
+    { id: "x-ai/grok-imagine-video", name: "Grok Video" },
+    { id: "google/veo-2.0", name: "Veo 2" },
+  ];
+
+  const handleMediaModelSelect = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const currentImageName = IMAGE_MODEL_OPTIONS.find(m => m.id === selectedImageModel)?.name || "DALL-E 3";
+    const currentVideoName = VIDEO_MODEL_OPTIONS.find(m => m.id === selectedVideoModel)?.name || "Grok Video";
+
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          title: `Image: ${currentImageName} | Video: ${currentVideoName}`,
+          options: [
+            "Cancel",
+            ...IMAGE_MODEL_OPTIONS.map(m => `Image: ${m.name}${m.id === selectedImageModel ? " (selected)" : ""}`),
+            ...VIDEO_MODEL_OPTIONS.map(m => `Video: ${m.name}${m.id === selectedVideoModel ? " (selected)" : ""}`),
+          ],
+          cancelButtonIndex: 0,
+        },
+        (buttonIndex) => {
+          if (buttonIndex === 0) return;
+          const imageCount = IMAGE_MODEL_OPTIONS.length;
+          if (buttonIndex <= imageCount) {
+            setSelectedImageModel(IMAGE_MODEL_OPTIONS[buttonIndex - 1].id);
+          } else {
+            setSelectedVideoModel(VIDEO_MODEL_OPTIONS[buttonIndex - 1 - imageCount].id);
+          }
+        }
+      );
+    } else {
+      const allOptions = [
+        ...IMAGE_MODEL_OPTIONS.map(m => ({
+          text: `Image: ${m.name}${m.id === selectedImageModel ? " (selected)" : ""}`,
+          onPress: () => setSelectedImageModel(m.id),
+        })),
+        ...VIDEO_MODEL_OPTIONS.map(m => ({
+          text: `Video: ${m.name}${m.id === selectedVideoModel ? " (selected)" : ""}`,
+          onPress: () => setSelectedVideoModel(m.id),
+        })),
+      ];
+      Alert.alert(
+        "Media Models",
+        `Image: ${currentImageName}\nVideo: ${currentVideoName}`,
+        [
+          ...allOptions,
+          { text: "Cancel", style: "cancel" },
+        ]
+      );
+    }
+  }, [selectedImageModel, selectedVideoModel]);
 
   const headerContentHeight = 44;
   const totalHeaderHeight = insets.top + headerContentHeight;
@@ -822,54 +883,70 @@ export default function MainChatScreen() {
       />
 
       <Animated.View style={[styles.inputWrapper, inputTranslateStyle]}>
-          <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle]}>
-            {attachedFile ? (
-              <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
-                <Feather name="file" size={14} color={theme.textSecondary} />
-                <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
-                  {attachedFile.name}
-                </ThemedText>
-                <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
-                  <Feather name="x" size={14} color={theme.textSecondary} />
-                </Pressable>
-              </View>
-            ) : null}
-            <View style={styles.inputRow}>
-              <Pressable onPress={handlePickFile} style={styles.attachButton} testID="button-attach">
-                <Feather name="plus" size={20} color={theme.textSecondary} />
-              </Pressable>
-              <TextInput
-                style={[styles.input, { color: theme.text }]}
-                value={message}
-                onChangeText={setMessage}
-                placeholder="message"
-                placeholderTextColor={theme.textSecondary}
-                multiline
-                maxLength={10000}
-                testID="input-message"
-                autoFocus={false}
-                blurOnSubmit={false}
-                onSubmitEditing={() => handleSend()}
-              />
-              <Pressable
-                onPress={() => handleSend()}
-                style={styles.sendButton}
-                disabled={!message.trim() || isLoading}
-                testID="button-send"
-              >
-                <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
+        <MaskedView
+          style={StyleSheet.absoluteFill}
+          maskElement={
+            <LinearGradient
+              colors={['transparent', '#000', '#000']}
+              locations={[0, 0.4, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+          }
+        >
+          <BlurView
+            intensity={Platform.OS === 'ios' ? 25 : 80}
+            tint={isDark ? "dark" : "light"}
+            style={StyleSheet.absoluteFill}
+          />
+        </MaskedView>
+        <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle]}>
+          {attachedFile ? (
+            <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
+              <Feather name="file" size={14} color={theme.textSecondary} />
+              <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
+                {attachedFile.name}
+              </ThemedText>
+              <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
+                <Feather name="x" size={14} color={theme.textSecondary} />
               </Pressable>
             </View>
-          </Animated.View>
+          ) : null}
+          <View style={styles.inputRow}>
+            <Pressable onPress={handlePickFile} style={styles.attachButton} testID="button-attach">
+              <Feather name="plus" size={20} color={theme.textSecondary} />
+            </Pressable>
+            <TextInput
+              style={[styles.input, { color: theme.text }]}
+              value={message}
+              onChangeText={setMessage}
+              placeholder="message"
+              placeholderTextColor={theme.textSecondary}
+              multiline
+              maxLength={10000}
+              testID="input-message"
+              autoFocus={false}
+              blurOnSubmit={false}
+              onSubmitEditing={() => handleSend()}
+            />
+            <Pressable
+              onPress={() => handleSend()}
+              style={styles.sendButton}
+              disabled={!message.trim() || isLoading}
+              testID="button-send"
+            >
+              <Feather name="arrow-up" size={18} color={message.trim() ? theme.primaryAccent : theme.textSecondary} />
+            </Pressable>
+          </View>
+        </Animated.View>
       </Animated.View>
 
-      <View style={[styles.headerOverlay, { height: totalHeaderHeight + 24 }]} pointerEvents="box-none">
+      <View style={[styles.headerOverlay, { height: totalHeaderHeight + 32 }]} pointerEvents="box-none">
         <MaskedView
           style={StyleSheet.absoluteFill}
           maskElement={
             <LinearGradient
               colors={['#000', '#000', 'transparent']}
-              locations={[0, 0.6, 1]}
+              locations={[0, 0.7, 1]}
               style={StyleSheet.absoluteFill}
             />
           }
@@ -894,6 +971,17 @@ export default function MainChatScreen() {
           )}
           <ModelPicker selectedModel={selectedModel} onSelect={setSelectedModel} />
           <View style={styles.headerRightContainer}>
+            {Platform.OS === "ios" && safeIsLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
+              <SafeGlassView style={styles.glassButton}>
+                <Pressable onPress={handleMediaModelSelect} style={styles.glassButtonInner}>
+                  <Feather name="sliders" size={16} color={theme.text} />
+                </Pressable>
+              </SafeGlassView>
+            ) : (
+              <Pressable onPress={handleMediaModelSelect} style={styles.headerButton}>
+                <Feather name="sliders" size={16} color={theme.text} />
+              </Pressable>
+            )}
             {currentConversation ? (
               Platform.OS === "ios" && safeIsLiquidGlassAvailable() && settings.liquidGlassEnabled !== false ? (
                 <SafeGlassView style={styles.glassButton}>
