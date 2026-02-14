@@ -256,6 +256,21 @@ async function seedAdminAccount() {
   }
 }
 
+function getCoinGeckoId(symbol: string): string {
+  const map: Record<string, string> = {
+    'BTC': 'bitcoin', 'ETH': 'ethereum', 'SOL': 'solana', 'XRP': 'ripple',
+    'ADA': 'cardano', 'DOGE': 'dogecoin', 'DOT': 'polkadot', 'AVAX': 'avalanche-2',
+    'LINK': 'chainlink', 'MATIC': 'matic-network', 'UNI': 'uniswap', 'ATOM': 'cosmos',
+    'LTC': 'litecoin', 'BNB': 'binancecoin', 'SHIB': 'shiba-inu', 'PEPE': 'pepe',
+  };
+  return map[symbol.toUpperCase()] || symbol.toLowerCase();
+}
+
+function periodToDays(period?: string): number {
+  const map: Record<string, number> = { '1d': 1, '5d': 5, '1mo': 30, '3mo': 90, '6mo': 180, '1y': 365 };
+  return map[period || '1mo'] || 30;
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   await seedAdminAccount();
   const errorReports: Array<{ timestamp: string; error: string; stack?: string; platform?: string; info?: string }> = [];
@@ -883,10 +898,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, conversationId));
 
       const allMessages = await db.select().from(messages).where(eq(messages.conversationId, conversationId)).orderBy(messages.createdAt);
-      const chatMessages = allMessages.map((m) => ({
+      let chatMessages = allMessages.map((m) => ({
         role: m.role as "user" | "assistant",
-        content: m.content,
+        content: m.content as any,
       }));
+
+      if (attachments) {
+        try {
+          const parsedAttachments = JSON.parse(attachments);
+          const imageAttachments = parsedAttachments.filter((a: any) => a.type === 'image');
+          if (imageAttachments.length > 0) {
+            const lastMsg = chatMessages[chatMessages.length - 1];
+            const visionContent: any[] = [{ type: 'text', text: lastMsg.content }];
+            for (const img of imageAttachments) {
+              const imageUrl = img.url.startsWith('/') ? `${req.protocol}://${req.get('host')}${img.url}` : img.url;
+              visionContent.push({
+                type: 'image_url',
+                image_url: { url: imageUrl }
+              });
+            }
+            chatMessages[chatMessages.length - 1] = {
+              role: lastMsg.role,
+              content: visionContent as any,
+            };
+          }
+        } catch (e) {
+        }
+      }
 
       let fullResponse = "";
       let imageUrl = "";
@@ -963,6 +1001,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
               required: ["prompt"]
             }
           }
+        },
+        {
+          type: "function",
+          function: {
+            name: "get_price_chart",
+            description: "Get current and historical price data for stocks, cryptocurrencies, or commodities. Use this when the user asks about prices, price charts, market data, or financial information for any asset like stocks (AAPL, TSLA), crypto (BTC, ETH), or commodities (gold, oil).",
+            parameters: {
+              type: "object",
+              properties: {
+                symbol: {
+                  type: "string",
+                  description: "The ticker symbol (e.g., AAPL, BTC, ETH, GOLD, TSLA). For crypto, use just the coin symbol like BTC, ETH."
+                },
+                asset_type: {
+                  type: "string",
+                  enum: ["stock", "crypto"],
+                  description: "Type of asset. 'stock' for stocks and commodities, 'crypto' for cryptocurrencies."
+                },
+                period: {
+                  type: "string",
+                  enum: ["1d", "5d", "1mo", "3mo", "6mo", "1y"],
+                  description: "Time period for historical data. Default is '1mo'."
+                }
+              },
+              required: ["symbol", "asset_type"]
+            }
+          }
         }
       ];
 
@@ -1005,6 +1070,7 @@ Tools:
 - generate_image: Use when asked to create, draw, design, or visualize something
 - web_search: Use for current events, news, prices, weather, or anything time-sensitive
 - generate_video: Use when asked to create or generate a video or animation
+- get_price_chart: Use for stock prices, crypto prices, market data, or financial charts
 
 Only use tools when genuinely needed. Most conversations don't require them.
 ${memoryContext}`;
@@ -1485,6 +1551,85 @@ ${context}`;
               } else {
                 fullResponse = "Video generation is temporarily unavailable. Please try again later.";
               }
+            }
+          } else if (toolName === "get_price_chart") {
+            progressSteps.push("fetching price data");
+            const symbol = toolArgs.symbol || "BTC";
+            const assetType = toolArgs.asset_type || "crypto";
+            const period = toolArgs.period || "1mo";
+
+            try {
+              let dataPoints: { timestamp: number; price: number }[] = [];
+
+              if (assetType === "crypto") {
+                const coinId = getCoinGeckoId(symbol);
+                const days = periodToDays(period);
+                const cgResponse = await fetch(`https://api.coingecko.com/api/v3/coins/${coinId}/market_chart?vs_currency=usd&days=${days}`);
+                const cgData = await cgResponse.json() as { prices?: number[][] };
+                if (cgData.prices && cgData.prices.length > 0) {
+                  const step = Math.max(1, Math.floor(cgData.prices.length / 100));
+                  dataPoints = cgData.prices
+                    .filter((_: any, i: number) => i % step === 0 || i === cgData.prices!.length - 1)
+                    .map((p: number[]) => ({ timestamp: p[0], price: p[1] }));
+                }
+              } else {
+                const range = period || '1mo';
+                const interval = range === '1d' ? '5m' : range === '5d' ? '15m' : '1d';
+                const yfResponse = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol.toUpperCase())}?range=${range}&interval=${interval}`, {
+                  headers: { 'User-Agent': 'Mozilla/5.0' }
+                });
+                const yfData = await yfResponse.json() as any;
+                const result = yfData?.chart?.result?.[0];
+                if (result) {
+                  const timestamps = result.timestamp || [];
+                  const closes = result.indicators?.quote?.[0]?.close || [];
+                  for (let i = 0; i < timestamps.length; i++) {
+                    if (closes[i] != null) {
+                      dataPoints.push({ timestamp: timestamps[i] * 1000, price: closes[i] });
+                    }
+                  }
+                  const step = Math.max(1, Math.floor(dataPoints.length / 100));
+                  dataPoints = dataPoints.filter((_, i) => i % step === 0 || i === dataPoints.length - 1);
+                }
+              }
+
+              if (dataPoints.length > 1) {
+                const priceValues = dataPoints.map(p => p.price);
+                const minPrice = Math.min(...priceValues);
+                const maxPrice = Math.max(...priceValues);
+                const currentPrice = priceValues[priceValues.length - 1];
+                const startPrice = priceValues[0];
+                const priceChange = currentPrice - startPrice;
+                const percentChange = ((priceChange / startPrice) * 100).toFixed(2);
+                const isUp = priceChange >= 0;
+
+                const chartDataObj = {
+                  symbol: symbol.toUpperCase(),
+                  currentPrice,
+                  priceChange: parseFloat(priceChange.toFixed(2)),
+                  percentChange,
+                  isUp,
+                  period,
+                  dataPoints: dataPoints.map(p => ({ t: p.timestamp, p: p.price })),
+                  high: maxPrice,
+                  low: minPrice,
+                };
+
+                const chartDataB64 = Buffer.from(JSON.stringify(chartDataObj)).toString('base64');
+
+                const fmtPrice = (p: number) => {
+                  if (p >= 1000) return `$${p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                  if (p >= 1) return `$${p.toFixed(2)}`;
+                  return `$${p.toFixed(6)}`;
+                };
+
+                fullResponse = `Here's the price chart for **${symbol.toUpperCase()}**:\n\n[PriceChart](chart:${chartDataB64})\n\nCurrent price: **${fmtPrice(currentPrice)}**\n${isUp ? 'Up' : 'Down'} **${isUp ? '+' : ''}${priceChange.toFixed(2)} (${isUp ? '+' : ''}${percentChange}%)**\nPeriod high: ${fmtPrice(maxPrice)} | Low: ${fmtPrice(minPrice)}`;
+              } else {
+                fullResponse = `Sorry, I couldn't find price data for **${symbol.toUpperCase()}**. Please check the symbol and try again.`;
+              }
+            } catch (priceError) {
+              console.error("Price chart error:", priceError);
+              fullResponse = `Sorry, I couldn't fetch price data for **${symbol.toUpperCase()}** right now. Please try again later.`;
             }
           }
         } else {

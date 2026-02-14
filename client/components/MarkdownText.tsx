@@ -14,6 +14,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { useVideoPlayer, VideoView } from "expo-video";
+import Svg, { Path, Line, Circle, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { getApiUrl } from "@/lib/query-client";
@@ -227,6 +228,80 @@ function InlineVideoPlayer({ uri }: { uri: string }) {
   );
 }
 
+function PriceChartComponent({ chartData }: { chartData: any }) {
+  const { theme, isDark } = useTheme();
+  const { symbol, currentPrice, priceChange, percentChange, isUp, dataPoints, high, low, period } = chartData;
+
+  const chartWidth = screenWidth - 80;
+  const chartHeight = 200;
+  const padding = { top: 16, right: 16, bottom: 24, left: 16 };
+  const plotWidth = chartWidth - padding.left - padding.right;
+  const plotHeight = chartHeight - padding.top - padding.bottom;
+
+  const prices = dataPoints.map((p: any) => p.p);
+  const minP = Math.min(...prices);
+  const maxP = Math.max(...prices);
+  const range = maxP - minP || 1;
+
+  const points = dataPoints.map((p: any, i: number) => {
+    const x = padding.left + (i / Math.max(dataPoints.length - 1, 1)) * plotWidth;
+    const y = padding.top + plotHeight - ((p.p - minP) / range) * plotHeight;
+    return `${x},${y}`;
+  });
+
+  const lineColor = isUp ? '#22c55e' : '#ef4444';
+
+  const firstX = padding.left;
+  const lastX = padding.left + plotWidth;
+  const bottomY = padding.top + plotHeight;
+  const fillPath = `M ${points.join(' L ')} L ${lastX},${bottomY} L ${firstX},${bottomY} Z`;
+  const linePath = `M ${points.join(' L ')}`;
+
+  const formatPrice = (p: number) => {
+    if (p >= 1000) return `$${p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (p >= 1) return `$${p.toFixed(2)}`;
+    return `$${p.toFixed(6)}`;
+  };
+
+  const periodLabels: Record<string, string> = { '1d': '24h', '5d': '5 days', '1mo': '1 month', '3mo': '3 months', '6mo': '6 months', '1y': '1 year' };
+  const lastPoint = points[points.length - 1];
+  const lastParts = lastPoint ? lastPoint.split(',') : ['0', '0'];
+
+  return (
+    <View style={{ marginVertical: Spacing.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: Spacing.xs }}>
+        <Text style={{ color: theme.text, fontSize: 20, fontWeight: '700' }}>{symbol}</Text>
+        <Text style={{ color: theme.textSecondary, fontSize: 13, marginLeft: Spacing.xs }}>{periodLabels[period] || period}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: Spacing.sm }}>
+        <Text style={{ color: theme.text, fontSize: 24, fontWeight: '700' }}>{formatPrice(currentPrice)}</Text>
+        <Text style={{ color: lineColor, fontSize: 14, fontWeight: '600', marginLeft: Spacing.xs }}>
+          {isUp ? '+' : ''}{priceChange} ({isUp ? '+' : ''}{percentChange}%)
+        </Text>
+      </View>
+      <Svg width={chartWidth} height={chartHeight}>
+        <Defs>
+          <SvgLinearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={lineColor} stopOpacity="0.2" />
+            <Stop offset="1" stopColor={lineColor} stopOpacity="0" />
+          </SvgLinearGradient>
+        </Defs>
+        {[0, 0.25, 0.5, 0.75, 1].map((frac, i) => {
+          const y = padding.top + plotHeight * (1 - frac);
+          return <Line key={i} x1={padding.left} y1={y} x2={chartWidth - padding.right} y2={y} stroke={isDark ? '#333' : '#e5e7eb'} strokeWidth={0.5} />;
+        })}
+        <Path d={fillPath} fill="url(#chartGrad)" />
+        <Path d={linePath} stroke={lineColor} strokeWidth={2} fill="none" />
+        <Circle cx={parseFloat(lastParts[0])} cy={parseFloat(lastParts[1])} r={3} fill={lineColor} />
+      </Svg>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
+        <Text style={{ color: theme.textSecondary, fontSize: 11 }}>L: {formatPrice(low)}</Text>
+        <Text style={{ color: theme.textSecondary, fontSize: 11 }}>H: {formatPrice(high)}</Text>
+      </View>
+    </View>
+  );
+}
+
 function extractThinkingAndAnswer(text: string): { thinking: string | null; answer: string } {
   const thinkingMatch = text.match(/<thinking>([\s\S]*?)<\/thinking>/);
   const answerMatch = text.match(/<answer>([\s\S]*?)<\/answer>/);
@@ -315,7 +390,7 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
 
     const codeBlockRegex = /```(\w+)?\n?([\s\S]*?)```/g;
     const tableRegex = /(\|[^\n]+\|\n\|[-:\s|]+\|\n(?:\|[^\n]+\|\n?)+)/g;
-    const mediaRegex = /!\[([^\]]*)\]\(([^)]+)\)|\[([Vv][Ii][Dd][Ee][Oo])\]\(([^)]+)\)/g;
+    const mediaRegex = /!\[([^\]]*)\]\(([^)]+)\)|\[([Vv][Ii][Dd][Ee][Oo]|PriceChart)\]\(([^)]+)\)/g;
     
     const codeBlocks: { start: number; end: number; lang: string; code: string }[] = [];
     const tables: { start: number; end: number; content: string }[] = [];
@@ -394,7 +469,7 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
     let key = startKey;
     
     const localMediaRegex = new RegExp(mediaRegex.source, mediaRegex.flags);
-    const parts: { type: "text" | "image" | "video"; content: string; alt?: string }[] = [];
+    const parts: { type: "text" | "image" | "video" | "chart"; content: string; alt?: string }[] = [];
     let lastIndex = 0;
     let match;
 
@@ -406,7 +481,10 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
         parts.push({ type: "image", content: match[2], alt: match[1] });
       } else if (match[3] !== undefined) {
         const url = match[4];
-        if (isVideoLink(url)) {
+        if (match[3] === 'PriceChart' && url.startsWith('chart:')) {
+          const b64 = url.slice(6);
+          parts.push({ type: "chart", content: b64 });
+        } else if (isVideoLink(url)) {
           parts.push({ type: "video", content: url });
         } else {
           parts.push({ type: "text", content: match[0] });
@@ -427,6 +505,13 @@ function MarkdownTextComponent({ children, style, onImagePress, selectable }: Ma
         elements.push(
           <InlineVideoPlayer key={key++} uri={part.content} />
         );
+      } else if (part.type === "chart") {
+        try {
+          const decoded = atob(part.content);
+          const chartData = JSON.parse(decoded);
+          elements.push(<PriceChartComponent key={key++} chartData={chartData} />);
+        } catch (e) {
+        }
       } else {
         const textContent = part.content;
         if (textContent.trim()) {

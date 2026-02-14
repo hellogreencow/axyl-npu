@@ -21,12 +21,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import { SafeGlassView, safeIsLiquidGlassAvailable } from "@/lib/glassEffect";
 import MaskedView from "@react-native-masked-view/masked-view";
 
+import { Image as ExpoImage } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as DocumentPicker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
 import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system/legacy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -162,7 +164,7 @@ export default function MainChatScreen() {
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | "generating_video" | null>(null);
-  const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string } | null>(null);
+  const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string; type: 'image' | 'file'; mimeType?: string } | null>(null);
   const [selectedModel, setSelectedModel] = useState("x-ai/grok-4.1-fast");
   const [selectedVideoModel, setSelectedVideoModel] = useState("x-ai/grok-imagine-video");
   const [selectedImageModel, setSelectedImageModel] = useState("openai/dall-e-3");
@@ -284,21 +286,65 @@ export default function MainChatScreen() {
   }, [currentConversationId, deleteConversation, refetchConversations]);
 
   const handlePickFile = async () => {
-    try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: "*/*",
-        copyToCacheDirectory: true,
-      });
-
-      if (!result.canceled && result.assets[0]) {
-        setAttachedFile({
-          name: result.assets[0].name,
-          uri: result.assets[0].uri,
+    const pickPhotos = async () => {
+      try {
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          quality: 0.8,
         });
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        if (!result.canceled && result.assets[0]) {
+          const asset = result.assets[0];
+          const name = asset.fileName || `photo_${Date.now()}.jpg`;
+          setAttachedFile({
+            name,
+            uri: asset.uri,
+            type: 'image',
+            mimeType: asset.mimeType || 'image/jpeg',
+          });
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
+      } catch (error) {
+        console.error("Image picker error:", error);
       }
-    } catch (error) {
-      console.error("File picker error:", error);
+    };
+
+    const pickFiles = async () => {
+      try {
+        const result = await DocumentPicker.getDocumentAsync({
+          type: "*/*",
+          copyToCacheDirectory: true,
+        });
+        if (!result.canceled && result.assets[0]) {
+          setAttachedFile({
+            name: result.assets[0].name,
+            uri: result.assets[0].uri,
+            type: 'file',
+            mimeType: result.assets[0].mimeType || undefined,
+          });
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
+      } catch (error) {
+        console.error("File picker error:", error);
+      }
+    };
+
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: ["Cancel", "Photos", "Files"],
+          cancelButtonIndex: 0,
+        },
+        (buttonIndex) => {
+          if (buttonIndex === 1) pickPhotos();
+          else if (buttonIndex === 2) pickFiles();
+        }
+      );
+    } else {
+      Alert.alert("Attach", "Choose source", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Photos", onPress: pickPhotos },
+        { text: "Files", onPress: pickFiles },
+      ]);
     }
   };
 
@@ -314,9 +360,39 @@ export default function MainChatScreen() {
     setLoadingAction("thinking");
 
     try {
-      const messageContent = attachedFile
-        ? `[Attached: ${attachedFile.name}]\n\n${userMessage}`
+      let uploadedUrl = "";
+      const currentAttachedFile = attachedFile;
+
+      if (currentAttachedFile?.type === 'image') {
+        try {
+          const formData = new FormData();
+          formData.append('files', {
+            uri: currentAttachedFile.uri,
+            name: currentAttachedFile.name,
+            type: currentAttachedFile.mimeType || 'image/jpeg',
+          } as any);
+          const uploadRes = await fetch(`${getApiUrl()}/api/upload`, {
+            method: 'POST',
+            body: formData,
+          });
+          if (uploadRes.ok) {
+            const uploadData = await uploadRes.json();
+            if (uploadData.files && uploadData.files.length > 0) {
+              uploadedUrl = uploadData.files[0].url;
+            }
+          }
+        } catch (uploadError) {
+          console.error("Image upload error:", uploadError);
+        }
+      }
+
+      const messageContent = currentAttachedFile
+        ? `[Attached: ${currentAttachedFile.name}]\n\n${userMessage}`
         : userMessage;
+
+      const imageAttachments = uploadedUrl && currentAttachedFile?.type === 'image'
+        ? JSON.stringify([{ url: uploadedUrl, type: 'image', name: currentAttachedFile.name }])
+        : undefined;
 
       let convId = currentConversationId;
 
@@ -514,6 +590,7 @@ export default function MainChatScreen() {
           videoModel: selectedVideoModel,
           userId: user?.id,
           customSystemPrompt: settings.customSystemPrompt,
+          attachments: imageAttachments,
         });
 
         if (response.modelUsed && response.modelUsed !== selectedModel) {
@@ -906,7 +983,11 @@ export default function MainChatScreen() {
         <Animated.View style={[styles.inputBlurInner, inputInnerPaddingStyle]}>
           {attachedFile ? (
             <View style={[styles.attachmentBadge, { backgroundColor: theme.backgroundSecondary + "80" }]}>
-              <Feather name="file" size={14} color={theme.textSecondary} />
+              {attachedFile.type === 'image' ? (
+                <ExpoImage source={{ uri: attachedFile.uri }} style={{ width: 32, height: 32, borderRadius: 6 }} contentFit="cover" />
+              ) : (
+                <Feather name="file" size={14} color={theme.textSecondary} />
+              )}
               <ThemedText type="small" numberOfLines={1} style={styles.attachmentName}>
                 {attachedFile.name}
               </ThemedText>
