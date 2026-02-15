@@ -5,12 +5,14 @@ import { BlurView } from "expo-blur";
 import { Platform, StyleSheet } from "react-native";
 
 import ChatsStackNavigator from "@/navigation/ChatsStackNavigator";
+import LocalModelsStackNavigator from "@/navigation/LocalModelsStackNavigator";
 import NewChatStackNavigator from "@/navigation/NewChatStackNavigator";
 import SettingsStackNavigator from "@/navigation/SettingsStackNavigator";
 import { useTheme } from "@/hooks/useTheme";
 
 export type MainTabParamList = {
   ChatsTab: undefined;
+  LocalAITab: undefined;
   NewChatTab: undefined;
   SettingsTab: undefined;
 };
@@ -22,7 +24,8 @@ export default function MainTabNavigator() {
 
   return (
     <Tab.Navigator
-      initialRouteName="ChatsTab"
+      // Qualcomm bounty build: put on-device local models front-and-center.
+      initialRouteName="LocalAITab"
       screenOptions={{
         tabBarActiveTintColor: theme.tabIconSelected,
         tabBarInactiveTintColor: theme.tabIconDefault,
@@ -57,10 +60,20 @@ export default function MainTabNavigator() {
         }}
       />
       <Tab.Screen
+        name="LocalAITab"
+        component={LocalModelsStackNavigator}
+        options={{
+          title: "Local AI",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="cpu" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
         name="NewChatTab"
         component={NewChatStackNavigator}
         options={{
-          title: "Jarvis",
+          title: "Ask",
           tabBarIcon: ({ color, size }) => (
             <Feather name="zap" size={size} color={color} />
           ),

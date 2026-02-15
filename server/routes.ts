@@ -978,33 +978,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         {
           type: "function",
           function: {
-            name: "generate_video",
-            description: "Generate a short video based on a text description. Use this when the user explicitly asks to create, make, or generate a video, animation, or clip.",
-            parameters: {
-              type: "object",
-              properties: {
-                prompt: {
-                  type: "string",
-                  description: "A detailed description of the video to generate"
-                },
-                duration: {
-                  type: "number",
-                  enum: [5, 8],
-                  description: "Duration in seconds. Default 8."
-                },
-                aspect_ratio: {
-                  type: "string",
-                  enum: ["16:9", "9:16"],
-                  description: "Aspect ratio. 16:9 for landscape, 9:16 for portrait. Default 16:9."
-                }
-              },
-              required: ["prompt"]
-            }
-          }
-        },
-        {
-          type: "function",
-          function: {
             name: "get_price_chart",
             description: "Get current and historical price data for stocks, cryptocurrencies, or commodities. Use this when the user asks about prices, price charts, market data, or financial information for any asset like stocks (AAPL, TSLA), crypto (BTC, ETH), or commodities (gold, oil).",
             parameters: {
@@ -1069,7 +1042,6 @@ Memory:
 Tools:
 - generate_image: Use when asked to create, draw, design, or visualize something
 - web_search: Use for current events, news, prices, weather, or anything time-sensitive
-- generate_video: Use when asked to create or generate a video or animation
 - get_price_chart: Use for stock prices, crypto prices, market data, or financial charts
 
 Only use tools when genuinely needed. Most conversations don't require them.
@@ -1342,225 +1314,9 @@ ${context}`;
               fullResponse = "I tried to search but couldn't find relevant results. Let me answer based on what I know.";
             }
           } else if (toolName === "generate_video") {
-            progressSteps.push("generating video");
-            const [userCreditRecord] = await db.select().from(userCredits).where(eq(userCredits.visitorId, userId || ""));
-            if (!userCreditRecord) {
-              fullResponse = "You need to be logged in to generate videos.";
-            } else {
-              const [userRec] = await db.select().from(users).where(eq(users.username, userId || ""));
-              const userIsAdmin = userRec?.isAdmin || false;
-              const tier = SUBSCRIPTION_TIERS.find(t => t.name === userCreditRecord.subscriptionTier);
-              if (!tier?.hasVideoAccess && !userIsAdmin) {
-                fullResponse = "Video generation requires a Creator subscription ($49.99/mo) or higher. Upgrade in Settings to unlock this feature.";
-              } else if (videoModel === "x-ai/grok-imagine-video" && process.env.XAI_API_KEY) {
-                try {
-                  const xaiVideoResponse = await fetch("https://api.x.ai/v1/videos/generations", {
-                    method: "POST",
-                    headers: {
-                      "Authorization": `Bearer ${process.env.XAI_API_KEY}`,
-                      "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                      model: "grok-imagine-video",
-                      prompt: toolArgs.prompt,
-                    }),
-                  });
-
-                  const xaiVideoData = await xaiVideoResponse.json() as { request_id?: string; status?: string };
-                  if (!xaiVideoResponse.ok || !xaiVideoData.request_id) {
-                    console.error("Grok video API error:", xaiVideoResponse.status, JSON.stringify(xaiVideoData));
-                    fullResponse = "Sorry, video generation failed. Please try again later.";
-                  } else {
-                    const requestId = xaiVideoData.request_id;
-                    actionType = "video_pending";
-                    fullResponse = `Generating your video now. This usually takes 1-2 minutes...`;
-
-                    const videoModel = VIDEO_MODELS.find(m => m.modelId === "x-ai/grok-imagine-video");
-                    if (videoModel && userId) {
-                      const currentCredits = parseFloat(userCreditRecord.credits);
-                      const newCredits = currentCredits - videoModel.creditsPerUse;
-                      await db.update(userCredits)
-                        .set({ credits: newCredits.toString(), updatedAt: new Date() })
-                        .where(eq(userCredits.visitorId, userId));
-                      await db.insert(creditTransactions).values({
-                        visitorId: userId,
-                        amount: (-videoModel.creditsPerUse).toString(),
-                        action: "video",
-                        model: "x-ai/grok-imagine-video",
-                        description: `Generated video: ${toolArgs.prompt.slice(0, 50)}...`,
-                      });
-                    }
-
-                    const [assistantMsg] = await db.insert(messages).values({
-                      conversationId,
-                      role: "assistant",
-                      content: fullResponse,
-                    }).returning();
-
-                    await db.update(conversations)
-                      .set({ updatedAt: new Date() })
-                      .where(eq(conversations.id, conversationId));
-
-                    res.json({
-                      userMessage: { conversationId, role: "user", content },
-                      assistantMessage: assistantMsg,
-                      actionType: "video_pending",
-                      videoMessageId: assistantMsg.id,
-                    });
-
-                    (async () => {
-                      try {
-                        for (let attempt = 0; attempt < 60; attempt++) {
-                          await new Promise(resolve => setTimeout(resolve, 5000));
-                          const statusResponse = await fetch(`https://api.x.ai/v1/videos/${requestId}`, {
-                            headers: { "Authorization": `Bearer ${process.env.XAI_API_KEY}` },
-                          });
-                          const statusData = await statusResponse.json() as { status?: string; video?: { url?: string }; error?: string };
-                          if (statusData.video?.url) {
-                            await db.update(messages)
-                              .set({ content: `Here's your video!\n\n[Video](${statusData.video.url})` })
-                              .where(eq(messages.id, assistantMsg.id));
-                            return;
-                          }
-                          if (statusData.status === "failed" || statusData.error) {
-                            await db.update(messages)
-                              .set({ content: "Video generation failed. Please try again." })
-                              .where(eq(messages.id, assistantMsg.id));
-                            return;
-                          }
-                        }
-                        await db.update(messages)
-                          .set({ content: "Video generation timed out. Please try again." })
-                          .where(eq(messages.id, assistantMsg.id));
-                      } catch (pollErr) {
-                        console.error("Grok video polling error:", pollErr);
-                        await db.update(messages)
-                          .set({ content: "Video generation encountered an error. Please try again." })
-                          .where(eq(messages.id, assistantMsg.id));
-                      }
-                    })();
-                    return;
-                  }
-                } catch (videoError) {
-                  console.error("Grok video generation error:", videoError);
-                  fullResponse = "Sorry, there was an error generating the video. Please try again.";
-                }
-              } else if ((videoModel === "google/veo-3.1" || videoModel === "google/veo-3.1-fast") && process.env.GOOGLE_API_KEY) {
-                try {
-                  const veoBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
-                  const duration = Math.min(8, Math.max(4, Math.round(toolArgs.duration || 8)));
-                  const veoModelName = videoModel === "google/veo-3.1-fast" ? "veo-3.1-fast-generate-preview" : "veo-3.1-generate-preview";
-                  const veoResponse = await fetch(
-                    `${veoBaseUrl}/models/${veoModelName}:predictLongRunning`,
-                    {
-                      method: "POST",
-                      headers: { 
-                        "Content-Type": "application/json",
-                        "x-goog-api-key": process.env.GOOGLE_API_KEY!,
-                      },
-                      body: JSON.stringify({
-                        instances: [{ prompt: toolArgs.prompt }],
-                        parameters: {
-                          aspectRatio: toolArgs.aspect_ratio || "16:9",
-                          durationSeconds: duration,
-                        },
-                      }),
-                    }
-                  );
-
-                  const veoData = await veoResponse.json();
-                  if (!veoResponse.ok) {
-                    console.error("Veo tool call API error:", veoResponse.status, JSON.stringify(veoData));
-                    fullResponse = "Sorry, video generation failed. Please try again later.";
-                  } else {
-                    const operationName = veoData.name;
-                    actionType = "video_pending";
-                    fullResponse = `Generating your video now. This usually takes 1-2 minutes...`;
-
-                    const veoModelPricing = VIDEO_MODELS.find(m => m.modelId === videoModel);
-                    if (veoModelPricing && userId) {
-                      const currentCredits = parseFloat(userCreditRecord.credits);
-                      const newCredits = currentCredits - veoModelPricing.creditsPerUse;
-                      await db.update(userCredits)
-                        .set({ credits: newCredits.toString(), updatedAt: new Date() })
-                        .where(eq(userCredits.visitorId, userId));
-                      await db.insert(creditTransactions).values({
-                        visitorId: userId,
-                        amount: (-veoModelPricing.creditsPerUse).toString(),
-                        action: "video",
-                        model: videoModel,
-                        description: `Generated video: ${toolArgs.prompt.slice(0, 50)}...`,
-                      });
-                    }
-
-                    const [assistantMsg] = await db.insert(messages).values({
-                      conversationId,
-                      role: "assistant",
-                      content: fullResponse,
-                    }).returning();
-
-                    await db.update(conversations)
-                      .set({ updatedAt: new Date() })
-                      .where(eq(conversations.id, conversationId));
-
-                    res.json({
-                      userMessage: { conversationId, role: "user", content },
-                      assistantMessage: assistantMsg,
-                      actionType: "video_pending",
-                      operationName,
-                      videoMessageId: assistantMsg.id,
-                    });
-
-                    (async () => {
-                      try {
-                        for (let attempt = 0; attempt < 60; attempt++) {
-                          await new Promise(resolve => setTimeout(resolve, 5000));
-                          const statusResponse = await fetch(`${veoBaseUrl}/${operationName}`, {
-                            headers: { "x-goog-api-key": process.env.GOOGLE_API_KEY! },
-                          });
-                          const statusData = await statusResponse.json();
-                          if (statusData.done) {
-                            const videoData = statusData.response?.generatedVideos?.[0];
-                            const videoUrl = videoData?.video?.uri;
-                            if (videoUrl) {
-                              await db.update(messages)
-                                .set({ content: `Here's your video!\n\n[Video](${videoUrl})` })
-                                .where(eq(messages.id, assistantMsg.id));
-                            } else {
-                              await db.update(messages)
-                                .set({ content: "Video generation completed but no video was returned. Please try again." })
-                                .where(eq(messages.id, assistantMsg.id));
-                            }
-                            return;
-                          }
-                          if (statusData.error) {
-                            console.error("Veo polling error:", JSON.stringify(statusData.error));
-                            await db.update(messages)
-                              .set({ content: "Video generation failed. Please try again." })
-                              .where(eq(messages.id, assistantMsg.id));
-                            return;
-                          }
-                        }
-                        await db.update(messages)
-                          .set({ content: "Video generation timed out. Please try again." })
-                          .where(eq(messages.id, assistantMsg.id));
-                      } catch (pollErr) {
-                        console.error("Video polling error:", pollErr);
-                        await db.update(messages)
-                          .set({ content: "Video generation encountered an error. Please try again." })
-                          .where(eq(messages.id, assistantMsg.id));
-                      }
-                    })();
-                    return;
-                  }
-                } catch (videoError) {
-                  console.error("Video generation error:", videoError);
-                  fullResponse = "Sorry, there was an error generating the video. Please try again.";
-                }
-              } else {
-                fullResponse = "Video generation is temporarily unavailable. Please try again later.";
-              }
-            }
+            // Disabled for this build.
+            progressSteps.push("video disabled");
+            fullResponse = "Video generation is disabled in this build.";
           } else if (toolName === "get_price_chart") {
             progressSteps.push("fetching price data");
             const symbol = toolArgs.symbol || "BTC";
@@ -2706,12 +2462,11 @@ ${context}`;
   // ============ VIDEO GENERATION (Veo 3.1) ============
 
   app.post("/api/generate-video", async (req: Request, res: Response) => {
+    // Qualcomm bounty build: ship a stable offline-first experience.
+    // Video generation is intentionally disabled.
+    return res.status(410).json({ error: "Video generation is disabled in this build." });
     try {
       const { prompt, visitorId, duration = 8, aspectRatio = "16:9", model: requestedModel } = req.body;
-      
-      if (!process.env.GOOGLE_API_KEY) {
-        return res.status(500).json({ error: "Google API key not configured" });
-      }
 
       // Check user has Creator subscription or is admin
       const [user] = await db.select().from(userCredits).where(eq(userCredits.visitorId, visitorId));
@@ -2728,7 +2483,10 @@ ${context}`;
       }
 
       // Check credits
-      const selectedModel = requestedModel === "google/veo-3.1-fast" ? "google/veo-3.1-fast" : "google/veo-3.1";
+      const selectedModel =
+        requestedModel === "google/veo-3.1-fast" || requestedModel === "google/veo-3.1" || requestedModel === "x-ai/grok-imagine-video"
+          ? requestedModel
+          : "x-ai/grok-imagine-video";
       const videoModel = VIDEO_MODELS.find(m => m.modelId === selectedModel);
       if (!videoModel) {
         return res.status(500).json({ error: "Video model not configured" });
@@ -2743,41 +2501,82 @@ ${context}`;
         });
       }
 
-      // Start video generation with Google Gemini API (REST: predictLongRunning)
-      const veoBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
-      const veoModelName = selectedModel === "google/veo-3.1-fast" ? "veo-3.1-fast-generate-preview" : "veo-3.1-generate-preview";
-      const response = await fetch(
-        `${veoBaseUrl}/models/${veoModelName}:predictLongRunning`,
-        {
+      let operationName = "";
+      if (selectedModel === "x-ai/grok-imagine-video") {
+        if (!process.env.XAI_API_KEY) {
+          return res.status(500).json({ error: "xAI API key not configured" });
+        }
+        const response = await fetch("https://api.x.ai/v1/videos/generations", {
           method: "POST",
-          headers: { 
+          headers: {
+            "Authorization": `Bearer ${process.env.XAI_API_KEY}`,
             "Content-Type": "application/json",
-            "x-goog-api-key": process.env.GOOGLE_API_KEY!,
           },
           body: JSON.stringify({
-            instances: [{
-              prompt,
-            }],
-            parameters: {
-              aspectRatio: aspectRatio || "16:9",
-              durationSeconds: duration || 8,
-            },
+            model: "grok-imagine-video",
+            prompt,
           }),
+        });
+        const responseText = await response.text();
+        if (!response.ok) {
+          console.error("Grok video API error:", response.status, responseText);
+          return res.status(500).json({ error: "Video generation failed", detail: responseText });
         }
-      );
+        let data;
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          console.error("Grok video response parse error:", responseText);
+          return res.status(500).json({ error: "Invalid response from video API" });
+        }
+        if (!data?.request_id) {
+          return res.status(500).json({ error: "Video request id missing from xAI response" });
+        }
+        operationName = `xai:${data.request_id}`;
+      } else {
+        if (!process.env.GOOGLE_API_KEY) {
+          return res.status(500).json({ error: "Google API key not configured" });
+        }
+        // Start video generation with Google Gemini API (REST: predictLongRunning)
+        const veoBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
+        const veoModelName = selectedModel === "google/veo-3.1-fast" ? "veo-3.1-fast-generate-preview" : "veo-3.1-generate-preview";
+        const response = await fetch(
+          `${veoBaseUrl}/models/${veoModelName}:predictLongRunning`,
+          {
+            method: "POST",
+            headers: { 
+              "Content-Type": "application/json",
+              "x-goog-api-key": process.env.GOOGLE_API_KEY!,
+            },
+            body: JSON.stringify({
+              instances: [{
+                prompt,
+              }],
+              parameters: {
+                aspectRatio: aspectRatio || "16:9",
+                durationSeconds: duration || 8,
+              },
+            }),
+          }
+        );
 
-      const responseText = await response.text();
-      if (!response.ok) {
-        console.error("Veo API error:", response.status, responseText);
-        return res.status(500).json({ error: "Video generation failed", detail: responseText });
-      }
+        const responseText = await response.text();
+        if (!response.ok) {
+          console.error("Veo API error:", response.status, responseText);
+          return res.status(500).json({ error: "Video generation failed", detail: responseText });
+        }
 
-      let data;
-      try {
-        data = JSON.parse(responseText);
-      } catch (parseErr) {
-        console.error("Veo API response parse error:", responseText);
-        return res.status(500).json({ error: "Invalid response from video API" });
+        let data;
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          console.error("Veo API response parse error:", responseText);
+          return res.status(500).json({ error: "Invalid response from video API" });
+        }
+        if (!data?.name) {
+          return res.status(500).json({ error: "Operation name missing from video API response" });
+        }
+        operationName = `google:${data.name}`;
       }
       
       // Deduct credits
@@ -2797,7 +2596,7 @@ ${context}`;
 
       res.json({
         success: true,
-        operationName: data.name,
+        operationName,
         creditsUsed: videoModel.creditsPerUse,
         creditsRemaining: newCredits,
       });
@@ -2809,39 +2608,58 @@ ${context}`;
 
   // Check video generation status
   app.get("/api/video-status", async (req: Request, res: Response) => {
+    return res.status(410).json({ error: "Video generation is disabled in this build." });
     try {
-      const operationName = req.query.name as string;
-      if (!operationName) {
+      const operationToken = req.query.name as string;
+      if (!operationToken) {
         return res.status(400).json({ error: "Missing operation name" });
       }
-      
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${operationName}`,
-        {
+
+      if (operationToken.startsWith("xai:")) {
+        const requestId = operationToken.slice(4);
+        const response = await fetch(`https://api.x.ai/v1/videos/${requestId}`, {
           headers: {
-            "x-goog-api-key": process.env.GOOGLE_API_KEY!,
+            "Authorization": `Bearer ${process.env.XAI_API_KEY || ""}`,
           },
+        });
+        if (!response.ok) {
+          const errText = await response.text();
+          console.error("xAI video status error:", response.status, errText);
+          return res.status(500).json({ error: "Failed to check status" });
         }
-      );
-      
+        const data = await response.json() as { status?: string; video?: { url?: string }; error?: string };
+        if (data.video?.url) {
+          return res.json({ done: true, videoUrl: data.video.url });
+        }
+        if (data.status === "failed" || data.error) {
+          return res.json({ done: true, error: data.error || "Video generation failed" });
+        }
+        return res.json({ done: false, status: data.status || "processing" });
+      }
+
+      const operationName = operationToken.startsWith("google:") ? operationToken.slice(7) : operationToken;
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/${operationName}`, {
+        headers: {
+          "x-goog-api-key": process.env.GOOGLE_API_KEY!,
+        },
+      });
+
       if (!response.ok) {
         const errText = await response.text();
         console.error("Video status error:", response.status, errText);
         return res.status(500).json({ error: "Failed to check status" });
       }
-      
+
       const data = await response.json();
-      
       if (data.done) {
         const videoData = data.response?.generatedVideos?.[0];
-        res.json({
+        return res.json({
           done: true,
           videoUrl: videoData?.video?.uri,
           videoBytes: videoData?.video?.videoBytes,
         });
-      } else {
-        res.json({ done: false, status: "processing" });
       }
+      return res.json({ done: false, status: "processing" });
     } catch (error) {
       console.error("Video status check error:", error);
       res.status(500).json({ error: "Failed to check video status" });

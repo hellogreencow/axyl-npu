@@ -138,7 +138,8 @@ export async function searchMemories(
   return scored
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
-    .filter(s => s.score > 0.1)
+    // Higher threshold: avoid low-signal memories polluting context.
+    .filter(s => s.score > 0.2)
     .map(s => s.memory);
 }
 
@@ -193,7 +194,8 @@ export async function extractAndStoreMemories(
 }
 
 export async function getRelevantContext(query: string): Promise<string> {
-  const memories = await searchMemories(query, 5);
+  // Keep this short; large injected memory blocks can degrade answer quality.
+  const memories = await searchMemories(query, 3);
   
   if (memories.length === 0) {
     return "";

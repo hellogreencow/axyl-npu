@@ -40,4 +40,11 @@ app-example
 
 # generated native folders
 /ios
-/android
+
+# Android build artifacts (keep source for Nexa SDK native module)
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/.idea/
+/android/local.properties
+/android/app/debug.keystore

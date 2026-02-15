@@ -160,6 +160,12 @@ export default function MainChatScreen() {
 
   const emptyStateStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: keyboardHeight.value / 2 }],
+    opacity: interpolate(
+      keyboardProgress.value,
+      [0, 0.3],
+      [1, 0],
+      Extrapolation.CLAMP
+    ),
   }));
 
   const scrollRef = useRef<() => void>(() => {});
@@ -167,10 +173,9 @@ export default function MainChatScreen() {
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | "generating_video" | null>(null);
+  const [loadingAction, setLoadingAction] = useState<"thinking" | "searching" | "generating" | null>(null);
   const [attachedFile, setAttachedFile] = useState<{ name: string; uri: string; type: 'image' | 'file'; mimeType?: string } | null>(null);
   const [selectedModel, setSelectedModel] = useState("x-ai/grok-4.1-fast");
-  const [selectedVideoModel, setSelectedVideoModel] = useState("x-ai/grok-imagine-video");
   const [selectedImageModel, setSelectedImageModel] = useState("openai/dall-e-3");
   const defaultModelChecked = useRef(false);
   const [pendingMessage, setPendingMessage] = useState("");
@@ -198,16 +203,28 @@ export default function MainChatScreen() {
   useEffect(() => {
     if (defaultModelChecked.current) return;
     defaultModelChecked.current = true;
-    try {
-      if (Platform.OS === "ios" && isModuleInstalled()) {
-        isAppleFoundationModelsAvailable().then((available) => {
+    (async () => {
+      try {
+        // Prefer local model if one was already selected/downloaded by the user.
+        const storedId = await AsyncStorage.getItem("@jarvis/selected_local_model");
+        if (storedId) {
+          const { LOCAL_MODELS, isModelDownloaded } = await import("@/lib/localLLM");
+          const model = LOCAL_MODELS.find((m) => m.id === storedId);
+          if (model && (await isModelDownloaded(model))) {
+            setSelectedModel(`local:${storedId}`);
+            return;
+          }
+        }
+
+        if (Platform.OS === "ios" && isModuleInstalled()) {
+          const available = await isAppleFoundationModelsAvailable();
           if (available) {
             setSelectedModel("apple:foundation-model");
           }
-        }).catch(() => {});
+        }
+      } catch {
       }
-    } catch {
-    }
+    })();
   }, []);
 
   useEffect(() => {
@@ -429,7 +446,7 @@ export default function MainChatScreen() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ content: messageContent, role: "user", skipAI: true }),
-        });
+        }).catch(() => null);
 
         const existingMessages: AIMessage[] = (currentConversation?.messages || []).map((m) => ({
           role: m.role as "user" | "assistant" | "system",
@@ -437,20 +454,19 @@ export default function MainChatScreen() {
         }));
         existingMessages.push({ role: "user", content: messageContent });
 
-        const [result] = await Promise.all([
-          generateResponse(existingMessages, {
-            provider: "apple",
-            systemPrompt: settings.customSystemPrompt,
-            userId: user?.id,
-          }),
-          saveUserMsg,
-        ]);
+        // Don't let network persistence block on-device generation.
+        const result = await generateResponse(existingMessages, {
+          provider: "apple",
+          systemPrompt: settings.customSystemPrompt,
+          userId: user?.id,
+        });
+        await saveUserMsg;
 
         await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ content: result.text, role: "assistant", skipAI: true }),
-        });
+        }).catch(() => null);
 
         if (user?.id) {
           fetch(`${getApiUrl()}/api/memories/extract`, {
@@ -493,7 +509,7 @@ export default function MainChatScreen() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ content: messageContent, role: "user", skipAI: true }),
-        });
+        }).catch(() => null);
 
         const existingMessages: AIMessage[] = (currentConversation?.messages || []).map((m) => ({
           role: m.role as "user" | "assistant" | "system",
@@ -501,21 +517,20 @@ export default function MainChatScreen() {
         }));
         existingMessages.push({ role: "user", content: messageContent });
 
-        const [result] = await Promise.all([
-          generateResponse(existingMessages, {
-            provider: "local",
-            model: selectedModel.replace("local:", ""),
-            systemPrompt: settings.customSystemPrompt,
-            userId: user?.id,
-          }),
-          saveUserMsg,
-        ]);
+        // Local mode must keep working even if the backend is unreachable.
+        const result = await generateResponse(existingMessages, {
+          provider: "local",
+          model: selectedModel.replace("local:", ""),
+          systemPrompt: settings.customSystemPrompt,
+          userId: user?.id,
+        });
+        await saveUserMsg;
 
         await fetch(`${getApiUrl()}/api/conversations/${convId}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ content: result.text, role: "assistant", skipAI: true }),
-        });
+        }).catch(() => null);
 
         if (user?.id) {
           fetch(`${getApiUrl()}/api/memories/extract`, {
@@ -537,7 +552,6 @@ export default function MainChatScreen() {
           content: messageContent,
           model: selectedModel,
           imageModel: selectedImageModel,
-          videoModel: selectedVideoModel,
           userId: user?.id,
           customSystemPrompt: settings.customSystemPrompt,
           attachments: imageAttachments,
@@ -551,35 +565,6 @@ export default function MainChatScreen() {
           setLoadingAction("generating");
         } else if (response.actionType === "web_search") {
           setLoadingAction("searching");
-        }
-
-        if (response.actionType === "video_pending" && response.videoMessageId) {
-          setLoadingAction("generating_video");
-          setPendingMessage("generating video, this takes 1-2 minutes...");
-          await refetchConversation();
-          setOptimisticMessage(null);
-          refetchConversations();
-
-          const pollVideoStatus = async () => {
-            for (let attempt = 0; attempt < 60; attempt++) {
-              await new Promise(resolve => setTimeout(resolve, 5000));
-              await refetchConversation();
-              const updated = await refetchConversation();
-              const videoMsg = updated?.data?.messages?.find((m: any) => m.id === response.videoMessageId);
-              if (videoMsg && videoMsg.content && !videoMsg.content.includes("takes 1-2 minutes")) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                setIsLoading(false);
-                setLoadingAction(null);
-                setPendingMessage("");
-                return;
-              }
-            }
-            setIsLoading(false);
-            setLoadingAction(null);
-            setPendingMessage("");
-          };
-          pollVideoStatus();
-          return;
         }
 
         await refetchConversation();
@@ -699,35 +684,23 @@ export default function MainChatScreen() {
     { id: "black-forest-labs/flux-1.1-pro", name: "Flux Pro" },
   ];
 
-  const VIDEO_MODEL_OPTIONS = [
-    { id: "x-ai/grok-imagine-video", name: "Grok Video" },
-    { id: "google/veo-2.0", name: "Veo 2" },
-  ];
-
   const handleMediaModelSelect = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const currentImageName = IMAGE_MODEL_OPTIONS.find(m => m.id === selectedImageModel)?.name || "DALL-E 3";
-    const currentVideoName = VIDEO_MODEL_OPTIONS.find(m => m.id === selectedVideoModel)?.name || "Grok Video";
 
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
         {
-          title: `Image: ${currentImageName} | Video: ${currentVideoName}`,
+          title: `Image: ${currentImageName}`,
           options: [
             "Cancel",
             ...IMAGE_MODEL_OPTIONS.map(m => `Image: ${m.name}${m.id === selectedImageModel ? " (selected)" : ""}`),
-            ...VIDEO_MODEL_OPTIONS.map(m => `Video: ${m.name}${m.id === selectedVideoModel ? " (selected)" : ""}`),
           ],
           cancelButtonIndex: 0,
         },
         (buttonIndex) => {
           if (buttonIndex === 0) return;
-          const imageCount = IMAGE_MODEL_OPTIONS.length;
-          if (buttonIndex <= imageCount) {
-            setSelectedImageModel(IMAGE_MODEL_OPTIONS[buttonIndex - 1].id);
-          } else {
-            setSelectedVideoModel(VIDEO_MODEL_OPTIONS[buttonIndex - 1 - imageCount].id);
-          }
+          setSelectedImageModel(IMAGE_MODEL_OPTIONS[buttonIndex - 1].id);
         }
       );
     } else {
@@ -736,21 +709,17 @@ export default function MainChatScreen() {
           text: `Image: ${m.name}${m.id === selectedImageModel ? " (selected)" : ""}`,
           onPress: () => setSelectedImageModel(m.id),
         })),
-        ...VIDEO_MODEL_OPTIONS.map(m => ({
-          text: `Video: ${m.name}${m.id === selectedVideoModel ? " (selected)" : ""}`,
-          onPress: () => setSelectedVideoModel(m.id),
-        })),
       ];
       Alert.alert(
         "Media Models",
-        `Image: ${currentImageName}\nVideo: ${currentVideoName}`,
+        `Image: ${currentImageName}`,
         [
           ...allOptions,
           { text: "Cancel", style: "cancel" },
         ]
       );
     }
-  }, [selectedImageModel, selectedVideoModel]);
+  }, [selectedImageModel]);
 
   const headerContentHeight = 44;
   const totalHeaderHeight = insets.top + headerContentHeight;
@@ -887,6 +856,19 @@ export default function MainChatScreen() {
                 <ThemedText type="body" style={{ color: theme.textSecondary }}>
                   where should we start?
                 </ThemedText>
+                <Pressable
+                  style={[styles.localModelsCta, { borderColor: theme.localIndicator }]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    navigation.navigate("LocalModels");
+                  }}
+                  testID="go-local-models-setup"
+                >
+                  <Feather name="download-cloud" size={14} color={theme.localIndicator} />
+                  <ThemedText type="small" style={{ color: theme.localIndicator, marginLeft: Spacing.xs }}>
+                    set up local model
+                  </ThemedText>
+                </Pressable>
               </Animated.View>
             </Pressable>
           ) : null
@@ -1240,6 +1222,15 @@ const styles = StyleSheet.create({
   },
   greeting: {
     marginBottom: Spacing.xs,
+  },
+  localModelsCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: Spacing.md,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
   },
   inputContainer: {
   },

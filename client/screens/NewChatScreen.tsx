@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { View, StyleSheet, TextInput, Alert, Pressable, Platform } from "react-native";
+import React, { useState, useEffect } from "react";
+import { View, StyleSheet, TextInput, Alert, Pressable, Platform, Keyboard } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -11,6 +11,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -40,9 +41,24 @@ export default function NewChatScreen() {
   const sendMessage = useSendMessage();
 
   const scale = useSharedValue(1);
+  const greetingOpacity = useSharedValue(1);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener("keyboardDidShow", () => {
+      greetingOpacity.value = withTiming(0, { duration: 200 });
+    });
+    const hideSub = Keyboard.addListener("keyboardDidHide", () => {
+      greetingOpacity.value = withTiming(1, { duration: 200 });
+    });
+    return () => { showSub.remove(); hideSub.remove(); };
+  }, [greetingOpacity]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
+  }));
+
+  const greetingAnimStyle = useAnimatedStyle(() => ({
+    opacity: greetingOpacity.value,
   }));
 
   const handlePickFile = async () => {
@@ -108,7 +124,7 @@ export default function NewChatScreen() {
       behavior="padding"
       keyboardVerticalOffset={0}
     >
-      <View style={[styles.content, { paddingTop: headerHeight + Spacing["3xl"] }]}>
+      <Animated.View style={[styles.content, { paddingTop: headerHeight + Spacing["3xl"] }, greetingAnimStyle]}>
         <View style={styles.greeting}>
           <ThemedText type="body" style={[styles.greetingHi, { color: theme.textSecondary }]}>
             Hi there
@@ -116,8 +132,21 @@ export default function NewChatScreen() {
           <ThemedText type="h1" style={styles.greetingQuestion}>
             Where should we start?
           </ThemedText>
+          <Pressable
+            style={[styles.localModelsCta, { borderColor: theme.localIndicator }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              navigation.navigate("LocalModels");
+            }}
+            testID="new-chat-go-local-models"
+          >
+            <Feather name="download-cloud" size={14} color={theme.localIndicator} />
+            <ThemedText type="small" style={{ color: theme.localIndicator, marginLeft: Spacing.xs }}>
+              download & run local model
+            </ThemedText>
+          </Pressable>
         </View>
-      </View>
+      </Animated.View>
 
       <View style={[styles.inputArea, { paddingBottom: tabBarHeight + Spacing.md }]}>
         {attachedFile ? (
@@ -195,6 +224,16 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "600",
     lineHeight: 36,
+  },
+  localModelsCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: Spacing.lg,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    alignSelf: "flex-start",
   },
   inputArea: {
     paddingHorizontal: Spacing.lg,

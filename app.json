@@ -18,7 +18,6 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.jarvis.ai",
       "appleTeamId": "87W64WD9U4",
-      "deploymentTarget": "15.0",
       "config": {
         "usesNonExemptEncryption": false
       },

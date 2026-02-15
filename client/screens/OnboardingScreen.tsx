@@ -20,12 +20,12 @@ const ONBOARDING_STEPS = [
     description: "chat with gpt-5, claude, gemini, llama, and many more",
   },
   {
-    title: "create images",
-    description: "generate stunning visuals with flux, dall-e, and seedream",
+    title: "on-device local ai",
+    description: "download a model and run it offline on your phone",
   },
   {
-    title: "make videos",
-    description: "bring ideas to life with google veo 3.1",
+    title: "create images",
+    description: "generate stunning visuals with flux, dall-e, and seedream",
   },
   {
     title: "search the web",
@@ -33,7 +33,7 @@ const ONBOARDING_STEPS = [
   },
   {
     title: "your data, your privacy",
-    description: "memories stay on device. local ai available offline",
+    description: "memories stay on device by default. local ai runs offline",
   },
 ];
 

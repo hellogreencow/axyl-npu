@@ -1,17 +1,43 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 import type { Persister, PersistedClient } from "@tanstack/react-query-persist-client";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform } from "react-native";
+
+function getDevFallbackHost(): string {
+  // Android emulator maps host loopback to 10.0.2.2.
+  if (Platform.OS === "android") return "10.0.2.2:5000";
+  return "localhost:5000";
+}
+
+function getProdFallbackHost(): string {
+  // Competition build safety: ensure prod has a working API even if EXPO_PUBLIC_DOMAIN
+  // isn't injected into the JS bundle.
+  return "localagent.replit.app";
+}
 
 export function getApiUrl(): string {
-  let host = process.env.EXPO_PUBLIC_DOMAIN;
+  let hostOrUrl = process.env.EXPO_PUBLIC_DOMAIN?.trim();
 
-  if (!host) {
-    throw new Error("EXPO_PUBLIC_DOMAIN is not set");
+  if (!hostOrUrl) {
+    hostOrUrl = __DEV__ ? getDevFallbackHost() : getProdFallbackHost();
+    console.warn(
+      `[Axyl] EXPO_PUBLIC_DOMAIN is not set. Falling back to ${hostOrUrl}.`,
+    );
   }
 
-  let url = new URL(`https://${host}`);
+  if (/^https?:\/\//i.test(hostOrUrl)) {
+    return new URL(hostOrUrl).origin;
+  }
 
-  return url.href.replace(/\/$/, "");
+  const isLocalHost =
+    hostOrUrl.startsWith("localhost") ||
+    hostOrUrl.startsWith("127.0.0.1") ||
+    hostOrUrl.startsWith("10.0.2.2") ||
+    hostOrUrl.startsWith("192.168.") ||
+    hostOrUrl.startsWith("10.");
+  const protocol = __DEV__ && isLocalHost ? "http" : "https";
+
+  return new URL(`${protocol}://${hostOrUrl}`).origin;
 }
 
 async function throwIfResNotOk(res: Response) {

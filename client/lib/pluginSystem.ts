@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getApiUrl } from "./query-client";
 
 const PLUGINS_KEY = "@jarvis_plugins";
 
@@ -215,6 +216,98 @@ const builtinPlugins: Plugin[] = [
       },
     ],
   },
+  {
+    id: "web",
+    name: "Web",
+    description: "Online web search (requires network)",
+    version: "1.0.0",
+    enabled: true,
+    source: "builtin",
+    tools: [
+      {
+        name: "web_search",
+        description: "Search the web for up-to-date information (requires network)",
+        parameters: [
+          { name: "query", type: "string", description: "Search query", required: true },
+          { name: "maxResults", type: "number", description: "Max results (1-10)", required: false, default: 5 },
+        ],
+        execute: async (args) => {
+          const query = String(args.query || "").trim();
+          const maxResults = Number(args.maxResults ?? 5);
+          if (!query) return { error: "Missing query" };
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 8000);
+          try {
+            const res = await fetch(new URL("/api/web-search", getApiUrl()).toString(), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ query, maxResults: Math.max(1, Math.min(10, maxResults)) }),
+              signal: controller.signal,
+            });
+            clearTimeout(timer);
+            if (!res.ok) {
+              const text = (await res.text()) || res.statusText;
+              return { error: `${res.status}: ${text}` };
+            }
+            return res.json();
+          } catch (e: any) {
+            clearTimeout(timer);
+            if (e?.name === "AbortError") {
+              return { error: "Web search timed out. Server may be unreachable." };
+            }
+            return { error: `Web search failed: ${e?.message || String(e)}` };
+          }
+        },
+      },
+    ],
+  },
+  {
+    id: "images",
+    name: "Images",
+    description: "Generate images (requires network + server key)",
+    version: "1.0.0",
+    enabled: true,
+    source: "builtin",
+    tools: [
+      {
+        name: "generate_image",
+        description: "Generate an image from a prompt (requires network)",
+        parameters: [
+          { name: "prompt", type: "string", description: "Image prompt", required: true },
+          { name: "model", type: "string", description: "Image model id (optional)", required: false },
+        ],
+        execute: async (args) => {
+          const prompt = String(args.prompt || "").trim();
+          const model = args.model ? String(args.model) : undefined;
+          if (!prompt) return { error: "Missing prompt" };
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 30000);
+          try {
+            const res = await fetch(new URL("/api/generate-image", getApiUrl()).toString(), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ prompt, model }),
+              signal: controller.signal,
+            });
+            clearTimeout(timer);
+            if (!res.ok) {
+              const text = (await res.text()) || res.statusText;
+              return { error: `${res.status}: ${text}` };
+            }
+            return res.json();
+          } catch (e: any) {
+            clearTimeout(timer);
+            if (e?.name === "AbortError") {
+              return { error: "Image generation timed out. Server may be unreachable." };
+            }
+            return { error: `Image generation failed: ${e?.message || String(e)}` };
+          }
+        },
+      },
+    ],
+  },
+  // Video generation removed for Qualcomm bounty build (stability-first).
+  // Keep image + web search; local models are the focus.
 ];
 
 const loadedPlugins: Map<string, Plugin> = new Map();

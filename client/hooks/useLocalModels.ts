@@ -151,7 +151,9 @@ export function useLocalModels(): UseLocalModelsReturn {
     messages: ChatMessage[],
     onToken?: (token: string) => void
   ): Promise<string> => {
-    return llamaService.generate({ messages, onToken });
+    const result = await llamaService.generate({ messages, onToken });
+    setServiceStatus(llamaService.getStatus());
+    return result;
   }, []);
 
   const unloadModel = useCallback(async () => {

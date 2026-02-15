@@ -66,19 +66,31 @@ function ModelCard({
 }) {
   const { theme } = useTheme();
 
+  const isNpu = !!model.isNpuOptimized;
+  const npuColor = "#00C853";
+
   const cardStyle: ViewStyle = {
     ...styles.modelCard,
     ...(isSelected ? { borderColor: theme.localIndicator, borderWidth: 2 } : {}),
-    ...(isRecommended && !isSelected ? { borderColor: theme.primaryAccent, borderWidth: 1 } : {}),
+    ...(isNpu && !isSelected ? { borderColor: npuColor, borderWidth: 1.5 } : {}),
+    ...(isRecommended && !isSelected && !isNpu ? { borderColor: theme.primaryAccent, borderWidth: 1 } : {}),
   };
 
   return (
     <Card elevation={1} style={cardStyle}>
+      {isNpu ? (
+        <View style={[styles.npuBanner, { backgroundColor: npuColor + "18" }]}>
+          <Feather name="zap" size={12} color={npuColor} />
+          <ThemedText type="small" style={{ color: npuColor, marginLeft: 4, fontWeight: "700", fontSize: 10, letterSpacing: 0.5 }}>
+            QUALCOMM HEXAGON NPU
+          </ThemedText>
+        </View>
+      ) : null}
       <View style={styles.modelHeader}>
         <View style={styles.modelInfo}>
           <View style={styles.modelNameRow}>
             <ThemedText type="body" style={{ fontWeight: "600" }}>{model.name}</ThemedText>
-            {isRecommended ? (
+            {isRecommended && !isNpu ? (
               <View style={[styles.recommendedBadge, { backgroundColor: theme.primaryAccent + "20" }]}>
                 <Feather name="star" size={10} color={theme.primaryAccent} />
                 <ThemedText type="small" style={{ color: theme.primaryAccent, marginLeft: 2, fontSize: 10 }}>best fit</ThemedText>
@@ -174,14 +186,21 @@ export default function LocalModelsScreen() {
       .map(m => m.id);
   }, [models, deviceRAM]);
 
+  const sortedModels = useMemo(() => {
+    const npu = models.filter(m => m.isNpuOptimized);
+    const gguf = models.filter(m => !m.isNpuOptimized);
+    return [...npu, ...gguf];
+  }, [models]);
+
   const filteredModels = useMemo(() => {
-    if (!searchQuery.trim()) return models;
+    const base = searchQuery.trim() ? sortedModels : sortedModels;
+    if (!searchQuery.trim()) return base;
     const query = searchQuery.toLowerCase();
-    return models.filter(m => 
+    return base.filter(m => 
       m.name.toLowerCase().includes(query) ||
       m.description.toLowerCase().includes(query)
     );
-  }, [models, searchQuery]);
+  }, [sortedModels, searchQuery]);
 
   const handleDownload = async (modelId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -240,27 +259,45 @@ export default function LocalModelsScreen() {
     }
   };
 
-  const renderModel = ({ item }: { item: LocalModelConfig }) => {
+  const firstGgufIndex = useMemo(() => {
+    return filteredModels.findIndex(m => !m.isNpuOptimized);
+  }, [filteredModels]);
+
+  const renderModel = ({ item, index }: { item: LocalModelConfig; index: number }) => {
     const isDownloadedModel = downloadedModels.some((m) => m.id === item.id);
     const isSelectedModel = selectedModel?.id === item.id;
     const downloading = isDownloading[item.id] || false;
     const progress = downloadProgress[item.id]?.percentage || 0;
     const isRecommended = recommendedModels.includes(item.id);
 
+    const showGgufHeader = index === firstGgufIndex && firstGgufIndex > 0;
+
     return (
-      <ModelCard
-        model={item}
-        isDownloaded={isDownloadedModel}
-        isSelected={isSelectedModel}
-        isLoaded={isSelectedModel && serviceStatus.isLoaded}
-        isDownloading={downloading}
-        isSelectLoading={loadingModelId === item.id}
-        downloadProgress={progress}
-        isRecommended={isRecommended}
-        onDownload={() => handleDownload(item.id)}
-        onDelete={() => handleDelete(item)}
-        onSelect={() => handleSelect(item.id)}
-      />
+      <>
+        {showGgufHeader ? (
+          <View style={{ marginTop: Spacing.xl, marginBottom: Spacing.sm }}>
+            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+              GGUF models (NPU / GPU / CPU)
+            </ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm }}>
+              universal format — automatically selects best available hardware
+            </ThemedText>
+          </View>
+        ) : null}
+        <ModelCard
+          model={item}
+          isDownloaded={isDownloadedModel}
+          isSelected={isSelectedModel}
+          isLoaded={isSelectedModel && serviceStatus.isLoaded}
+          isDownloading={downloading}
+          isSelectLoading={loadingModelId === item.id}
+          downloadProgress={progress}
+          isRecommended={isRecommended}
+          onDownload={() => handleDownload(item.id)}
+          onDelete={() => handleDelete(item)}
+          onSelect={() => handleSelect(item.id)}
+        />
+      </>
     );
   };
 
@@ -277,17 +314,46 @@ export default function LocalModelsScreen() {
         renderItem={renderModel}
         ListHeaderComponent={
           <View style={styles.header}>
-            <ThemedText type="h3">local ai models</ThemedText>
+            <ThemedText type="h3">on-device ai</ThemedText>
             <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
-              download models to run ai completely offline
+              powered by nexa sdk — run ai completely offline on your device
             </ThemedText>
 
             <View style={[styles.deviceInfo, { backgroundColor: theme.backgroundDefault }]}>
               <Feather name="cpu" size={16} color={theme.textSecondary} />
               <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: Spacing.sm }}>
-                {getDeviceName()} | {deviceRAM}GB RAM detected
+                {getDeviceName()} | {deviceRAM}GB RAM | Qualcomm Snapdragon
               </ThemedText>
             </View>
+
+            {serviceStatus.isLoaded && serviceStatus.backend ? (
+              <View style={[styles.deviceInfo, {
+                backgroundColor: serviceStatus.backend.includes("npu") ? "#00C853" + "15" : theme.backgroundDefault,
+                marginTop: Spacing.sm,
+                borderWidth: serviceStatus.backend.includes("npu") ? 1 : 0,
+                borderColor: "#00C853" + "40",
+              }]}>
+                <Feather name="zap" size={16} color={serviceStatus.backend.includes("npu") ? "#00C853" : theme.localIndicator} />
+                <View style={{ marginLeft: Spacing.sm, flex: 1 }}>
+                  <ThemedText type="small" style={{ color: serviceStatus.backend.includes("npu") ? "#00C853" : theme.text, fontWeight: "700" }}>
+                    {serviceStatus.backend.includes("qualcomm-hexagon-npu") ? "Running on Qualcomm Hexagon NPU" :
+                     serviceStatus.backend.includes("adreno") ? "Running on Qualcomm Adreno GPU" :
+                     serviceStatus.backend === "cpu" ? "Running on CPU" :
+                     `Runtime: ${serviceStatus.backend}`}
+                  </ThemedText>
+                  {(serviceStatus.lastProfile?.decodingSpeed != null || serviceStatus.lastProfile?.ttftMs != null) ? (
+                    <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
+                      {serviceStatus.lastProfile?.decodingSpeed != null
+                        ? `${serviceStatus.lastProfile.decodingSpeed.toFixed(1)} tok/s`
+                        : ""}
+                      {serviceStatus.lastProfile?.ttftMs != null
+                        ? ` | TTFT ${Math.round(serviceStatus.lastProfile.ttftMs)}ms`
+                        : ""}
+                    </ThemedText>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
 
             <Pressable 
               style={[styles.searchButton, { backgroundColor: theme.backgroundDefault }]}
@@ -317,8 +383,11 @@ export default function LocalModelsScreen() {
               </View>
             ) : null}
 
-            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-              {recommendedModels.length > 0 ? "recommended for your device" : "available models"}
+            <ThemedText type="small" style={[styles.sectionLabel, { color: "#00C853", fontWeight: "700" }]}>
+              NPU-optimized models (recommended)
+            </ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm }}>
+              compiled for Qualcomm Hexagon NPU — maximum on-device performance
             </ThemedText>
           </View>
         }
@@ -454,6 +523,15 @@ const styles = StyleSheet.create({
     marginTop: Spacing["2xl"],
     marginBottom: Spacing.sm,
     letterSpacing: 0.5,
+  },
+  npuBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.xs,
+    marginBottom: Spacing.sm,
+    alignSelf: "flex-start",
   },
   modelCard: {
     marginBottom: Spacing.md,
